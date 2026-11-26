@@ -543,22 +543,25 @@ namespace GameStudioDeals.UI.MainMenu
                 studioName = finalCompany,
                 currentYear = 2000,
                 currentMonth = 1,
-                money = 50000,
+                money = StudioHUDController.StartingMoneyMxn,
+                researchPoints = StudioHUDController.StartingResearchPoints,
                 fans = 0,
+                activeProjectName = "",
+                activeProjectProgress = 0f,
                 activeDeal = "Oficina Inicial Independiente",
                 lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
             };
 
             SaveSystemManager.WriteSaveSlot(newSlot);
-            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}', Empresa: '{finalCompany}'.");
+            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}', Empresa: '{finalCompany}', Capital: $100,000,000 MXN, Investigación: 100 pts.");
 
-            if (Application.CanStreamedLevelBeLoaded(targetGameplaySceneName))
-            {
-                SceneManager.LoadScene(targetGameplaySceneName);
-            }
-            else if (mainMenuController != null)
+            if (mainMenuController != null)
             {
                 mainMenuController.OnNewGameIntroCompleted(finalOwner, finalCompany);
+            }
+            else if (Application.CanStreamedLevelBeLoaded(targetGameplaySceneName))
+            {
+                SceneManager.LoadScene(targetGameplaySceneName);
             }
         }
 

@@ -1,0 +1,258 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameStudioDeals.UI.MainMenu
+{
+    /// <summary>
+    /// Controls the Studio Gameplay HUD created once a company is founded:
+    /// - Grants 100,000,000 MXN and 100 Research Points on new company creation.
+    /// - Top-Left: Money (MXN) and Research Points side by side.
+    /// - Top-Center: Active Video Game project name & progress, or "Sin proyecto" when idle.
+    /// - Top-Right: Company Name and Fans count side by side.
+    /// - Background: Default theme background with the 3D Programmer Office and static character at a computer.
+    /// </summary>
+    public class StudioHUDController : MonoBehaviour
+    {
+        public const long StartingMoneyMxn = 100_000_000L;
+        public const int StartingResearchPoints = 100;
+
+        [Header("Top-Left HUD: Money (MXN) & Research Points")]
+        [SerializeField] private TextMeshProUGUI moneyText;
+        [SerializeField] private TextMeshProUGUI researchPointsText;
+
+        [Header("Top-Center HUD: Active Project & Progress")]
+        [SerializeField] private TextMeshProUGUI projectNameText;
+        [SerializeField] private TextMeshProUGUI projectProgressPercentText;
+        [SerializeField] private GameObject projectProgressBarContainer;
+        [SerializeField] private RectTransform projectProgressBarFillRect;
+
+        [Header("Top-Right HUD: Company Name & Fans")]
+        [SerializeField] private TextMeshProUGUI companyNameText;
+        [SerializeField] private TextMeshProUGUI fansText;
+
+        [Header("3D Programmer Office & Backdrop Switching")]
+        [SerializeField] private GameObject programmerOffice3DRoot;
+        [SerializeField] private GameObject staticMenuCenterBackdrop;
+        [SerializeField] private Camera mainCamera;
+
+        [Header("Optional Navigation")]
+        [SerializeField] private Button returnToMainMenuButton;
+        [SerializeField] private MainMenuController mainMenuController;
+
+        private string _ownerName = "Fundador";
+        private string _companyName = "Mi Estudio";
+        private long _currentMoneyMxn = StartingMoneyMxn;
+        private int _currentResearchPoints = StartingResearchPoints;
+        private long _currentFans = 0L;
+        private bool _hasActiveProject = false;
+        private string _activeProjectTitle = "";
+        private float _activeProjectProgress01 = 0f;
+
+        public string OwnerName => _ownerName;
+        public string CompanyName => _companyName;
+        public long CurrentMoneyMxn => _currentMoneyMxn;
+        public int CurrentResearchPoints => _currentResearchPoints;
+        public long CurrentFans => _currentFans;
+        public bool HasActiveProject => _hasActiveProject;
+        public string ActiveProjectTitle => _activeProjectTitle;
+        public float ActiveProjectProgress01 => _activeProjectProgress01;
+
+        private void Awake()
+        {
+            if (returnToMainMenuButton != null)
+            {
+                returnToMainMenuButton.onClick.RemoveAllListeners();
+                returnToMainMenuButton.onClick.AddListener(OnReturnToMainMenuClicked);
+            }
+        }
+
+        /// <summary>
+        /// Initializes the newly created company with 100,000,000 MXN, 100 Research Points,
+        /// 0 Fans, and "Sin proyecto" state, and activates the 3D Programmer Office background.
+        /// </summary>
+        public void InitializeNewCompany(string ownerName, string companyName)
+        {
+            _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
+            _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
+            _currentMoneyMxn = StartingMoneyMxn;
+            _currentResearchPoints = StartingResearchPoints;
+            _currentFans = 0L;
+
+            SetOffice3DVisible(true);
+            RefreshTopBarMetrics();
+            SetNoActiveProject();
+        }
+
+        /// <summary>
+        /// Initializes the Studio HUD from an existing saved slot.
+        /// </summary>
+        public void LoadFromSaveSlot(SaveSlotData slot)
+        {
+            if (slot == null)
+            {
+                InitializeNewCompany("Alex Mercer", "NovaByte Studios");
+                return;
+            }
+
+            _ownerName = string.IsNullOrWhiteSpace(slot.ownerName) ? "Alex Mercer" : slot.ownerName;
+            _companyName = string.IsNullOrWhiteSpace(slot.studioName) ? "NovaByte Studios" : slot.studioName;
+            _currentMoneyMxn = slot.money > 0 ? slot.money : StartingMoneyMxn;
+            _currentResearchPoints = slot.researchPoints > 0 ? slot.researchPoints : StartingResearchPoints;
+            _currentFans = Math.Max(0L, slot.fans);
+
+            SetOffice3DVisible(true);
+            RefreshTopBarMetrics();
+
+            if (!string.IsNullOrWhiteSpace(slot.activeProjectName))
+            {
+                SetActiveProject(slot.activeProjectName, slot.activeProjectProgress);
+            }
+            else
+            {
+                SetNoActiveProject();
+            }
+        }
+
+        public void RefreshTopBarMetrics()
+        {
+            if (moneyText != null)
+            {
+                moneyText.text = FormatMxnCurrency(_currentMoneyMxn);
+            }
+
+            if (researchPointsText != null)
+            {
+                researchPointsText.text = $"{_currentResearchPoints:N0} PTS";
+            }
+
+            if (companyNameText != null)
+            {
+                companyNameText.text = _companyName;
+            }
+
+            if (fansText != null)
+            {
+                fansText.text = $"{FormatFansCount(_currentFans)}";
+            }
+        }
+
+        /// <summary>
+        /// Sets the top-center project indicator to idle ("Sin proyecto").
+        /// </summary>
+        public void SetNoActiveProject()
+        {
+            _hasActiveProject = false;
+            _activeProjectTitle = "";
+            _activeProjectProgress01 = 0f;
+
+            if (projectNameText != null)
+            {
+                projectNameText.text = "Sin proyecto";
+            }
+
+            if (projectProgressPercentText != null)
+            {
+                projectProgressPercentText.text = "";
+                projectProgressPercentText.gameObject.SetActive(false);
+            }
+
+            if (projectProgressBarContainer != null)
+            {
+                projectProgressBarContainer.SetActive(false);
+            }
+
+            if (projectProgressBarFillRect != null)
+            {
+                projectProgressBarFillRect.anchorMax = new Vector2(0f, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Sets an active video game project in the top-center HUD with its name and 0..1 progress.
+        /// </summary>
+        public void SetActiveProject(string gameTitle, float progress01)
+        {
+            if (string.IsNullOrWhiteSpace(gameTitle))
+            {
+                SetNoActiveProject();
+                return;
+            }
+
+            _hasActiveProject = true;
+            _activeProjectTitle = gameTitle.Trim();
+            _activeProjectProgress01 = Mathf.Clamp01(progress01);
+            int percentInt = Mathf.RoundToInt(_activeProjectProgress01 * 100f);
+
+            if (projectNameText != null)
+            {
+                projectNameText.text = $"{_activeProjectTitle}  ({percentInt}%)";
+            }
+
+            if (projectProgressPercentText != null)
+            {
+                projectProgressPercentText.gameObject.SetActive(true);
+                projectProgressPercentText.text = $"{percentInt}%";
+            }
+
+            if (projectProgressBarContainer != null)
+            {
+                projectProgressBarContainer.SetActive(true);
+            }
+
+            if (projectProgressBarFillRect != null)
+            {
+                projectProgressBarFillRect.anchorMax = new Vector2(_activeProjectProgress01, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Toggles the 3D Programmer Office model over the default theme camera background.
+        /// </summary>
+        public void SetOffice3DVisible(bool visible)
+        {
+            if (programmerOffice3DRoot != null)
+            {
+                programmerOffice3DRoot.SetActive(visible);
+            }
+
+            if (staticMenuCenterBackdrop != null)
+            {
+                staticMenuCenterBackdrop.SetActive(!visible);
+            }
+
+            if (mainCamera != null)
+            {
+                mainCamera.cullingMask = visible ? ~0 : 0;
+            }
+        }
+
+        private void OnReturnToMainMenuClicked()
+        {
+            SetOffice3DVisible(false);
+            if (mainMenuController != null)
+            {
+                mainMenuController.ReturnToMainMenu();
+            }
+        }
+
+        public static string FormatMxnCurrency(long amountMxn)
+        {
+            return $"${amountMxn:N0} MXN";
+        }
+
+        public static string FormatFansCount(long fans)
+        {
+            if (fans >= 1_000_000)
+            {
+                return (fans / 1_000_000f).ToString("0.0") + "M";
+            }
+            if (fans >= 10_000)
+            {
+                return (fans / 1_000f).ToString("0.0") + "K";
+            }
+            return fans.ToString("N0");
+        }
+    }
+}

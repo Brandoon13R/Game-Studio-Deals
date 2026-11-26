@@ -11,12 +11,15 @@ namespace GameStudioDeals.UI.MainMenu
         public string slotId = "slot_1";
         public string ownerName = "Alex Mercer";
         public string studioName = "NovaByte Interactive";
-        public int currentYear = 2004;
-        public int currentMonth = 6;
-        public long money = 1450000;
-        public long fans = 128400;
-        public string activeDeal = "Exclusiva 6ª Gen (3 títulos)";
-        public string lastSavedTimestamp = "2026-11-25 22:30";
+        public int currentYear = 2000;
+        public int currentMonth = 1;
+        public long money = 100_000_000L;
+        public int researchPoints = 100;
+        public long fans = 0;
+        public string activeProjectName = "";
+        public float activeProjectProgress = 0f;
+        public string activeDeal = "Oficina Inicial Independiente";
+        public string lastSavedTimestamp = "2026-11-26 12:55";
     }
 
     /// <summary>

@@ -8,7 +8,8 @@ namespace GameStudioDeals.UI.MainMenu
 {
     /// <summary>
     /// Controls navigation between static 2D panels (MainMenuPanel, PlayOptionsPanel,
-    /// SettingsPanelPlaceholder, NewGameIntroPanel) using a 60-30-10 color architecture.
+    /// SettingsPanelPlaceholder, NewGameIntroPanel) and the Studio Gameplay HUD (StudioGameplayHUDPanel)
+    /// with its 3D Programmer Office backdrop.
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
@@ -17,7 +18,8 @@ namespace GameStudioDeals.UI.MainMenu
             MainMenu,
             PlayOptions,
             Settings,
-            NewGameIntro
+            NewGameIntro,
+            StudioGameplayHUD
         }
 
         [Header("Panels (CanvasGroup & RectTransform)")]
@@ -29,6 +31,9 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private RectTransform settingsPanelRect;
         [SerializeField] private CanvasGroup newGameIntroPanel;
         [SerializeField] private RectTransform newGameIntroRect;
+        [SerializeField] private CanvasGroup studioGameplayHudPanel;
+        [SerializeField] private RectTransform studioGameplayHudRect;
+        [SerializeField] private GameObject topMenuHeaderElements;
 
         [Header("Main Menu Buttons")]
         [SerializeField] private Button playButton;
@@ -47,6 +52,7 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private SaveSlotChecker saveSlotChecker;
         [SerializeField] private MenuThemeController menuThemeController;
         [SerializeField] private NewGameIntroController newGameIntroController;
+        [SerializeField] private StudioHUDController studioHudController;
 
         [Header("Navigation & Transition Settings")]
         [SerializeField] private string studioSetupSceneName = "StudioSetupScene";
@@ -65,6 +71,7 @@ namespace GameStudioDeals.UI.MainMenu
         private Vector2 _playOptionsAnchoredOrigin;
         private Vector2 _settingsAnchoredOrigin;
         private Vector2 _newGameIntroAnchoredOrigin;
+        private Vector2 _studioHudAnchoredOrigin;
 
         public MenuPanelState CurrentState => _currentState;
 
@@ -74,6 +81,7 @@ namespace GameStudioDeals.UI.MainMenu
             if (playOptionsRect != null) _playOptionsAnchoredOrigin = playOptionsRect.anchoredPosition;
             if (settingsPanelRect != null) _settingsAnchoredOrigin = settingsPanelRect.anchoredPosition;
             if (newGameIntroRect != null) _newGameIntroAnchoredOrigin = newGameIntroRect.anchoredPosition;
+            if (studioGameplayHudRect != null) _studioHudAnchoredOrigin = studioGameplayHudRect.anchoredPosition;
 
             WireButtons();
 
@@ -85,6 +93,10 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void Start()
         {
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(false);
+            }
             ApplyPanelStateImmediate(MenuPanelState.MainMenu);
             if (saveSlotChecker != null)
             {
@@ -145,6 +157,10 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 newGameIntroController.StopNarrativeSequence();
             }
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(false);
+            }
 
             if (saveSlotChecker != null)
             {
@@ -159,6 +175,10 @@ namespace GameStudioDeals.UI.MainMenu
         public void OpenSettingsPanel()
         {
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(false);
+            }
             UpdateStatusText("Panel de Ajustes: Tema 60-30-10, Audio, Vídeo y Preferencias.");
             TransitionToState(MenuPanelState.Settings);
         }
@@ -180,6 +200,10 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 newGameIntroController.StopNarrativeSequence();
             }
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(false);
+            }
             if (saveSlotChecker != null)
             {
                 saveSlotChecker.SetSlotsDrawerVisible(false);
@@ -188,13 +212,13 @@ namespace GameStudioDeals.UI.MainMenu
             TransitionToState(MenuPanelState.MainMenu);
         }
 
-        /// <summary>
-        /// Opens the Year 2000 narrative intro interface where the text types out letter-by-letter,
-        /// prompts for {PROPIETARIO} and {EMPRESA}, and fades between paragraphs.
-        /// </summary>
         public void StartNewGame()
         {
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(false);
+            }
             Debug.Log("[MainMenuController] StartNewGame() -> Abriendo interfaz narrativa Año 2000 (NewGameIntroPanel).");
             UpdateStatusText("Año 2000 • Introduce el nombre del propietario y de tu empresa desarrolladora.");
 
@@ -206,10 +230,20 @@ namespace GameStudioDeals.UI.MainMenu
             }
         }
 
+        /// <summary>
+        /// Called when the company is created in NewGameIntroController:
+        /// Opens the Studio Gameplay HUD with $100,000,000 MXN, 100 Research Points,
+        /// 0 Fans, "Sin proyecto", and activates the 3D Programmer Office with static character.
+        /// </summary>
         public void OnNewGameIntroCompleted(string ownerName, string companyName)
         {
-            UpdateStatusText($"Estudio '{companyName}' fundado por {ownerName} (Año 2000) • Partida inicial guardada.");
-            OpenPlayOptionsPanel();
+            PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
+            if (studioHudController != null)
+            {
+                studioHudController.InitializeNewCompany(ownerName, companyName);
+            }
+            UpdateStatusText($"Oficina de Programación (Año 2000) • Propietario: {ownerName} • Empresa: {companyName}");
+            TransitionToState(MenuPanelState.StudioGameplayHUD);
         }
 
         public void OnContinueGameClicked()
@@ -246,8 +280,13 @@ namespace GameStudioDeals.UI.MainMenu
                 return;
             }
 
-            PlayUiSound(buttonClickClip);
-            UpdateStatusText($"Cargando '{slot.studioName}' • Año {slot.currentYear} ({SaveSlotChecker.FormatCurrency(slot.money)})");
+            PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
+            if (studioHudController != null)
+            {
+                studioHudController.LoadFromSaveSlot(slot);
+            }
+            UpdateStatusText($"Estudio '{slot.studioName}' • Año {slot.currentYear} • Capital: {StudioHUDController.FormatMxnCurrency(slot.money)}");
+            TransitionToState(MenuPanelState.StudioGameplayHUD);
         }
 
         private void TransitionToState(MenuPanelState targetState)
@@ -271,46 +310,54 @@ namespace GameStudioDeals.UI.MainMenu
         public void ApplyPanelStateImmediate(MenuPanelState state)
         {
             _currentState = state;
+            bool isStudioHud = state == MenuPanelState.StudioGameplayHUD;
+
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(isStudioHud);
+            }
+
+            if (topMenuHeaderElements != null)
+            {
+                topMenuHeaderElements.SetActive(!isStudioHud);
+            }
+
             SetCanvasGroupState(mainMenuPanel, mainMenuRect, _mainMenuAnchoredOrigin, state == MenuPanelState.MainMenu);
             SetCanvasGroupState(playOptionsPanel, playOptionsRect, _playOptionsAnchoredOrigin, state == MenuPanelState.PlayOptions);
             SetCanvasGroupState(settingsPanelPlaceholder, settingsPanelRect, _settingsAnchoredOrigin, state == MenuPanelState.Settings);
             SetCanvasGroupState(newGameIntroPanel, newGameIntroRect, _newGameIntroAnchoredOrigin, state == MenuPanelState.NewGameIntro);
+            SetCanvasGroupState(studioGameplayHudPanel, studioGameplayHudRect, _studioHudAnchoredOrigin, isStudioHud);
         }
 
         private IEnumerator AnimatePanelsCoroutine(MenuPanelState targetState)
         {
+            bool isStudioHud = targetState == MenuPanelState.StudioGameplayHUD;
+            if (studioHudController != null)
+            {
+                studioHudController.SetOffice3DVisible(isStudioHud);
+            }
+            if (topMenuHeaderElements != null)
+            {
+                topMenuHeaderElements.SetActive(!isStudioHud);
+            }
+
             PreparePanelForTransition(mainMenuPanel, targetState == MenuPanelState.MainMenu);
             PreparePanelForTransition(playOptionsPanel, targetState == MenuPanelState.PlayOptions);
             PreparePanelForTransition(settingsPanelPlaceholder, targetState == MenuPanelState.Settings);
             PreparePanelForTransition(newGameIntroPanel, targetState == MenuPanelState.NewGameIntro);
+            PreparePanelForTransition(studioGameplayHudPanel, isStudioHud);
 
             float startMainAlpha = mainMenuPanel != null ? mainMenuPanel.alpha : 0f;
             float startPlayAlpha = playOptionsPanel != null ? playOptionsPanel.alpha : 0f;
             float startSettingsAlpha = settingsPanelPlaceholder != null ? settingsPanelPlaceholder.alpha : 0f;
             float startIntroAlpha = newGameIntroPanel != null ? newGameIntroPanel.alpha : 0f;
+            float startHudAlpha = studioGameplayHudPanel != null ? studioGameplayHudPanel.alpha : 0f;
 
             float endMainAlpha = targetState == MenuPanelState.MainMenu ? 1f : 0f;
             float endPlayAlpha = targetState == MenuPanelState.PlayOptions ? 1f : 0f;
             float endSettingsAlpha = targetState == MenuPanelState.Settings ? 1f : 0f;
             float endIntroAlpha = targetState == MenuPanelState.NewGameIntro ? 1f : 0f;
-
-            Vector2 startMainPos = mainMenuRect != null ? mainMenuRect.anchoredPosition : Vector2.zero;
-            Vector2 startPlayPos = playOptionsRect != null ? playOptionsRect.anchoredPosition : Vector2.zero;
-            Vector2 startSettingsPos = settingsPanelRect != null ? settingsPanelRect.anchoredPosition : Vector2.zero;
-            Vector2 startIntroPos = newGameIntroRect != null ? newGameIntroRect.anchoredPosition : Vector2.zero;
-
-            Vector2 endMainPos = targetState == MenuPanelState.MainMenu
-                ? _mainMenuAnchoredOrigin
-                : _mainMenuAnchoredOrigin + new Vector2(0f, -panelSlideOffset);
-            Vector2 endPlayPos = targetState == MenuPanelState.PlayOptions
-                ? _playOptionsAnchoredOrigin
-                : _playOptionsAnchoredOrigin + new Vector2(0f, -panelSlideOffset);
-            Vector2 endSettingsPos = targetState == MenuPanelState.Settings
-                ? _settingsAnchoredOrigin
-                : _settingsAnchoredOrigin + new Vector2(0f, -panelSlideOffset);
-            Vector2 endIntroPos = targetState == MenuPanelState.NewGameIntro
-                ? _newGameIntroAnchoredOrigin
-                : _newGameIntroAnchoredOrigin + new Vector2(0f, -panelSlideOffset);
+            float endHudAlpha = isStudioHud ? 1f : 0f;
 
             float elapsed = 0f;
             while (elapsed < transitionDuration)
@@ -323,11 +370,7 @@ namespace GameStudioDeals.UI.MainMenu
                 if (playOptionsPanel != null) playOptionsPanel.alpha = Mathf.Lerp(startPlayAlpha, endPlayAlpha, smooth);
                 if (settingsPanelPlaceholder != null) settingsPanelPlaceholder.alpha = Mathf.Lerp(startSettingsAlpha, endSettingsAlpha, smooth);
                 if (newGameIntroPanel != null) newGameIntroPanel.alpha = Mathf.Lerp(startIntroAlpha, endIntroAlpha, smooth);
-
-                if (mainMenuRect != null) mainMenuRect.anchoredPosition = Vector2.Lerp(startMainPos, endMainPos, smooth);
-                if (playOptionsRect != null) playOptionsRect.anchoredPosition = Vector2.Lerp(startPlayPos, endPlayPos, smooth);
-                if (settingsPanelRect != null) settingsPanelRect.anchoredPosition = Vector2.Lerp(startSettingsPos, endSettingsPos, smooth);
-                if (newGameIntroRect != null) newGameIntroRect.anchoredPosition = Vector2.Lerp(startIntroPos, endIntroPos, smooth);
+                if (studioGameplayHudPanel != null) studioGameplayHudPanel.alpha = Mathf.Lerp(startHudAlpha, endHudAlpha, smooth);
 
                 yield return null;
             }
