@@ -9,6 +9,7 @@ namespace GameStudioDeals.UI.MainMenu
     public class SaveSlotData
     {
         public string slotId = "slot_1";
+        public string ownerName = "Alex Mercer";
         public string studioName = "NovaByte Interactive";
         public int currentYear = 2004;
         public int currentMonth = 6;
