@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace GameStudioDeals.UI.MainMenu
+{
+    [Serializable]
+    public class SaveSlotData
+    {
+        public string slotId = "slot_1";
+        public string studioName = "NovaByte Interactive";
+        public int currentYear = 2004;
+        public int currentMonth = 6;
+        public long money = 1450000;
+        public long fans = 128400;
+        public string activeDeal = "Exclusiva 6ª Gen (3 títulos)";
+        public string lastSavedTimestamp = "2026-11-25 22:30";
+    }
+
+    /// <summary>
+    /// Static manager that checks, loads, and writes local JSON save files in Application.persistentDataPath.
+    /// </summary>
+    public static class SaveSystemManager
+    {
+        public const string SaveFilePrefix = "gsd_save_";
+        public const string SaveFileExtension = ".json";
+
+        public static string GetSaveDirectory()
+        {
+            return Application.persistentDataPath;
+        }
+
+        public static bool HasSavedGames()
+        {
+            return LoadAllSaveSlots().Count > 0;
+        }
+
+        public static List<SaveSlotData> LoadAllSaveSlots()
+        {
+            var results = new List<SaveSlotData>();
+            string dir = GetSaveDirectory();
+
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                return results;
+            }
+
+            string[] jsonFiles = Directory.GetFiles(dir, "*" + SaveFileExtension, SearchOption.TopDirectoryOnly);
+            Array.Sort(jsonFiles, StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < jsonFiles.Length; i++)
+            {
+                string filePath = jsonFiles[i];
+                try
+                {
+                    string json = File.ReadAllText(filePath);
+                    if (string.IsNullOrWhiteSpace(json))
+                    {
+                        continue;
+                    }
+
+                    SaveSlotData data = JsonUtility.FromJson<SaveSlotData>(json);
+                    if (data != null && !string.IsNullOrWhiteSpace(data.studioName) && data.currentYear >= 2000)
+                    {
+                        if (string.IsNullOrWhiteSpace(data.slotId))
+                        {
+                            data.slotId = Path.GetFileNameWithoutExtension(filePath);
+                        }
+                        results.Add(data);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[SaveSystemManager] Ignored invalid JSON file '{filePath}': {ex.Message}");
+                }
+            }
+
+            return results;
+        }
+
+        public static string WriteSaveSlot(SaveSlotData slotData)
+        {
+            if (slotData == null)
+            {
+                return null;
+            }
+
+            string dir = GetSaveDirectory();
+            if (!Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string safeId = string.IsNullOrWhiteSpace(slotData.slotId) ? "slot_1" : slotData.slotId;
+            string fileName = safeId.StartsWith(SaveFilePrefix, StringComparison.OrdinalIgnoreCase)
+                ? safeId + SaveFileExtension
+                : SaveFilePrefix + safeId + SaveFileExtension;
+
+            string fullPath = Path.Combine(dir, fileName);
+            string json = JsonUtility.ToJson(slotData, true);
+            File.WriteAllText(fullPath, json);
+            return fullPath;
+        }
+
+        public static int ClearAllDemoSaveSlots()
+        {
+            string dir = GetSaveDirectory();
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+            {
+                return 0;
+            }
+
+            string[] files = Directory.GetFiles(dir, SaveFilePrefix + "*" + SaveFileExtension, SearchOption.TopDirectoryOnly);
+            int removed = 0;
+            for (int i = 0; i < files.Length; i++)
+            {
+                File.Delete(files[i]);
+                removed++;
+            }
+
+            return removed;
+        }
+    }
+}
