@@ -42,6 +42,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         [Header("Systems")]
         [SerializeField] private SaveSlotChecker saveSlotChecker;
+        [SerializeField] private MenuThemeController menuThemeController;
 
         [Header("Navigation & Transition Settings")]
         [SerializeField] private string studioSetupSceneName = "StudioSetupScene";
@@ -154,6 +155,10 @@ namespace GameStudioDeals.UI.MainMenu
         public void CloseSettingsPanel()
         {
             PlayUiSound(buttonClickClip);
+            if (menuThemeController != null)
+            {
+                menuThemeController.SetDropdownOpen(false);
+            }
             ReturnToMainMenu();
         }
 
