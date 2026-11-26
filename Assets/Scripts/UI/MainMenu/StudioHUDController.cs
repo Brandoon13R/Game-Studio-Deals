@@ -1,4 +1,5 @@
 using System;
+using GameStudioDeals.UI.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,11 +36,21 @@ namespace GameStudioDeals.UI.MainMenu
         [Header("3D Programmer Office & Backdrop Switching")]
         [SerializeField] private GameObject programmerOffice3DRoot;
         [SerializeField] private GameObject staticMenuCenterBackdrop;
+        [SerializeField] private GameObject redundantBottomFooterBand;
         [SerializeField] private Camera mainCamera;
+
+        [Header("Stage E Gameplay HUD & Time Controllers")]
+        [SerializeField] private GameHUDController gameHudController;
+        [SerializeField] private TimeControlManager timeControlManager;
+
+        [Header("Bottom HUD: Create Game Action (+)")]
+        [SerializeField] private Button createGameButton;
 
         [Header("Optional Navigation")]
         [SerializeField] private Button returnToMainMenuButton;
         [SerializeField] private MainMenuController mainMenuController;
+
+        public event Action OnCreateGameRequested;
 
         private string _ownerName = "Fundador";
         private string _companyName = "Mi Estudio";
@@ -66,6 +77,21 @@ namespace GameStudioDeals.UI.MainMenu
                 returnToMainMenuButton.onClick.RemoveAllListeners();
                 returnToMainMenuButton.onClick.AddListener(OnReturnToMainMenuClicked);
             }
+
+            if (createGameButton != null)
+            {
+                createGameButton.onClick.RemoveAllListeners();
+                createGameButton.onClick.AddListener(OnCreateGameButtonClicked);
+            }
+        }
+
+        /// <summary>
+        /// Placeholder handler for the bottom circular '+' button to start creating a new video game.
+        /// </summary>
+        public void OnCreateGameButtonClicked()
+        {
+            Debug.Log($"[StudioHUDController] Botón '+' (Crear Videojuego) presionado en {_companyName}.");
+            OnCreateGameRequested?.Invoke();
         }
 
         /// <summary>
@@ -83,6 +109,16 @@ namespace GameStudioDeals.UI.MainMenu
             SetOffice3DVisible(true);
             RefreshTopBarMetrics();
             SetNoActiveProject();
+
+            if (timeControlManager != null)
+            {
+                timeControlManager.InitializeCalendar(1, 1, 2000, TimeControlManager.TimeSpeedState.Speed1x);
+            }
+            if (gameHudController != null)
+            {
+                gameHudController.CloseFeatureModal();
+                gameHudController.ApplySavedThemeImmediate();
+            }
         }
 
         /// <summary>
@@ -113,6 +149,17 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 SetNoActiveProject();
             }
+
+            if (timeControlManager != null)
+            {
+                int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
+                timeControlManager.InitializeCalendar(1, 1, year, TimeControlManager.TimeSpeedState.Speed1x);
+            }
+            if (gameHudController != null)
+            {
+                gameHudController.CloseFeatureModal();
+                gameHudController.ApplySavedThemeImmediate();
+            }
         }
 
         public void RefreshTopBarMetrics()
@@ -139,7 +186,7 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
-        /// Sets the top-center project indicator to idle ("Sin proyecto").
+        /// Sets the top-center project indicator to idle ("Sin proyecto", "0%" and empty progress bar).
         /// </summary>
         public void SetNoActiveProject()
         {
@@ -154,13 +201,13 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (projectProgressPercentText != null)
             {
-                projectProgressPercentText.text = "";
-                projectProgressPercentText.gameObject.SetActive(false);
+                projectProgressPercentText.gameObject.SetActive(true);
+                projectProgressPercentText.text = "0%";
             }
 
             if (projectProgressBarContainer != null)
             {
-                projectProgressBarContainer.SetActive(false);
+                projectProgressBarContainer.SetActive(true);
             }
 
             if (projectProgressBarFillRect != null)
@@ -187,7 +234,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (projectNameText != null)
             {
-                projectNameText.text = $"{_activeProjectTitle}  ({percentInt}%)";
+                projectNameText.text = _activeProjectTitle;
             }
 
             if (projectProgressPercentText != null)
@@ -208,7 +255,8 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
-        /// Toggles the 3D Programmer Office model over the default theme camera background.
+        /// Toggles the 3D Programmer Office model over the default theme camera background
+        /// and hides the redundant bottom text bar while in Gameplay HUD.
         /// </summary>
         public void SetOffice3DVisible(bool visible)
         {
@@ -220,6 +268,20 @@ namespace GameStudioDeals.UI.MainMenu
             if (staticMenuCenterBackdrop != null)
             {
                 staticMenuCenterBackdrop.SetActive(!visible);
+            }
+
+            if (redundantBottomFooterBand != null)
+            {
+                redundantBottomFooterBand.SetActive(!visible);
+            }
+
+            if (gameHudController != null)
+            {
+                gameHudController.SetGameplayBottomCleanMode(visible);
+                if (!visible)
+                {
+                    gameHudController.CloseFeatureModal();
+                }
             }
 
             if (mainCamera != null)

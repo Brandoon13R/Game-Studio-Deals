@@ -80,20 +80,35 @@ namespace GameStudioDeals.UI.MainMenu
         [Header("Special Rich-Text Title Label")]
         [SerializeField] private TextMeshProUGUI gameTitleRichTextLabel;
 
+        public const string ThemePrefKey = "GSD_SelectedThemeIndex";
+
+        public event Action<MenuColorTheme, int> OnThemeApplied;
+
         private bool _isDropdownOpen;
 
         public int ActiveThemeIndex => activeThemeIndex;
         public bool IsDropdownOpen => _isDropdownOpen;
         public int ThemeCount => themes != null ? themes.Length : 0;
+        public MenuColorTheme ActiveTheme => (themes != null && themes.Length > 0)
+            ? themes[Mathf.Clamp(activeThemeIndex, 0, themes.Length - 1)]
+            : null;
 
         private void Awake()
         {
+            if (PlayerPrefs.HasKey(ThemePrefKey))
+            {
+                activeThemeIndex = PlayerPrefs.GetInt(ThemePrefKey, activeThemeIndex);
+            }
             WireDropdownControls();
         }
 
         private void Start()
         {
             SetDropdownOpen(false);
+            if (PlayerPrefs.HasKey(ThemePrefKey))
+            {
+                activeThemeIndex = PlayerPrefs.GetInt(ThemePrefKey, activeThemeIndex);
+            }
             ApplyTheme(activeThemeIndex);
         }
 
@@ -149,14 +164,14 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void OnThemeOptionClicked(int index)
         {
-            ApplyTheme(index);
+            ApplyTheme(index, true);
             SetDropdownOpen(false);
         }
 
         /// <summary>
-        /// Applies the selected 60-30-10 color theme across all panels (MainMenu, PlayOptions, Settings).
+        /// Applies the selected 60-30-10 color theme across all panels (MainMenu, PlayOptions, Settings, GameplayHUD).
         /// </summary>
-        public void ApplyTheme(int index)
+        public void ApplyTheme(int index, bool savePreference = true)
         {
             if (themes == null || themes.Length == 0)
             {
@@ -164,6 +179,11 @@ namespace GameStudioDeals.UI.MainMenu
             }
 
             activeThemeIndex = Mathf.Clamp(index, 0, themes.Length - 1);
+            if (savePreference)
+            {
+                PlayerPrefs.SetInt(ThemePrefKey, activeThemeIndex);
+                PlayerPrefs.Save();
+            }
             MenuColorTheme theme = themes[activeThemeIndex];
 
             // 1. Apply 60% Primary (Backdrop & Frame Bands)
@@ -228,6 +248,8 @@ namespace GameStudioDeals.UI.MainMenu
                     }
                 }
             }
+
+            OnThemeApplied?.Invoke(theme, activeThemeIndex);
         }
 
         private static void ApplyImageColors(Image[] images, Color color)

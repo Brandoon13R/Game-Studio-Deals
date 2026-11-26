@@ -93,6 +93,33 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void Start()
         {
+            bool isDirectGameplayScene = string.Equals(
+                SceneManager.GetActiveScene().name,
+                "GameplayScene",
+                System.StringComparison.OrdinalIgnoreCase);
+
+            if (isDirectGameplayScene)
+            {
+                if (menuThemeController != null)
+                {
+                    int savedTheme = PlayerPrefs.GetInt(MenuThemeController.ThemePrefKey, menuThemeController.ActiveThemeIndex);
+                    menuThemeController.ApplyTheme(savedTheme, false);
+                }
+
+                var saves = SaveSystemManager.LoadAllSaveSlots();
+                if (saves != null && saves.Count > 0 && studioHudController != null)
+                {
+                    studioHudController.LoadFromSaveSlot(saves[0]);
+                }
+                else if (studioHudController != null)
+                {
+                    studioHudController.InitializeNewCompany("Fundador", "NovaByte Studios");
+                }
+
+                ApplyPanelStateImmediate(MenuPanelState.StudioGameplayHUD);
+                return;
+            }
+
             if (studioHudController != null)
             {
                 studioHudController.SetOffice3DVisible(false);
@@ -322,6 +349,8 @@ namespace GameStudioDeals.UI.MainMenu
                 topMenuHeaderElements.SetActive(!isStudioHud);
             }
 
+            SetBottomFooterVisible(!isStudioHud);
+
             SetCanvasGroupState(mainMenuPanel, mainMenuRect, _mainMenuAnchoredOrigin, state == MenuPanelState.MainMenu);
             SetCanvasGroupState(playOptionsPanel, playOptionsRect, _playOptionsAnchoredOrigin, state == MenuPanelState.PlayOptions);
             SetCanvasGroupState(settingsPanelPlaceholder, settingsPanelRect, _settingsAnchoredOrigin, state == MenuPanelState.Settings);
@@ -340,6 +369,7 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 topMenuHeaderElements.SetActive(!isStudioHud);
             }
+            SetBottomFooterVisible(!isStudioHud);
 
             PreparePanelForTransition(mainMenuPanel, targetState == MenuPanelState.MainMenu);
             PreparePanelForTransition(playOptionsPanel, targetState == MenuPanelState.PlayOptions);
@@ -410,6 +440,46 @@ namespace GameStudioDeals.UI.MainMenu
             if (rect != null)
             {
                 rect.anchoredPosition = origin;
+            }
+        }
+
+        private void SetBottomFooterVisible(bool visible)
+        {
+            if (statusBannerText == null)
+            {
+                return;
+            }
+
+            statusBannerText.gameObject.SetActive(visible);
+            Transform parent = statusBannerText.transform.parent;
+            if (parent == null)
+            {
+                return;
+            }
+
+            if (parent.name != "MainMenuCanvas" && parent.name != "PrimaryBackdrop_60Percent")
+            {
+                parent.gameObject.SetActive(visible);
+            }
+
+            Transform backdrop = parent.name == "PrimaryBackdrop_60Percent" ? parent : parent.parent;
+            if (backdrop != null && backdrop.name == "PrimaryBackdrop_60Percent")
+            {
+                for (int i = 0; i < backdrop.childCount; i++)
+                {
+                    Transform sibling = backdrop.GetChild(i);
+                    if (sibling.name == "BottomMenuFooterElements")
+                    {
+                        sibling.gameObject.SetActive(visible);
+                        continue;
+                    }
+
+                    RectTransform rt = sibling as RectTransform;
+                    if (rt != null && rt.anchorMin.y == 0f && rt.anchorMax.y == 0f)
+                    {
+                        sibling.gameObject.SetActive(visible);
+                    }
+                }
             }
         }
 
