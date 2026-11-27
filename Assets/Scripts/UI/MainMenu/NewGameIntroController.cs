@@ -538,7 +538,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             SaveSlotData newSlot = new SaveSlotData
             {
-                slotId = "slot_new_2000",
+                slotId = $"slot_{DateTime.Now:yyyyMMdd_HHmmss_fff}",
                 ownerName = finalOwner,
                 studioName = finalCompany,
                 currentYear = 2000,

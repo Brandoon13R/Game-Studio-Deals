@@ -17,6 +17,7 @@ namespace GameStudioDeals.UI.MainMenu
         {
             MainMenu,
             PlayOptions,
+            ContinueSavedGames,
             Settings,
             NewGameIntro,
             StudioGameplayHUD
@@ -27,6 +28,8 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private RectTransform mainMenuRect;
         [SerializeField] private CanvasGroup playOptionsPanel;
         [SerializeField] private RectTransform playOptionsRect;
+        [SerializeField] private CanvasGroup continueSavedGamesPanel;
+        [SerializeField] private RectTransform continueSavedGamesRect;
         [SerializeField] private CanvasGroup settingsPanelPlaceholder;
         [SerializeField] private RectTransform settingsPanelRect;
         [SerializeField] private CanvasGroup newGameIntroPanel;
@@ -44,6 +47,7 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private Button newGameButton;
         [SerializeField] private Button continueGameButton;
         [SerializeField] private Button backToMainButton;
+        [SerializeField] private Button backFromContinueToPlayButton;
 
         [Header("Settings Placeholder Buttons")]
         [SerializeField] private Button closeSettingsButton;
@@ -69,6 +73,7 @@ namespace GameStudioDeals.UI.MainMenu
         private Coroutine _activeTransition;
         private Vector2 _mainMenuAnchoredOrigin;
         private Vector2 _playOptionsAnchoredOrigin;
+        private Vector2 _continueSavedGamesAnchoredOrigin;
         private Vector2 _settingsAnchoredOrigin;
         private Vector2 _newGameIntroAnchoredOrigin;
         private Vector2 _studioHudAnchoredOrigin;
@@ -79,6 +84,7 @@ namespace GameStudioDeals.UI.MainMenu
         {
             if (mainMenuRect != null) _mainMenuAnchoredOrigin = mainMenuRect.anchoredPosition;
             if (playOptionsRect != null) _playOptionsAnchoredOrigin = playOptionsRect.anchoredPosition;
+            if (continueSavedGamesRect != null) _continueSavedGamesAnchoredOrigin = continueSavedGamesRect.anchoredPosition;
             if (settingsPanelRect != null) _settingsAnchoredOrigin = settingsPanelRect.anchoredPosition;
             if (newGameIntroRect != null) _newGameIntroAnchoredOrigin = newGameIntroRect.anchoredPosition;
             if (studioGameplayHudRect != null) _studioHudAnchoredOrigin = studioGameplayHudRect.anchoredPosition;
@@ -167,6 +173,12 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 backToMainButton.onClick.RemoveAllListeners();
                 backToMainButton.onClick.AddListener(ReturnToMainMenu);
+            }
+
+            if (backFromContinueToPlayButton != null)
+            {
+                backFromContinueToPlayButton.onClick.RemoveAllListeners();
+                backFromContinueToPlayButton.onClick.AddListener(OpenPlayOptionsPanel);
             }
 
             if (closeSettingsButton != null)
@@ -275,21 +287,15 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void OnContinueGameClicked()
         {
-            PlayUiSound(buttonClickClip);
-            if (saveSlotChecker == null)
+            PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
+            if (saveSlotChecker != null)
             {
-                return;
+                saveSlotChecker.RefreshSaveSlots();
+                saveSlotChecker.SetSlotsDrawerVisible(true);
             }
 
-            bool hasSaves = saveSlotChecker.RefreshSaveSlots();
-            if (!hasSaves)
-            {
-                UpdateStatusText("No hay partidas guardadas en Application.persistentDataPath.");
-                return;
-            }
-
-            saveSlotChecker.ToggleSaveSlotsDrawer();
-            UpdateStatusText("Selecciona una ranura guardada para reanudar tu estudio.");
+            UpdateStatusText("Selecciona una partida guardada de la lista para continuar tu estudio.");
+            TransitionToState(MenuPanelState.ContinueSavedGames);
         }
 
         public void QuitApplication()
@@ -353,6 +359,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             SetCanvasGroupState(mainMenuPanel, mainMenuRect, _mainMenuAnchoredOrigin, state == MenuPanelState.MainMenu);
             SetCanvasGroupState(playOptionsPanel, playOptionsRect, _playOptionsAnchoredOrigin, state == MenuPanelState.PlayOptions);
+            SetCanvasGroupState(continueSavedGamesPanel, continueSavedGamesRect, _continueSavedGamesAnchoredOrigin, state == MenuPanelState.ContinueSavedGames);
             SetCanvasGroupState(settingsPanelPlaceholder, settingsPanelRect, _settingsAnchoredOrigin, state == MenuPanelState.Settings);
             SetCanvasGroupState(newGameIntroPanel, newGameIntroRect, _newGameIntroAnchoredOrigin, state == MenuPanelState.NewGameIntro);
             SetCanvasGroupState(studioGameplayHudPanel, studioGameplayHudRect, _studioHudAnchoredOrigin, isStudioHud);
@@ -373,18 +380,21 @@ namespace GameStudioDeals.UI.MainMenu
 
             PreparePanelForTransition(mainMenuPanel, targetState == MenuPanelState.MainMenu);
             PreparePanelForTransition(playOptionsPanel, targetState == MenuPanelState.PlayOptions);
+            PreparePanelForTransition(continueSavedGamesPanel, targetState == MenuPanelState.ContinueSavedGames);
             PreparePanelForTransition(settingsPanelPlaceholder, targetState == MenuPanelState.Settings);
             PreparePanelForTransition(newGameIntroPanel, targetState == MenuPanelState.NewGameIntro);
             PreparePanelForTransition(studioGameplayHudPanel, isStudioHud);
 
             float startMainAlpha = mainMenuPanel != null ? mainMenuPanel.alpha : 0f;
             float startPlayAlpha = playOptionsPanel != null ? playOptionsPanel.alpha : 0f;
+            float startContinueAlpha = continueSavedGamesPanel != null ? continueSavedGamesPanel.alpha : 0f;
             float startSettingsAlpha = settingsPanelPlaceholder != null ? settingsPanelPlaceholder.alpha : 0f;
             float startIntroAlpha = newGameIntroPanel != null ? newGameIntroPanel.alpha : 0f;
             float startHudAlpha = studioGameplayHudPanel != null ? studioGameplayHudPanel.alpha : 0f;
 
             float endMainAlpha = targetState == MenuPanelState.MainMenu ? 1f : 0f;
             float endPlayAlpha = targetState == MenuPanelState.PlayOptions ? 1f : 0f;
+            float endContinueAlpha = targetState == MenuPanelState.ContinueSavedGames ? 1f : 0f;
             float endSettingsAlpha = targetState == MenuPanelState.Settings ? 1f : 0f;
             float endIntroAlpha = targetState == MenuPanelState.NewGameIntro ? 1f : 0f;
             float endHudAlpha = isStudioHud ? 1f : 0f;
@@ -398,6 +408,7 @@ namespace GameStudioDeals.UI.MainMenu
 
                 if (mainMenuPanel != null) mainMenuPanel.alpha = Mathf.Lerp(startMainAlpha, endMainAlpha, smooth);
                 if (playOptionsPanel != null) playOptionsPanel.alpha = Mathf.Lerp(startPlayAlpha, endPlayAlpha, smooth);
+                if (continueSavedGamesPanel != null) continueSavedGamesPanel.alpha = Mathf.Lerp(startContinueAlpha, endContinueAlpha, smooth);
                 if (settingsPanelPlaceholder != null) settingsPanelPlaceholder.alpha = Mathf.Lerp(startSettingsAlpha, endSettingsAlpha, smooth);
                 if (newGameIntroPanel != null) newGameIntroPanel.alpha = Mathf.Lerp(startIntroAlpha, endIntroAlpha, smooth);
                 if (studioGameplayHudPanel != null) studioGameplayHudPanel.alpha = Mathf.Lerp(startHudAlpha, endHudAlpha, smooth);

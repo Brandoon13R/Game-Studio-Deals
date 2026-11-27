@@ -11,32 +11,43 @@ namespace GameStudioDeals.UI.MainMenu
     {
         public GameObject rowRoot;
         public Button selectSlotButton;
+
+        [Header("Left Side (Top: Company Name, Bottom: Owner Name)")]
         public TextMeshProUGUI studioNameText;
-        public TextMeshProUGUI yearAndDealText;
+        public TextMeshProUGUI ownerNameText;
+
+        [Header("Right Side (Top: Current Money, Bottom: Research Points)")]
         public TextMeshProUGUI moneyText;
-        public TextMeshProUGUI fansText;
+        public TextMeshProUGUI researchPointsText;
+
+        // Legacy optional fields kept for backwards serialized compatibility
+        [HideInInspector] public TextMeshProUGUI yearAndDealText;
+        [HideInInspector] public TextMeshProUGUI fansText;
     }
 
     /// <summary>
-    /// Detects local JSON save files via SaveSystemManager, updates the Continue button's
-    /// interactable state and opacity, and populates the saved slots list panel.
+    /// Detects local JSON save files via SaveSystemManager and populates the dedicated
+    /// Continue Game interface (ContinueSavedGamesPanel) in descending vertical order (top to bottom):
+    /// - Left side: Company Name (top) and Owner Name (bottom).
+    /// - Right side: Current Money (top) and Current Research Points (bottom).
     /// </summary>
     public class SaveSlotChecker : MonoBehaviour
     {
-        [Header("Continue Button References")]
+        [Header("Continue Button References (PlayOptionsPanel)")]
         [SerializeField] private Button continueButton;
         [SerializeField] private CanvasGroup continueButtonCanvasGroup;
         [SerializeField] private TextMeshProUGUI continueSubtitleText;
 
-        [Header("Save Slots List Subpanel")]
+        [Header("Dedicated Continue Saved Games Interface")]
         [SerializeField] private GameObject saveSlotsDrawerRoot;
         [SerializeField] private CanvasGroup saveSlotsDrawerCanvasGroup;
         [SerializeField] private TextMeshProUGUI drawerHeaderText;
+        [SerializeField] private GameObject emptySavesStateCard;
         [SerializeField] private SaveSlotEntryBinding[] slotEntries = Array.Empty<SaveSlotEntryBinding>();
 
         [Header("Visual State Settings")]
         [SerializeField] private float enabledAlpha = 1f;
-        [SerializeField] private float disabledAlpha = 0.42f;
+        [SerializeField] private float disabledAlpha = 0.45f;
 
         private readonly List<SaveSlotData> _cachedSlots = new List<SaveSlotData>();
         private Action<SaveSlotData> _onSlotSelectedCallback;
@@ -61,7 +72,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         /// <summary>
         /// Queries SaveSystemManager for .json save files in Application.persistentDataPath
-        /// and updates the Continue button state and slot rows.
+        /// (sorted descending from top to bottom) and populates the vertical saved game cards.
         /// </summary>
         public bool RefreshSaveSlots()
         {
@@ -73,25 +84,20 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (continueButton != null)
             {
-                continueButton.interactable = hasAnySave;
+                continueButton.interactable = true;
             }
 
             if (continueButtonCanvasGroup != null)
             {
-                continueButtonCanvasGroup.alpha = hasAnySave ? enabledAlpha : disabledAlpha;
-                continueButtonCanvasGroup.interactable = hasAnySave;
+                continueButtonCanvasGroup.alpha = hasAnySave ? enabledAlpha : 0.85f;
+                continueButtonCanvasGroup.interactable = true;
             }
 
             if (continueSubtitleText != null)
             {
                 continueSubtitleText.text = hasAnySave
-                    ? $"{_cachedSlots.Count} ranura(s) local(es) disponible(s) en JSON"
-                    : "No se encontraron archivos .json en persistentDataPath";
-            }
-
-            if (!hasAnySave)
-            {
-                SetSlotsDrawerVisible(false);
+                    ? $"{_cachedSlots.Count} partida(s) guardada(s) disponible(s)"
+                    : "Ver listado de partidas guardadas";
             }
 
             PopulateSlotRows();
@@ -100,33 +106,25 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void ToggleSaveSlotsDrawer()
         {
-            if (!HasSaves)
-            {
-                SetSlotsDrawerVisible(false);
-                return;
-            }
-
             bool currentlyOpen = saveSlotsDrawerRoot != null && saveSlotsDrawerRoot.activeSelf;
             SetSlotsDrawerVisible(!currentlyOpen);
         }
 
         public void SetSlotsDrawerVisible(bool visible)
         {
-            bool shouldShow = visible && HasSaves;
-
             if (saveSlotsDrawerRoot != null)
             {
-                saveSlotsDrawerRoot.SetActive(shouldShow);
+                saveSlotsDrawerRoot.SetActive(visible);
             }
 
             if (saveSlotsDrawerCanvasGroup != null)
             {
-                saveSlotsDrawerCanvasGroup.alpha = shouldShow ? 1f : 0f;
-                saveSlotsDrawerCanvasGroup.interactable = shouldShow;
-                saveSlotsDrawerCanvasGroup.blocksRaycasts = shouldShow;
+                saveSlotsDrawerCanvasGroup.alpha = visible ? 1f : 0f;
+                saveSlotsDrawerCanvasGroup.interactable = visible;
+                saveSlotsDrawerCanvasGroup.blocksRaycasts = visible;
             }
 
-            if (shouldShow)
+            if (visible)
             {
                 PopulateSlotRows();
             }
@@ -156,8 +154,13 @@ namespace GameStudioDeals.UI.MainMenu
             if (drawerHeaderText != null)
             {
                 drawerHeaderText.text = HasSaves
-                    ? $"RANURAS GUARDADAS ({_cachedSlots.Count})"
+                    ? $"PARTIDAS GUARDADAS ({_cachedSlots.Count})"
                     : "SIN PARTIDAS GUARDADAS";
+            }
+
+            if (emptySavesStateCard != null)
+            {
+                emptySavesStateCard.SetActive(!HasSaves);
             }
 
             if (slotEntries == null)
@@ -178,25 +181,35 @@ namespace GameStudioDeals.UI.MainMenu
                     SaveSlotData data = _cachedSlots[i];
                     binding.rowRoot.SetActive(true);
 
+                    // Left Top: Company Name (Nombre de la empresa)
                     if (binding.studioNameText != null)
                     {
-                        binding.studioNameText.text = data.studioName;
+                        binding.studioNameText.text = string.IsNullOrWhiteSpace(data.studioName)
+                            ? "Mi Empresa"
+                            : data.studioName;
                     }
 
-                    if (binding.yearAndDealText != null)
+                    // Left Bottom: Owner Name (Nombre del propietario / dueño)
+                    TextMeshProUGUI ownerLabel = binding.ownerNameText != null ? binding.ownerNameText : binding.yearAndDealText;
+                    if (ownerLabel != null)
                     {
-                        string dealInfo = string.IsNullOrWhiteSpace(data.activeDeal) ? "Estudio Independiente" : data.activeDeal;
-                        binding.yearAndDealText.text = $"Año {data.currentYear}  •  {dealInfo}";
+                        string owner = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
+                        ownerLabel.text = $"Propietario: {owner}";
                     }
 
+                    // Right Top: Current Money (Dinero al momento)
                     if (binding.moneyText != null)
                     {
-                        binding.moneyText.text = FormatCurrency(data.money);
+                        long moneyVal = data.money > 0 ? data.money : StudioHUDController.StartingMoneyMxn;
+                        binding.moneyText.text = FormatCurrency(moneyVal);
                     }
 
-                    if (binding.fansText != null)
+                    // Right Bottom: Current Research Points (Puntos de investigación hasta el momento)
+                    TextMeshProUGUI researchLabel = binding.researchPointsText != null ? binding.researchPointsText : binding.fansText;
+                    if (researchLabel != null)
                     {
-                        binding.fansText.text = $"{FormatCompactNumber(data.fans)} Fans";
+                        int rpVal = data.researchPoints > 0 ? data.researchPoints : StudioHUDController.StartingResearchPoints;
+                        researchLabel.text = $"Investigación: {rpVal:N0} PTS";
                     }
                 }
                 else
@@ -214,13 +227,13 @@ namespace GameStudioDeals.UI.MainMenu
             }
 
             SaveSlotData chosen = _cachedSlots[index];
-            Debug.Log($"[SaveSlotChecker] Cargando partida '{chosen.studioName}' (Año {chosen.currentYear}, {FormatCurrency(chosen.money)}, {chosen.fans} fans).");
+            Debug.Log($"[SaveSlotChecker] Cargando partida '{chosen.studioName}' (Propietario: {chosen.ownerName}, Dinero: {FormatCurrency(chosen.money)}, Investigación: {chosen.researchPoints} PTS).");
             _onSlotSelectedCallback?.Invoke(chosen);
         }
 
         public static string FormatCurrency(long amount)
         {
-            return "$" + amount.ToString("N0");
+            return $"${amount:N0} MXN";
         }
 
         public static string FormatCompactNumber(long number)

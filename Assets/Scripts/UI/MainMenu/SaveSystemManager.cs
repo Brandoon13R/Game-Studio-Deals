@@ -51,7 +51,7 @@ namespace GameStudioDeals.UI.MainMenu
             }
 
             string[] jsonFiles = Directory.GetFiles(dir, "*" + SaveFileExtension, SearchOption.TopDirectoryOnly);
-            Array.Sort(jsonFiles, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(jsonFiles, (a, b) => File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)));
 
             for (int i = 0; i < jsonFiles.Length; i++)
             {
