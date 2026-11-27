@@ -186,6 +186,27 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
+        /// Attempts to spend the specified amount of Research Points (e.g. 10 PTS to unlock a game theme).
+        /// Returns true and refreshes the TopHUD if the studio has enough points.
+        /// </summary>
+        public bool TrySpendResearchPoints(int pointsCost)
+        {
+            if (pointsCost <= 0)
+            {
+                return true;
+            }
+
+            if (_currentResearchPoints < pointsCost)
+            {
+                return false;
+            }
+
+            _currentResearchPoints -= pointsCost;
+            RefreshTopBarMetrics();
+            return true;
+        }
+
+        /// <summary>
         /// Sets the top-center project indicator to idle ("Sin proyecto", "0%" and empty progress bar).
         /// </summary>
         public void SetNoActiveProject()
