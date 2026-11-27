@@ -7,12 +7,18 @@ using UnityEngine.UI;
 namespace GameStudioDeals.UI.Gameplay
 {
     /// <summary>
-    /// Controla el catálogo y la interfaz de selección de Géneros de Videojuegos (25 géneros),
-    /// incluyendo el sistema de Auge Histórico, detección de Estudio/Director Pionero,
-    /// Costo Base de Desarrollo y Semanas Base.
+    /// Controla el catálogo y la interfaz de selección de Géneros de Videojuegos (25 géneros)
+    /// en formato de mosaico 4x3 (12 por pestaña) con flechas de paginación inferiores:
+    /// - Botón "Atrás": regresa a la interfaz de Temáticas (TematicasJuegosPanel).
+    /// - Botón "Siguiente": por el momento no realiza ninguna acción de cambio de pantalla.
+    /// - Soporta dinámicamente ambos temas 60-30-10 del juego.
     /// </summary>
     public class GenerosJuegos : MonoBehaviour
     {
+        public const int ColumnasPorFila = 4;
+        public const int FilasPorColumna = 3;
+        public const int MosaicosPorPagina = ColumnasPorFila * FilasPorColumna; // 12 mosaicos por pestaña
+
         /// <summary>
         /// Estructura de datos para cada género de videojuego.
         /// </summary>
@@ -59,20 +65,46 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        [Serializable]
+        public class MosaicoGeneroUI
+        {
+            public GameObject rootObject;
+            public Button botonMosaico;
+            public Image fondoImage;
+            public Outline bordeOutline;
+            public Image franjaLateralImage;
+            public TextMeshProUGUI nombreText;
+            public TextMeshProUGUI descripcionText;
+            public Image estadoBadgeFondo;
+            public TextMeshProUGUI estadoCostoSemanasText;
+        }
+
         [Header("Contenedor Principal de la Interfaz de Géneros")]
         [SerializeField] private GameObject panelGenerosRoot;
         [SerializeField] private CanvasGroup panelGenerosCanvasGroup;
 
-        [Header("Contenedor de Tarjetas / Botones de Géneros")]
+        [Header("Textos de Cabecera y Estado")]
         [SerializeField] private RectTransform contenedorGenerosParent;
         [SerializeField] private TextMeshProUGUI tituloPantallaText;
+        [SerializeField] private TextMeshProUGUI subtituloPantallaText;
         [SerializeField] private TextMeshProUGUI generoSeleccionadoText;
         [SerializeField] private TextMeshProUGUI descripcionGeneroText;
         [SerializeField] private TextMeshProUGUI costoYSemanasGeneroText;
 
-        [Header("Botones de Navegación del Contenedor")]
-        [SerializeField] private Button botonConfirmarGenero;
-        [SerializeField] private Button botonVolverATematicas;
+        [Header("Mosaicos 4x3 (12 Tarjetas por Pestaña)")]
+        [SerializeField] private MosaicoGeneroUI[] mosaicosUI = Array.Empty<MosaicoGeneroUI>();
+
+        [Header("Paginación / Pestañas con Flechas Inferiores")]
+        [SerializeField] private Button botonFlechaAnterior;
+        [SerializeField] private Button botonFlechaSiguiente;
+        [SerializeField] private TextMeshProUGUI indicadorPestanaText;
+        [SerializeField] private Button[] botonesPestanas = Array.Empty<Button>();
+        [SerializeField] private Image[] fondosPestanas = Array.Empty<Image>();
+        [SerializeField] private TextMeshProUGUI[] textosPestanas = Array.Empty<TextMeshProUGUI>();
+
+        [Header("Botones Inferiores Derecha (Atrás y Siguiente)")]
+        [SerializeField] private Button botonVolverATematicas;   // Botón "Atrás" -> vuelve a Temáticas
+        [SerializeField] private Button botonConfirmarGenero;    // Botón "Siguiente" -> sin acción por el momento
         [SerializeField] private Button botonCerrarGeneros;
 
         [Header("Catálogo de 25 Géneros de Videojuegos")]
@@ -430,11 +462,17 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private TematicasJuegos tematicasJuegos;
 
         private DatosGenero _generoActualSeleccionado;
+        private int _indiceGeneroSeleccionado = 0;
+        private int _paginaActual = 0;
 
         public bool TienePanelAsignado => panelGenerosRoot != null;
         public bool EstaAbierto => panelGenerosRoot != null && panelGenerosRoot.activeSelf;
         public DatosGenero GeneroActualSeleccionado => _generoActualSeleccionado;
         public DatosGenero[] CatalogoGeneros => catalogoGeneros;
+        public int PaginaActual => _paginaActual;
+        public int TotalPaginas => (catalogoGeneros != null && catalogoGeneros.Length > 0)
+            ? Mathf.CeilToInt(catalogoGeneros.Length / (float)MosaicosPorPagina)
+            : 1;
 
         /// <summary>
         /// Evento que se dispara cuando el jugador confirma el género elegido.
@@ -461,12 +499,39 @@ namespace GameStudioDeals.UI.Gameplay
             ConfigurarBotonesBase();
         }
 
+        private void OnEnable()
+        {
+            if (themeController != null)
+            {
+                themeController.OnThemeApplied += HandleThemeApplied;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (themeController != null)
+            {
+                themeController.OnThemeApplied -= HandleThemeApplied;
+            }
+        }
+
+        private void HandleThemeApplied(MenuColorTheme theme, int themeIndex)
+        {
+            RefrescarMosaicosDePaginaActual();
+        }
+
         private void ConfigurarBotonesBase()
         {
-            if (botonCerrarGeneros != null)
+            if (botonVolverATematicas != null)
+            {
+                botonVolverATematicas.onClick.RemoveAllListeners();
+                botonVolverATematicas.onClick.AddListener(VolverASelectorTematicas);
+            }
+
+            if (botonCerrarGeneros != null && botonCerrarGeneros != botonVolverATematicas)
             {
                 botonCerrarGeneros.onClick.RemoveAllListeners();
-                botonCerrarGeneros.onClick.AddListener(CerrarSelectorGeneros);
+                botonCerrarGeneros.onClick.AddListener(VolverASelectorTematicas);
             }
 
             if (botonConfirmarGenero != null)
@@ -475,15 +540,48 @@ namespace GameStudioDeals.UI.Gameplay
                 botonConfirmarGenero.onClick.AddListener(ConfirmarGeneroYContinuar);
             }
 
-            if (botonVolverATematicas != null)
+            if (botonFlechaAnterior != null)
             {
-                botonVolverATematicas.onClick.RemoveAllListeners();
-                botonVolverATematicas.onClick.AddListener(VolverASelectorTematicas);
+                botonFlechaAnterior.onClick.RemoveAllListeners();
+                botonFlechaAnterior.onClick.AddListener(() => CambiarPagina(-1));
+            }
+
+            if (botonFlechaSiguiente != null)
+            {
+                botonFlechaSiguiente.onClick.RemoveAllListeners();
+                botonFlechaSiguiente.onClick.AddListener(() => CambiarPagina(1));
+            }
+
+            if (botonesPestanas != null)
+            {
+                for (int i = 0; i < botonesPestanas.Length; i++)
+                {
+                    int tabIndex = i;
+                    if (botonesPestanas[i] != null)
+                    {
+                        botonesPestanas[i].onClick.RemoveAllListeners();
+                        botonesPestanas[i].onClick.AddListener(() => IrAPagina(tabIndex));
+                    }
+                }
+            }
+
+            if (mosaicosUI != null)
+            {
+                for (int i = 0; i < mosaicosUI.Length; i++)
+                {
+                    int localIndex = i;
+                    MosaicoGeneroUI tile = mosaicosUI[i];
+                    if (tile != null && tile.botonMosaico != null)
+                    {
+                        tile.botonMosaico.onClick.RemoveAllListeners();
+                        tile.botonMosaico.onClick.AddListener(() => OnMosaicoClicked(localIndex));
+                    }
+                }
             }
         }
 
         /// <summary>
-        /// Abre el contenedor de selección de géneros.
+        /// Abre el contenedor de selección de géneros (4x3 mosaicos).
         /// </summary>
         public void AbrirSelectorGeneros()
         {
@@ -499,12 +597,15 @@ namespace GameStudioDeals.UI.Gameplay
                 panelGenerosCanvasGroup.blocksRaycasts = true;
             }
 
-            if (botonConfirmarGenero != null)
+            if (_generoActualSeleccionado == null && catalogoGeneros != null && catalogoGeneros.Length > 0)
             {
-                botonConfirmarGenero.interactable = _generoActualSeleccionado != null;
+                _indiceGeneroSeleccionado = 0;
+                _generoActualSeleccionado = catalogoGeneros[0];
             }
 
-            Debug.Log("[GenerosJuegos] Abriendo interfaz de selección de género de videojuego.");
+            IrAPagina(_paginaActual);
+            ActualizarResumenSeleccion();
+            Debug.Log("[GenerosJuegos] Abriendo interfaz de selección de género de videojuego (mosaico 4x3).");
         }
 
         /// <summary>
@@ -526,66 +627,216 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Regresa al contenedor anterior de selección de temáticas.
+        /// Botón "Atrás": cierra la interfaz de Géneros y devuelve al jugador a la interfaz de Temáticas.
         /// </summary>
         public void VolverASelectorTematicas()
         {
             CerrarSelectorGeneros();
+            if (tematicasJuegos == null)
+            {
+                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+            }
             if (tematicasJuegos != null)
             {
                 tematicasJuegos.AbrirSelectorTematicas();
             }
         }
 
-        /// <summary>
-        /// Selecciona un género del catálogo por su índice.
-        /// </summary>
-        public void SeleccionarGenero(int indice)
+        public void CambiarPagina(int delta)
         {
-            if (catalogoGeneros == null || indice < 0 || indice >= catalogoGeneros.Length)
+            int total = TotalPaginas;
+            int nueva = (_paginaActual + delta) % total;
+            if (nueva < 0) nueva += total;
+            IrAPagina(nueva);
+        }
+
+        public void IrAPagina(int indicePagina)
+        {
+            _paginaActual = Mathf.Clamp(indicePagina, 0, Mathf.Max(0, TotalPaginas - 1));
+            RefrescarMosaicosDePaginaActual();
+        }
+
+        /// <summary>
+        /// Actualiza los 12 mosaicos (4x3) de la pestaña actual con soporte dual de temas 60-30-10.
+        /// </summary>
+        public void RefrescarMosaicosDePaginaActual()
+        {
+            MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
+
+            Color colSurface = theme != null ? theme.secondary30Surface : new Color32(38, 59, 89, 255);
+            Color colHover = theme != null ? theme.secondary30Hover : new Color32(52, 80, 118, 255);
+            Color colPressed = theme != null ? theme.secondary30Pressed : new Color32(18, 28, 46, 255);
+            Color colBorder = theme != null ? theme.secondary30Border : new Color32(68, 100, 130, 255);
+            Color colAccent = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 255);
+            Color colAccentHover = theme != null ? theme.tertiary10Hover : new Color32(251, 191, 36, 255);
+            Color colTextPrimary = theme != null ? theme.textOnSecondary30Primary : new Color32(248, 250, 252, 255);
+            Color colTextMuted = theme != null ? theme.textOnSecondary30Muted : new Color32(180, 198, 216, 255);
+            Color colTextOnAccent = theme != null ? theme.textOnTertiary10Primary : new Color32(13, 19, 33, 255);
+            Color colPrimaryBg = theme != null ? theme.primary60Background : new Color32(13, 19, 33, 255);
+
+            int inicio = _paginaActual * MosaicosPorPagina;
+            int totalGeneros = catalogoGeneros != null ? catalogoGeneros.Length : 0;
+
+            if (mosaicosUI != null)
+            {
+                for (int i = 0; i < mosaicosUI.Length; i++)
+                {
+                    MosaicoGeneroUI tile = mosaicosUI[i];
+                    if (tile == null || tile.rootObject == null) continue;
+
+                    int globalIndex = inicio + i;
+                    if (globalIndex >= totalGeneros)
+                    {
+                        tile.rootObject.SetActive(false);
+                        continue;
+                    }
+
+                    tile.rootObject.SetActive(true);
+                    DatosGenero datos = catalogoGeneros[globalIndex];
+                    bool esSeleccionado = (globalIndex == _indiceGeneroSeleccionado);
+
+                    if (tile.nombreText != null)
+                    {
+                        tile.nombreText.text = datos.nombreGenero;
+                        tile.nombreText.color = colTextPrimary;
+                    }
+
+                    if (tile.descripcionText != null)
+                    {
+                        tile.descripcionText.text = datos.descripcion;
+                        tile.descripcionText.color = colTextMuted;
+                    }
+
+                    if (tile.bordeOutline != null)
+                    {
+                        tile.bordeOutline.effectColor = esSeleccionado ? colAccent : colBorder;
+                        tile.bordeOutline.effectDistance = esSeleccionado ? new Vector2(2.5f, -2.5f) : new Vector2(1.5f, -1.5f);
+                    }
+
+                    if (tile.franjaLateralImage != null)
+                    {
+                        tile.franjaLateralImage.color = colAccent;
+                    }
+
+                    if (tile.estadoBadgeFondo != null)
+                    {
+                        tile.estadoBadgeFondo.color = esSeleccionado ? colAccent : colPrimaryBg;
+                    }
+
+                    if (tile.estadoCostoSemanasText != null)
+                    {
+                        float millones = datos.costoBaseDesarrollo / 1_000_000f;
+                        string costoStr = $"${millones:0.0}M MXN  •  {datos.semanasBase} SEM";
+                        tile.estadoCostoSemanasText.text = esSeleccionado
+                            ? $"SELECCIONADO  •  {costoStr}"
+                            : costoStr;
+                        tile.estadoCostoSemanasText.color = esSeleccionado ? colTextOnAccent : colAccent;
+                    }
+
+                    if (tile.botonMosaico != null)
+                    {
+                        if (tile.fondoImage != null) tile.fondoImage.color = Color.white;
+                        ColorBlock cb = tile.botonMosaico.colors;
+                        cb.normalColor = esSeleccionado ? colHover : colSurface;
+                        cb.highlightedColor = colHover;
+                        cb.pressedColor = colPressed;
+                        cb.selectedColor = esSeleccionado ? colHover : colSurface;
+                        cb.colorMultiplier = 1f;
+                        cb.fadeDuration = 0.1f;
+                        tile.botonMosaico.colors = cb;
+                    }
+                }
+            }
+
+            if (indicadorPestanaText != null)
+            {
+                indicadorPestanaText.text = $"PESTAÑA {_paginaActual + 1} / {TotalPaginas}";
+            }
+
+            if (botonesPestanas != null)
+            {
+                for (int t = 0; t < botonesPestanas.Length; t++)
+                {
+                    bool activa = (t == _paginaActual);
+                    if (fondosPestanas != null && t < fondosPestanas.Length && fondosPestanas[t] != null)
+                    {
+                        fondosPestanas[t].color = Color.white;
+                    }
+                    if (botonesPestanas[t] != null)
+                    {
+                        ColorBlock cb = botonesPestanas[t].colors;
+                        cb.normalColor = activa ? colAccent : colSurface;
+                        cb.highlightedColor = activa ? colAccentHover : colHover;
+                        cb.pressedColor = colPressed;
+                        cb.selectedColor = activa ? colAccent : colSurface;
+                        cb.colorMultiplier = 1f;
+                        botonesPestanas[t].colors = cb;
+                    }
+                    if (textosPestanas != null && t < textosPestanas.Length && textosPestanas[t] != null)
+                    {
+                        textosPestanas[t].color = activa ? colTextOnAccent : colTextPrimary;
+                    }
+                }
+            }
+        }
+
+        private void OnMosaicoClicked(int localIndex)
+        {
+            int globalIndex = (_paginaActual * MosaicosPorPagina) + localIndex;
+            SeleccionarGenero(globalIndex);
+        }
+
+        /// <summary>
+        /// Selecciona un género del catálogo por su índice global.
+        /// </summary>
+        public void SeleccionarGenero(int indiceGlobal)
+        {
+            if (catalogoGeneros == null || indiceGlobal < 0 || indiceGlobal >= catalogoGeneros.Length)
             {
                 return;
             }
 
-            _generoActualSeleccionado = catalogoGeneros[indice];
+            _indiceGeneroSeleccionado = indiceGlobal;
+            _generoActualSeleccionado = catalogoGeneros[indiceGlobal];
 
-            if (generoSeleccionadoText != null)
-            {
-                generoSeleccionadoText.text = _generoActualSeleccionado.nombreGenero;
-            }
-
-            if (descripcionGeneroText != null)
-            {
-                descripcionGeneroText.text = _generoActualSeleccionado.descripcion;
-            }
-
-            if (costoYSemanasGeneroText != null)
-            {
-                costoYSemanasGeneroText.text =
-                    $"Costo Base: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} MXN   •   Tiempo Base: {_generoActualSeleccionado.semanasBase} semanas";
-            }
-
-            if (botonConfirmarGenero != null)
-            {
-                botonConfirmarGenero.interactable = true;
-            }
+            ActualizarResumenSeleccion();
+            RefrescarMosaicosDePaginaActual();
 
             Debug.Log($"[GenerosJuegos] Género seleccionado: '{_generoActualSeleccionado.nombreGenero}' (Costo: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} MXN, {_generoActualSeleccionado.semanasBase} semanas).");
         }
 
+        private void ActualizarResumenSeleccion()
+        {
+            if (generoSeleccionadoText != null)
+            {
+                generoSeleccionadoText.text = _generoActualSeleccionado != null
+                    ? $"Género elegido: {_generoActualSeleccionado.nombreGenero}"
+                    : "Ningún género seleccionado";
+            }
+
+            if (descripcionGeneroText != null && _generoActualSeleccionado != null)
+            {
+                descripcionGeneroText.text = _generoActualSeleccionado.descripcion;
+            }
+
+            if (costoYSemanasGeneroText != null && _generoActualSeleccionado != null)
+            {
+                costoYSemanasGeneroText.text =
+                    $"Costo Base: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} MXN   •   Tiempo Base: {_generoActualSeleccionado.semanasBase} semanas   •   Auge: {_generoActualSeleccionado.anoAugeHistorico}";
+            }
+
+            if (botonConfirmarGenero != null)
+            {
+                botonConfirmarGenero.interactable = _generoActualSeleccionado != null;
+            }
+        }
+
         /// <summary>
-        /// Confirma el género actual y notifica al siguiente paso del flujo de creación.
+        /// Botón "Siguiente": por el momento no realiza ninguna acción de navegación.
         /// </summary>
         public void ConfirmarGeneroYContinuar()
         {
-            if (_generoActualSeleccionado == null)
-            {
-                return;
-            }
-
-            Debug.Log($"[GenerosJuegos] Género confirmado: '{_generoActualSeleccionado.nombreGenero}'.");
-            CerrarSelectorGeneros();
-            OnGeneroConfirmado?.Invoke(_generoActualSeleccionado);
+            // Por requerimiento actual, el botón "Siguiente" de la pantalla de Géneros no realiza ninguna acción por el momento.
         }
 
         /// <summary>
