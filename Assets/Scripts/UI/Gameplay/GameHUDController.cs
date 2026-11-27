@@ -22,6 +22,9 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private StudioHUDController studioHudController;
 
+        [Header("New Game Creation Flow (Temáticas)")]
+        [SerializeField] private TematicasJuegos tematicasJuegos;
+
         [Header("TopHUD - Left Block (Resources: Money, Fans, Research)")]
         [SerializeField] private TextMeshProUGUI moneyText;
         [SerializeField] private TextMeshProUGUI fansText;
@@ -79,6 +82,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (studioHudController == null)
             {
                 studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>();
+            }
+            if (tematicasJuegos == null)
+            {
+                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
             }
 
             WireActionButtons();
@@ -161,8 +168,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (newGameActionButton != null)
             {
                 newGameActionButton.onClick.RemoveAllListeners();
-                newGameActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto."));
+                newGameActionButton.onClick.AddListener(OnNewGameActionButtonClicked);
             }
 
             if (staffActionButton != null)
@@ -211,6 +217,28 @@ namespace GameStudioDeals.UI.Gameplay
                 modalBackdropCloseButton.onClick.RemoveAllListeners();
                 modalBackdropCloseButton.onClick.AddListener(CloseFeatureModal);
             }
+        }
+
+        /// <summary>
+        /// Handler for the "+ Nuevo Juego" button: opens TematicasJuegos if assigned and configured,
+        /// otherwise falls back to the BaseFeatureModal placeholder.
+        /// </summary>
+        public void OnNewGameActionButtonClicked()
+        {
+            CloseFeatureModal();
+
+            if (tematicasJuegos == null)
+            {
+                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+            }
+
+            if (tematicasJuegos != null && tematicasJuegos.TienePanelAsignado)
+            {
+                tematicasJuegos.AbrirSelectorTematicas();
+                return;
+            }
+
+            OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto.");
         }
 
         /// <summary>
