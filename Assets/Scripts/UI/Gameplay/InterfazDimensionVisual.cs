@@ -67,6 +67,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private GenerosJuegos generosJuegos;
+        [SerializeField] private InterfazNombreJuego interfazNombreJuego;
 
         public bool TienePanelAsignado => panelDimensionRoot != null;
         public bool EstaAbierto => panelDimensionRoot != null && panelDimensionRoot.activeSelf;
@@ -140,6 +141,11 @@ namespace GameStudioDeals.UI.Gameplay
             if (generosJuegos == null)
             {
                 generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
+            }
+
+            if (interfazNombreJuego == null)
+            {
+                interfazNombreJuego = GetComponent<InterfazNombreJuego>() ?? FindAnyObjectByType<InterfazNombreJuego>();
             }
         }
 
@@ -223,13 +229,34 @@ namespace GameStudioDeals.UI.Gameplay
             if (botonConfirmarEstilo != null)
             {
                 botonConfirmarEstilo.onClick.RemoveAllListeners();
-                botonConfirmarEstilo.onClick.AddListener(() =>
+                botonConfirmarEstilo.onClick.AddListener(ConfirmarDimensionYAvanzarANombre);
+            }
+        }
+
+        /// <summary>
+        /// Botón "Siguiente": confirma la Dimensión y Estilo Visual seleccionados,
+        /// cierra esta interfaz y abre la interfaz individual de Elección de Nombre.
+        /// </summary>
+        public void ConfirmarDimensionYAvanzarANombre()
+        {
+            ResolverReferencias();
+
+            if (logicaDimension != null)
+            {
+                if (logicaDimension.EstiloVisualActualSeleccionado == null ||
+                    !logicaDimension.EstaDisponiblePorEpoca(logicaDimension.EstiloVisualActualSeleccionado, ObtenerAnoActual()))
                 {
-                    if (logicaDimension != null)
-                    {
-                        logicaDimension.ConfirmarDimensionYEstilo();
-                    }
-                });
+                    return;
+                }
+
+                logicaDimension.ConfirmarDimensionYEstilo();
+            }
+
+            CerrarSelectorDimensionYEstilo();
+
+            if (interfazNombreJuego != null && interfazNombreJuego.TienePanelAsignado)
+            {
+                interfazNombreJuego.AbrirSelectorNombreJuego();
             }
         }
 
