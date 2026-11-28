@@ -461,6 +461,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private GameHUDController gameHudController;
         [SerializeField] private TematicasJuegos tematicasJuegos;
         [SerializeField] private DimensionEstiloVisual dimensionEstiloVisual;
+        [SerializeField] private InterfazDimensionVisual interfazDimensionVisual;
 
         private DatosGenero _generoActualSeleccionado;
         private int _indiceGeneroSeleccionado = 0;
@@ -845,14 +846,14 @@ namespace GameStudioDeals.UI.Gameplay
             OnGeneroConfirmado?.Invoke(_generoActualSeleccionado);
             CerrarSelectorGeneros();
 
-            if (dimensionEstiloVisual == null)
+            if (interfazDimensionVisual == null)
             {
-                dimensionEstiloVisual = GetComponent<DimensionEstiloVisual>() ?? FindAnyObjectByType<DimensionEstiloVisual>();
+                interfazDimensionVisual = GetComponent<InterfazDimensionVisual>() ?? FindAnyObjectByType<InterfazDimensionVisual>();
             }
 
-            if (dimensionEstiloVisual != null && dimensionEstiloVisual.TienePanelAsignado)
+            if (interfazDimensionVisual != null && interfazDimensionVisual.TienePanelAsignado)
             {
-                dimensionEstiloVisual.AbrirSelectorDimensionYEstilo();
+                interfazDimensionVisual.AbrirSelectorDimensionYEstilo();
             }
         }
 
