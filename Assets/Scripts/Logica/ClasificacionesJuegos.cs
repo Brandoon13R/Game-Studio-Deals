@@ -29,7 +29,9 @@ namespace GameStudioDeals.UI.Gameplay
 
     /// <summary>
     /// Gestiona la lógica del catálogo de Clasificaciones por Edades (TP, +10, +13, +16, +18)
-    /// junto con el catálogo de Escala de Producción (Indie, Doble A y Triple A) y sus incrementos de costo.
+    /// junto con el catálogo de Escala de Producción (Indie, Doble A y Triple A), sus incrementos de costo,
+    /// y la integración con NivelContenido.cs para preseleccionar automáticamente la clasificación sugerida
+    /// y evaluar advertencias si el jugador la cambia a una menor o mayor.
     /// </summary>
     public class ClasificacionesJuegos : MonoBehaviour
     {
@@ -235,18 +237,30 @@ namespace GameStudioDeals.UI.Gameplay
             )
         };
 
-        [Header("Selección Actual")]
+        [Header("Selección Actual y Clasificación Recomendada (NivelContenido)")]
+        [SerializeField] private ClasificacionEdad clasificacionRecomendada = ClasificacionEdad.TP_Todos;
         [SerializeField] private ClasificacionEdad clasificacionSeleccionada = ClasificacionEdad.TP_Todos;
         [SerializeField] private EscalaProduccion escalaSeleccionada = EscalaProduccion.Indie;
+        [SerializeField] private ResultadoEvaluacionContenido evaluacionContenidoActual;
+
+        [Header("Referencias a Temáticas y Géneros")]
+        [SerializeField] private TematicasJuegos tematicasJuegos;
+        [SerializeField] private GenerosJuegos generosJuegos;
 
         private DatosClasificacionEdad _datosClasificacionActual;
+        private DatosClasificacionEdad _datosClasificacionRecomendada;
         private DatosEscalaProduccion _datosEscalaActual;
+        private bool _fueExcepcionExactaRecomendada;
 
         public DatosClasificacionEdad[] CatalogoClasificaciones => catalogoClasificaciones;
         public DatosEscalaProduccion[] CatalogoEscalasProduccion => catalogoEscalasProduccion;
 
+        public ClasificacionEdad ClasificacionRecomendada => clasificacionRecomendada;
         public ClasificacionEdad ClasificacionSeleccionada => clasificacionSeleccionada;
         public EscalaProduccion EscalaSeleccionada => escalaSeleccionada;
+
+        public DatosClasificacionEdad DatosClasificacionRecomendada =>
+            _datosClasificacionRecomendada ?? ObtenerDatosClasificacion(clasificacionRecomendada);
 
         public DatosClasificacionEdad DatosClasificacionActual =>
             _datosClasificacionActual ?? ObtenerDatosClasificacion(clasificacionSeleccionada);
@@ -254,24 +268,140 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosEscalaProduccion DatosEscalaActual =>
             _datosEscalaActual ?? ObtenerDatosEscala(escalaSeleccionada);
 
+        public ResultadoEvaluacionContenido EvaluacionContenidoActual => evaluacionContenidoActual;
+        public EstadoAdecuacionClasificacion EstadoAdecuacionActual => evaluacionContenidoActual.estadoAdecuacion;
+        public bool EsClasificacionOptima => evaluacionContenidoActual.EsOptima;
+        public bool TienePenalizacionPorCensura => evaluacionContenidoActual.EsMenorALaRecomendada;
+        public bool TieneAdvertenciaRestriccionAudiencia => evaluacionContenidoActual.EsMayorALaRecomendada;
+        public string MensajeAdvertenciaClasificacion => evaluacionContenidoActual.mensajeFeedback;
+
         public event Action<DatosClasificacionEdad> OnClasificacionEdadCambiada;
+        public event Action<DatosClasificacionEdad, ResultadoEvaluacionContenido> OnEvaluacionContenidoActualizada;
         public event Action<DatosEscalaProduccion> OnEscalaProduccionCambiada;
         public event Action<DatosClasificacionEdad, DatosEscalaProduccion> OnClasificacionYEscalaConfirmadas;
 
         private void Awake()
         {
-            SeleccionarClasificacionEdad(clasificacionSeleccionada);
+            ResolverReferencias();
+            AplicarClasificacionRecomendadaSegunSeleccionActual();
             SeleccionarEscalaProduccion(escalaSeleccionada);
         }
 
+        private void OnEnable()
+        {
+            ResolverReferencias();
+
+            if (tematicasJuegos != null)
+            {
+                tematicasJuegos.OnTematicaConfirmada += HandleTematicaConfirmada;
+            }
+
+            if (generosJuegos != null)
+            {
+                generosJuegos.OnGeneroConfirmado += HandleGeneroConfirmado;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (tematicasJuegos != null)
+            {
+                tematicasJuegos.OnTematicaConfirmada -= HandleTematicaConfirmada;
+            }
+
+            if (generosJuegos != null)
+            {
+                generosJuegos.OnGeneroConfirmado -= HandleGeneroConfirmado;
+            }
+        }
+
+        private void ResolverReferencias()
+        {
+            if (tematicasJuegos == null)
+            {
+                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+            }
+
+            if (generosJuegos == null)
+            {
+                generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
+            }
+        }
+
+        private void HandleTematicaConfirmada(TematicasJuegos.DatosTematica tematica)
+        {
+            string idTematica = tematica != null ? tematica.idTematica : string.Empty;
+            string idGenero = (generosJuegos != null && generosJuegos.GeneroActualSeleccionado != null)
+                ? generosJuegos.GeneroActualSeleccionado.idGenero
+                : string.Empty;
+
+            CalcularYPreseleccionarClasificacionSugerida(idTematica, idGenero);
+        }
+
+        private void HandleGeneroConfirmado(GenerosJuegos.DatosGenero genero)
+        {
+            string idTematica = (tematicasJuegos != null && tematicasJuegos.TematicaActualSeleccionada != null)
+                ? tematicasJuegos.TematicaActualSeleccionada.idTematica
+                : string.Empty;
+            string idGenero = genero != null ? genero.idGenero : string.Empty;
+
+            CalcularYPreseleccionarClasificacionSugerida(idTematica, idGenero);
+        }
+
         /// <summary>
-        /// Selecciona una clasificación por edades (TP, +10, +13, +16, +18).
+        /// Toma la temática y el género seleccionados actualmente en TematicasJuegos y GenerosJuegos,
+        /// calcula la clasificación sugerida mediante NivelContenido.cs y la preselecciona automáticamente.
+        /// </summary>
+        public ClasificacionEdad AplicarClasificacionRecomendadaSegunSeleccionActual()
+        {
+            ResolverReferencias();
+
+            string idTematica = (tematicasJuegos != null && tematicasJuegos.TematicaActualSeleccionada != null)
+                ? tematicasJuegos.TematicaActualSeleccionada.idTematica
+                : string.Empty;
+
+            string idGenero = (generosJuegos != null && generosJuegos.GeneroActualSeleccionado != null)
+                ? generosJuegos.GeneroActualSeleccionado.idGenero
+                : string.Empty;
+
+            return CalcularYPreseleccionarClasificacionSugerida(idTematica, idGenero);
+        }
+
+        /// <summary>
+        /// Calcula la clasificación de edad recomendada usando NivelContenido.EvaluarClasificacion(idTematica, idGenero),
+        /// la guarda como referencia recomendada y la preselecciona automáticamente en estado óptimo.
+        /// </summary>
+        public ClasificacionEdad CalcularYPreseleccionarClasificacionSugerida(string idTematica, string idGenero)
+        {
+            clasificacionRecomendada = NivelContenido.EvaluarClasificacionDetallada(
+                idTematica,
+                idGenero,
+                out _fueExcepcionExactaRecomendada);
+
+            _datosClasificacionRecomendada = ObtenerDatosClasificacion(clasificacionRecomendada);
+
+            // Preseleccionar automáticamente la clasificación sugerida
+            SeleccionarClasificacionEdad(clasificacionRecomendada);
+            return clasificacionRecomendada;
+        }
+
+        /// <summary>
+        /// Permite al jugador seleccionar o cambiar manualmente la clasificación por edades (TP, +10, +13, +16, +18).
+        /// Compara la elección frente a la clasificación recomendada para activar advertencias si es menor o mayor.
         /// </summary>
         public void SeleccionarClasificacionEdad(ClasificacionEdad nuevaClasificacion)
         {
             clasificacionSeleccionada = nuevaClasificacion;
             _datosClasificacionActual = ObtenerDatosClasificacion(nuevaClasificacion);
+            _datosClasificacionRecomendada = ObtenerDatosClasificacion(clasificacionRecomendada);
+
+            evaluacionContenidoActual = NivelContenido.CompararConRecomendada(
+                clasificacionSeleccionada,
+                clasificacionRecomendada,
+                _fueExcepcionExactaRecomendada);
+
             OnClasificacionEdadCambiada?.Invoke(_datosClasificacionActual);
+            OnEvaluacionContenidoActualizada?.Invoke(_datosClasificacionActual, evaluacionContenidoActual);
         }
 
         /// <summary>
@@ -289,6 +419,14 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 SeleccionarClasificacionEdad(datos.tipoClasificacion);
             }
+        }
+
+        /// <summary>
+        /// Restablece la clasificación seleccionada al valor recomendado automáticamente por NivelContenido.
+        /// </summary>
+        public void RestaurarClasificacionRecomendada()
+        {
+            SeleccionarClasificacionEdad(clasificacionRecomendada);
         }
 
         /// <summary>

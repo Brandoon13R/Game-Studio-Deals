@@ -40,10 +40,12 @@ namespace GameStudioDeals.UI.Gameplay
             public string nombreEstiloVisual;
 
             [Header("4. Clasificación por Edades y Escala (Indie / AA / AAA)")]
+            public ClasificacionEdad clasificacionEdadRecomendada;
             public ClasificacionEdad clasificacionEdad;
             public string idClasificacionEdad;
             public string etiquetaClasificacionUI;
             public string subtituloClasificacion;
+            public ResultadoEvaluacionContenido evaluacionContenidoEdad;
             public EscalaProduccion escalaProduccion;
             public string idEscalaProduccion;
             public string siglaEscalaProduccion;
@@ -354,10 +356,19 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.idEstiloVisual = estilo != null ? estilo.idEstilo : "pixel_art";
             proyectoActualEnConfiguracion.nombreEstiloVisual = estilo != null ? estilo.nombreEstilo : "Pixel Art";
 
-            proyectoActualEnConfiguracion.clasificacionEdad = clasif != null ? clasif.tipoClasificacion : ClasificacionEdad.TP_Todos;
+            proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
+                ? clasificacionesJuegos.ClasificacionRecomendada
+                : NivelContenido.EvaluarClasificacion(proyectoActualEnConfiguracion.idTematica, proyectoActualEnConfiguracion.idGenero);
+            proyectoActualEnConfiguracion.clasificacionEdad = clasif != null ? clasif.tipoClasificacion : proyectoActualEnConfiguracion.clasificacionEdadRecomendada;
             proyectoActualEnConfiguracion.idClasificacionEdad = clasif != null ? clasif.idClasificacion : "tp_todos";
             proyectoActualEnConfiguracion.etiquetaClasificacionUI = clasif != null ? clasif.etiquetaUI : "TP (Todos)";
             proyectoActualEnConfiguracion.subtituloClasificacion = clasif != null ? clasif.subtituloClaro : "Todo Público";
+            proyectoActualEnConfiguracion.evaluacionContenidoEdad = clasificacionesJuegos != null
+                ? clasificacionesJuegos.EvaluacionContenidoActual
+                : NivelContenido.EvaluarAdecuacionSeleccion(
+                    proyectoActualEnConfiguracion.idTematica,
+                    proyectoActualEnConfiguracion.idGenero,
+                    proyectoActualEnConfiguracion.clasificacionEdad);
 
             proyectoActualEnConfiguracion.escalaProduccion = escala != null ? escala.tipoEscala : EscalaProduccion.Indie;
             proyectoActualEnConfiguracion.idEscalaProduccion = escala != null ? escala.idEscala : "indie";
@@ -403,10 +414,12 @@ namespace GameStudioDeals.UI.Gameplay
                 nombreDimension = proyectoActualEnConfiguracion.nombreDimension,
                 idEstiloVisual = proyectoActualEnConfiguracion.idEstiloVisual,
                 nombreEstiloVisual = proyectoActualEnConfiguracion.nombreEstiloVisual,
+                clasificacionEdadRecomendada = proyectoActualEnConfiguracion.clasificacionEdadRecomendada,
                 clasificacionEdad = proyectoActualEnConfiguracion.clasificacionEdad,
                 idClasificacionEdad = proyectoActualEnConfiguracion.idClasificacionEdad,
                 etiquetaClasificacionUI = proyectoActualEnConfiguracion.etiquetaClasificacionUI,
                 subtituloClasificacion = proyectoActualEnConfiguracion.subtituloClasificacion,
+                evaluacionContenidoEdad = proyectoActualEnConfiguracion.evaluacionContenidoEdad,
                 escalaProduccion = proyectoActualEnConfiguracion.escalaProduccion,
                 idEscalaProduccion = proyectoActualEnConfiguracion.idEscalaProduccion,
                 siglaEscalaProduccion = proyectoActualEnConfiguracion.siglaEscalaProduccion,
