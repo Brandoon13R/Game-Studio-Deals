@@ -1,0 +1,462 @@
+using System;
+using System.Collections.Generic;
+using GameStudioDeals.UI.MainMenu;
+using UnityEngine;
+
+namespace GameStudioDeals.UI.Gameplay
+{
+    /// <summary>
+    /// Almacena y consolida todos los datos de un videojuego creado por el estudio
+    /// (Nombre, Temática, Género, Sinergia, Dimensión, Estilo Visual, Clasificación por Edades,
+    /// Escala Indie/AA/AAA, Costo Total y Semanas de Desarrollo) para su uso posterior en el juego.
+    /// </summary>
+    public class VideoJuegos : MonoBehaviour
+    {
+        public const int LongitudMinimaNombre = 2;
+        public const int LongitudMaximaNombre = 45;
+
+        /// <summary>
+        /// Estructura serializable que guarda todos los datos configurados y de progreso de un videojuego.
+        /// </summary>
+        [Serializable]
+        public class DatosProyectoVideojuego
+        {
+            [Header("Identidad del Videojuego")]
+            public string idProyecto;
+            public string nombreVideojuego;
+
+            [Header("1. Temática y 2. Género")]
+            public string idTematica;
+            public string nombreTematica;
+            public string idGenero;
+            public string nombreGenero;
+            public ResultadoSinergia sinergiaTematicaGenero;
+
+            [Header("3. Dimensión y Estilo Visual")]
+            public TipoDimension dimension;
+            public string idDimension;
+            public string nombreDimension;
+            public string idEstiloVisual;
+            public string nombreEstiloVisual;
+
+            [Header("4. Clasificación por Edades y Escala (Indie / AA / AAA)")]
+            public ClasificacionEdad clasificacionEdad;
+            public string idClasificacionEdad;
+            public string etiquetaClasificacionUI;
+            public string subtituloClasificacion;
+            public EscalaProduccion escalaProduccion;
+            public string idEscalaProduccion;
+            public string siglaEscalaProduccion;
+            public string nombreEscalaProduccion;
+
+            [Header("Costos, Tiempos y Estado Posterior")]
+            public float costoBaseGeneroYDimensionMXN;
+            public float costoExtraClasificacionMXN;
+            public float costoExtraEscalaMXN;
+            public float costoTotalEstimadoMXN;
+            public int semanasTotalesEstimadas;
+            public int anoInicioDesarrollo;
+            public int anoLanzamiento;
+            public bool enDesarrollo;
+            public bool finalizado;
+            public float progresoDesarrollo01;
+            public float calificacionFinal;
+            public long unidadesVendidas;
+            public float ingresosAcumuladosMXN;
+        }
+
+        [Header("Nombre del Videojuego en Configuración")]
+        [SerializeField] private string nombreVideojuegoActual = "Proyecto Sin Nombre";
+
+        [Header("Almacenamiento de Proyectos del Estudio")]
+        [SerializeField] private DatosProyectoVideojuego proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+        [SerializeField] private DatosProyectoVideojuego proyectoActivoEnDesarrollo;
+        [SerializeField] private List<DatosProyectoVideojuego> historialVideojuegosCreados = new List<DatosProyectoVideojuego>();
+
+        [Header("Referencias a los Módulos de Lógica")]
+        [SerializeField] private TematicasJuegos tematicasJuegos;
+        [SerializeField] private GenerosJuegos generosJuegos;
+        [SerializeField] private DimensionEstiloVisual dimensionEstiloVisual;
+        [SerializeField] private ClasificacionesJuegos clasificacionesJuegos;
+        [SerializeField] private TimeControlManager timeControlManager;
+        [SerializeField] private StudioHUDController studioHudController;
+        [SerializeField] private GameHUDController gameHudController;
+
+        public string NombreVideojuegoActual => nombreVideojuegoActual;
+        public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
+        public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;
+        public IReadOnlyList<DatosProyectoVideojuego> HistorialVideojuegosCreados => historialVideojuegosCreados;
+        public int TotalVideojuegosCreados => historialVideojuegosCreados != null ? historialVideojuegosCreados.Count : 0;
+
+        public event Action<string> OnNombreVideojuegoCambiado;
+        public event Action<string> OnNombreVideojuegoConfirmado;
+        public event Action<DatosProyectoVideojuego> OnDatosProyectoActualizados;
+        public event Action<DatosProyectoVideojuego> OnVideojuegoRegistradoParaDesarrollo;
+
+        private void Awake()
+        {
+            ResolverReferencias();
+            SincronizarDatosProyectoEnConfiguracion();
+        }
+
+        private void ResolverReferencias()
+        {
+            if (tematicasJuegos == null)
+            {
+                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+            }
+
+            if (generosJuegos == null)
+            {
+                generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
+            }
+
+            if (dimensionEstiloVisual == null)
+            {
+                dimensionEstiloVisual = GetComponent<DimensionEstiloVisual>() ?? FindAnyObjectByType<DimensionEstiloVisual>();
+            }
+
+            if (clasificacionesJuegos == null)
+            {
+                clasificacionesJuegos = GetComponent<ClasificacionesJuegos>() ?? FindAnyObjectByType<ClasificacionesJuegos>();
+            }
+
+            if (timeControlManager == null)
+            {
+                timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>();
+            }
+
+            if (studioHudController == null)
+            {
+                studioHudController = FindAnyObjectByType<StudioHUDController>();
+            }
+
+            if (gameHudController == null)
+            {
+                gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>();
+            }
+        }
+
+        // =====================================================================
+        // LÓGICA DE NOMBRE DEL VIDEOJUEGO
+        // =====================================================================
+
+        /// <summary>
+        /// Establece el nombre del videojuego actual y actualiza el contenedor de datos en configuración.
+        /// </summary>
+        public void EstablecerNombreVideojuego(string nuevoNombre)
+        {
+            string limpio = string.IsNullOrWhiteSpace(nuevoNombre) ? string.Empty : nuevoNombre.Trim();
+            if (limpio.Length > LongitudMaximaNombre)
+            {
+                limpio = limpio.Substring(0, LongitudMaximaNombre);
+            }
+
+            nombreVideojuegoActual = limpio;
+            if (proyectoActualEnConfiguracion != null)
+            {
+                proyectoActualEnConfiguracion.nombreVideojuego = nombreVideojuegoActual;
+            }
+
+            OnNombreVideojuegoCambiado?.Invoke(nombreVideojuegoActual);
+        }
+
+        /// <summary>
+        /// Valida que el título del videojuego cumpla con la longitud mínima y máxima antes de pasar a Clasificaciones.
+        /// </summary>
+        public bool ValidarNombreVideojuego(string nombreCandidato, out string mensajeValidacion)
+        {
+            if (string.IsNullOrWhiteSpace(nombreCandidato))
+            {
+                mensajeValidacion = "Escribe un nombre para tu videojuego antes de continuar.";
+                return false;
+            }
+
+            string limpio = nombreCandidato.Trim();
+            if (limpio.Length < LongitudMinimaNombre)
+            {
+                mensajeValidacion = $"El nombre debe tener al menos {LongitudMinimaNombre} caracteres.";
+                return false;
+            }
+
+            if (limpio.Length > LongitudMaximaNombre)
+            {
+                mensajeValidacion = $"El nombre no puede exceder {LongitudMaximaNombre} caracteres.";
+                return false;
+            }
+
+            mensajeValidacion = "Nombre válido.";
+            return true;
+        }
+
+        /// <summary>
+        /// Genera un nombre sugerido utilizando la temática seleccionada actualmente.
+        /// </summary>
+        public string GenerarNombreSugerido()
+        {
+            ResolverReferencias();
+
+            string tematicaNombre = (tematicasJuegos != null && tematicasJuegos.TematicaActualSeleccionada != null)
+                ? tematicasJuegos.TematicaActualSeleccionada.nombreTematica
+                : "Horizonte";
+
+            string[] prefijos = { "Project", "Chronicles of", "Legends of", "Rise of", "Echoes of", "Shadow" };
+            int idx = UnityEngine.Random.Range(0, prefijos.Length);
+            EstablecerNombreVideojuego($"{prefijos[idx]}: {tematicaNombre}");
+            return nombreVideojuegoActual;
+        }
+
+        /// <summary>
+        /// Confirma el nombre en su interfaz individual para avanzar a la pantalla de Clasificaciones y Escala (Indie/AA/AAA).
+        /// </summary>
+        public bool ConfirmarNombreYContinuar(out string mensajeValidacion)
+        {
+            if (!ValidarNombreVideojuego(nombreVideojuegoActual, out mensajeValidacion))
+            {
+                return false;
+            }
+
+            nombreVideojuegoActual = nombreVideojuegoActual.Trim();
+            SincronizarDatosProyectoEnConfiguracion();
+            OnNombreVideojuegoConfirmado?.Invoke(nombreVideojuegoActual);
+            return true;
+        }
+
+        // =====================================================================
+        // RECOPILACIÓN Y ALMACENAMIENTO DE TODOS LOS DATOS DEL VIDEOJUEGO
+        // =====================================================================
+
+        /// <summary>
+        /// Calcula el costo previo acumulado hasta Dimensión y Estilo Visual (Género + Dimensión + Estilo Visual).
+        /// </summary>
+        public float CalcularCostoPrevioGeneroYDimension()
+        {
+            ResolverReferencias();
+
+            GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
+            if (genero == null)
+            {
+                return 15_000_000f;
+            }
+
+            if (dimensionEstiloVisual != null)
+            {
+                return dimensionEstiloVisual.CalcularCostoDesarrolloConDimensionYEstilo(genero);
+            }
+
+            return genero.costoBaseDesarrollo;
+        }
+
+        /// <summary>
+        /// Calcula las semanas previas acumuladas hasta Dimensión y Estilo Visual.
+        /// </summary>
+        public int CalcularSemanasPreviasGeneroYDimension()
+        {
+            ResolverReferencias();
+
+            GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
+            if (genero == null)
+            {
+                return 24;
+            }
+
+            if (dimensionEstiloVisual != null)
+            {
+                return dimensionEstiloVisual.CalcularSemanasDesarrolloConDimensionYEstilo(genero);
+            }
+
+            return genero.semanasBase;
+        }
+
+        /// <summary>
+        /// Calcula el Costo Total del Videojuego sumando:
+        /// (Género + Dimensión + Estilo Visual) + Clasificación por Edades + Escala de Producción (Indie/AA/AAA).
+        /// </summary>
+        public float CalcularCostoTotalVideojuego()
+        {
+            ResolverReferencias();
+
+            float costoPrevio = CalcularCostoPrevioGeneroYDimension();
+            if (clasificacionesJuegos != null)
+            {
+                return clasificacionesJuegos.CalcularCostoTotalConClasificacionYEscala(costoPrevio);
+            }
+
+            return costoPrevio;
+        }
+
+        /// <summary>
+        /// Calcula las Semanas Totales del Videojuego integrando Género, Dimensión, Estilo Visual, Clasificación y Escala.
+        /// </summary>
+        public int CalcularSemanasTotalesVideojuego()
+        {
+            ResolverReferencias();
+
+            int semanasPrevias = CalcularSemanasPreviasGeneroYDimension();
+            if (clasificacionesJuegos != null)
+            {
+                return clasificacionesJuegos.CalcularSemanasTotalesConClasificacionYEscala(semanasPrevias);
+            }
+
+            return semanasPrevias;
+        }
+
+        /// <summary>
+        /// Sincroniza y almacena en 'proyectoActualEnConfiguracion' todas las elecciones actuales
+        /// de Temática, Género, Compatibilidad, Dimensión, Estilo Visual, Nombre, Clasificación y Escala.
+        /// </summary>
+        public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
+        {
+            ResolverReferencias();
+
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
+            GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
+            DimensionEstiloVisual.DatosDimension dim = dimensionEstiloVisual != null ? dimensionEstiloVisual.DatosDimensionActual : null;
+            DimensionEstiloVisual.DatosEstiloVisual estilo = dimensionEstiloVisual != null ? dimensionEstiloVisual.EstiloVisualActualSeleccionado : null;
+            ClasificacionesJuegos.DatosClasificacionEdad clasif = clasificacionesJuegos != null ? clasificacionesJuegos.DatosClasificacionActual : null;
+            ClasificacionesJuegos.DatosEscalaProduccion escala = clasificacionesJuegos != null ? clasificacionesJuegos.DatosEscalaActual : null;
+
+            float costoPrevio = CalcularCostoPrevioGeneroYDimension();
+            float extraClasif = clasificacionesJuegos != null
+                ? clasificacionesJuegos.CalcularIncrementoCostoPorClasificacion(costoPrevio)
+                : 0f;
+            float extraEscala = clasificacionesJuegos != null
+                ? clasificacionesJuegos.CalcularIncrementoCostoPorEscala(costoPrevio + extraClasif)
+                : 0f;
+
+            if (string.IsNullOrWhiteSpace(proyectoActualEnConfiguracion.idProyecto))
+            {
+                proyectoActualEnConfiguracion.idProyecto = $"game_{DateTime.UtcNow.Ticks}";
+            }
+
+            proyectoActualEnConfiguracion.nombreVideojuego = string.IsNullOrWhiteSpace(nombreVideojuegoActual)
+                ? "Proyecto Sin Nombre"
+                : nombreVideojuegoActual.Trim();
+
+            proyectoActualEnConfiguracion.idTematica = tematica != null ? tematica.idTematica : "accion_cyber";
+            proyectoActualEnConfiguracion.nombreTematica = tematica != null ? tematica.nombreTematica : "Ciberpunk";
+
+            proyectoActualEnConfiguracion.idGenero = genero != null ? genero.idGenero : "fps";
+            proyectoActualEnConfiguracion.nombreGenero = genero != null ? genero.nombreGenero : "Shooter en Primera Persona (FPS)";
+            proyectoActualEnConfiguracion.sinergiaTematicaGenero = CompatibilidadJuegos.EvaluarCompatibilidad(
+                proyectoActualEnConfiguracion.idTematica,
+                proyectoActualEnConfiguracion.idGenero);
+
+            proyectoActualEnConfiguracion.dimension = dim != null ? dim.tipoDimension : TipoDimension.Dimension2D;
+            proyectoActualEnConfiguracion.idDimension = dim != null ? dim.idDimension : "2d";
+            proyectoActualEnConfiguracion.nombreDimension = dim != null ? dim.nombreDimension : "Dimensión 2D";
+
+            proyectoActualEnConfiguracion.idEstiloVisual = estilo != null ? estilo.idEstilo : "pixel_art";
+            proyectoActualEnConfiguracion.nombreEstiloVisual = estilo != null ? estilo.nombreEstilo : "Pixel Art";
+
+            proyectoActualEnConfiguracion.clasificacionEdad = clasif != null ? clasif.tipoClasificacion : ClasificacionEdad.TP_Todos;
+            proyectoActualEnConfiguracion.idClasificacionEdad = clasif != null ? clasif.idClasificacion : "tp_todos";
+            proyectoActualEnConfiguracion.etiquetaClasificacionUI = clasif != null ? clasif.etiquetaUI : "TP (Todos)";
+            proyectoActualEnConfiguracion.subtituloClasificacion = clasif != null ? clasif.subtituloClaro : "Todo Público";
+
+            proyectoActualEnConfiguracion.escalaProduccion = escala != null ? escala.tipoEscala : EscalaProduccion.Indie;
+            proyectoActualEnConfiguracion.idEscalaProduccion = escala != null ? escala.idEscala : "indie";
+            proyectoActualEnConfiguracion.siglaEscalaProduccion = escala != null ? escala.siglaEscala : "INDIE";
+            proyectoActualEnConfiguracion.nombreEscalaProduccion = escala != null ? escala.nombreEscala : "Juego Indie";
+
+            proyectoActualEnConfiguracion.costoBaseGeneroYDimensionMXN = costoPrevio;
+            proyectoActualEnConfiguracion.costoExtraClasificacionMXN = extraClasif;
+            proyectoActualEnConfiguracion.costoExtraEscalaMXN = extraEscala;
+            proyectoActualEnConfiguracion.costoTotalEstimadoMXN = Mathf.Round(costoPrevio + extraClasif + extraEscala);
+            proyectoActualEnConfiguracion.semanasTotalesEstimadas = CalcularSemanasTotalesVideojuego();
+            proyectoActualEnConfiguracion.anoInicioDesarrollo = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+
+            OnDatosProyectoActualizados?.Invoke(proyectoActualEnConfiguracion);
+            return proyectoActualEnConfiguracion;
+        }
+
+        /// <summary>
+        /// Guarda definitivamente el proyecto configurado como el videojuego activo en desarrollo
+        /// y lo añade al historial de videojuegos del estudio para su uso posterior.
+        /// </summary>
+        public bool RegistrarProyectoParaDesarrollo(out DatosProyectoVideojuego proyectoRegistrado, out string mensajeEstado)
+        {
+            if (!ValidarNombreVideojuego(nombreVideojuegoActual, out mensajeEstado))
+            {
+                proyectoRegistrado = null;
+                return false;
+            }
+
+            SincronizarDatosProyectoEnConfiguracion();
+
+            proyectoRegistrado = new DatosProyectoVideojuego
+            {
+                idProyecto = $"game_{DateTime.UtcNow.Ticks}",
+                nombreVideojuego = proyectoActualEnConfiguracion.nombreVideojuego,
+                idTematica = proyectoActualEnConfiguracion.idTematica,
+                nombreTematica = proyectoActualEnConfiguracion.nombreTematica,
+                idGenero = proyectoActualEnConfiguracion.idGenero,
+                nombreGenero = proyectoActualEnConfiguracion.nombreGenero,
+                sinergiaTematicaGenero = proyectoActualEnConfiguracion.sinergiaTematicaGenero,
+                dimension = proyectoActualEnConfiguracion.dimension,
+                idDimension = proyectoActualEnConfiguracion.idDimension,
+                nombreDimension = proyectoActualEnConfiguracion.nombreDimension,
+                idEstiloVisual = proyectoActualEnConfiguracion.idEstiloVisual,
+                nombreEstiloVisual = proyectoActualEnConfiguracion.nombreEstiloVisual,
+                clasificacionEdad = proyectoActualEnConfiguracion.clasificacionEdad,
+                idClasificacionEdad = proyectoActualEnConfiguracion.idClasificacionEdad,
+                etiquetaClasificacionUI = proyectoActualEnConfiguracion.etiquetaClasificacionUI,
+                subtituloClasificacion = proyectoActualEnConfiguracion.subtituloClasificacion,
+                escalaProduccion = proyectoActualEnConfiguracion.escalaProduccion,
+                idEscalaProduccion = proyectoActualEnConfiguracion.idEscalaProduccion,
+                siglaEscalaProduccion = proyectoActualEnConfiguracion.siglaEscalaProduccion,
+                nombreEscalaProduccion = proyectoActualEnConfiguracion.nombreEscalaProduccion,
+                costoBaseGeneroYDimensionMXN = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionMXN,
+                costoExtraClasificacionMXN = proyectoActualEnConfiguracion.costoExtraClasificacionMXN,
+                costoExtraEscalaMXN = proyectoActualEnConfiguracion.costoExtraEscalaMXN,
+                costoTotalEstimadoMXN = proyectoActualEnConfiguracion.costoTotalEstimadoMXN,
+                semanasTotalesEstimadas = proyectoActualEnConfiguracion.semanasTotalesEstimadas,
+                anoInicioDesarrollo = proyectoActualEnConfiguracion.anoInicioDesarrollo,
+                anoLanzamiento = proyectoActualEnConfiguracion.anoInicioDesarrollo,
+                enDesarrollo = true,
+                finalizado = false,
+                progresoDesarrollo01 = 0f
+            };
+
+            proyectoActivoEnDesarrollo = proyectoRegistrado;
+            if (historialVideojuegosCreados == null)
+            {
+                historialVideojuegosCreados = new List<DatosProyectoVideojuego>();
+            }
+            historialVideojuegosCreados.Add(proyectoRegistrado);
+
+            mensajeEstado =
+                $"Proyecto '{proyectoRegistrado.nombreVideojuego}' ({proyectoRegistrado.siglaEscalaProduccion} • {proyectoRegistrado.etiquetaClasificacionUI}) almacenado. " +
+                $"Costo total: ${proyectoRegistrado.costoTotalEstimadoMXN:N0} MXN • Tiempo: {proyectoRegistrado.semanasTotalesEstimadas} semanas.";
+
+            OnVideojuegoRegistradoParaDesarrollo?.Invoke(proyectoRegistrado);
+            Debug.Log($"[VideoJuegos] {mensajeEstado}");
+            return true;
+        }
+
+        private GenerosJuegos.DatosGenero ObtenerGeneroSeleccionadoOFallback()
+        {
+            if (generosJuegos == null)
+            {
+                return null;
+            }
+
+            if (generosJuegos.GeneroActualSeleccionado != null)
+            {
+                return generosJuegos.GeneroActualSeleccionado;
+            }
+
+            if (generosJuegos.CatalogoGeneros != null && generosJuegos.CatalogoGeneros.Length > 0)
+            {
+                return generosJuegos.CatalogoGeneros[0];
+            }
+
+            return null;
+        }
+    }
+}
