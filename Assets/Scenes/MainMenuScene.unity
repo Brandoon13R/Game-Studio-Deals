@@ -39324,7 +39324,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.47, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -20, y: 12}
+  m_AnchoredPosition: {x: -20.000458, y: 12}
   m_SizeDelta: {x: -20, y: 28}
   m_Pivot: {x: 1, y: 0}
 --- !u!222 &919337478
@@ -73043,6 +73043,7 @@ GameObject:
   - component: {fileID: 1700195845}
   - component: {fileID: 1700195844}
   - component: {fileID: 1700195846}
+  - component: {fileID: 1700195847}
   m_Layer: 0
   m_Name: MainMenuCanvas
   m_TagString: Untagged
@@ -74314,6 +74315,7 @@ MonoBehaviour:
   gameHudController: {fileID: 1700195843}
   tematicasJuegos: {fileID: 1700195845}
   dimensionEstiloVisual: {fileID: 1700195846}
+  interfazDimensionVisual: {fileID: 1700195847}
 --- !u!114 &1700195845
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -74641,88 +74643,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 401851e4a08ebf447b6548ab01f41448, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameStudioDeals.UI.Gameplay.DimensionEstiloVisual
-  panelDimensionRoot: {fileID: 539331700}
-  panelDimensionCanvasGroup: {fileID: 539331702}
-  tituloPantallaText: {fileID: 735103920}
-  subtituloPantallaText: {fileID: 688513231}
-  seleccionActualResumenText: {fileID: 1743250988}
-  detalleMultiplicadoresText: {fileID: 919337479}
-  infoPieIzquierdoText: {fileID: 65885498}
-  botonesDimensionesUI:
-  - rootObject: {fileID: 1799333783}
-    botonDimension: {fileID: 1799333787}
-    fondoImage: {fileID: 1799333786}
-    bordeOutline: {fileID: 1799333785}
-    franjaSuperiorImage: {fileID: 1731539638}
-    tituloText: {fileID: 1585577878}
-    subtituloText: {fileID: 1198006912}
-  - rootObject: {fileID: 90068878}
-    botonDimension: {fileID: 90068882}
-    fondoImage: {fileID: 90068881}
-    bordeOutline: {fileID: 90068880}
-    franjaSuperiorImage: {fileID: 128589770}
-    tituloText: {fileID: 429134654}
-    subtituloText: {fileID: 1901921721}
-  - rootObject: {fileID: 1932236211}
-    botonDimension: {fileID: 1932236215}
-    fondoImage: {fileID: 1932236214}
-    bordeOutline: {fileID: 1932236213}
-    franjaSuperiorImage: {fileID: 234471283}
-    tituloText: {fileID: 1730095076}
-    subtituloText: {fileID: 581517602}
-  mosaicosEstilosUI:
-  - rootObject: {fileID: 472579939}
-    botonMosaico: {fileID: 472579943}
-    fondoImage: {fileID: 472579942}
-    bordeOutline: {fileID: 472579941}
-    franjaSuperiorImage: {fileID: 290021221}
-    epocaText: {fileID: 221810505}
-    nombreText: {fileID: 1476041097}
-    descripcionText: {fileID: 1348356475}
-    estadoBadgeFondo: {fileID: 2118927426}
-    estadoBadgeText: {fileID: 813522110}
-  - rootObject: {fileID: 1714493389}
-    botonMosaico: {fileID: 1714493393}
-    fondoImage: {fileID: 1714493392}
-    bordeOutline: {fileID: 1714493391}
-    franjaSuperiorImage: {fileID: 1600850207}
-    epocaText: {fileID: 1196244531}
-    nombreText: {fileID: 1878270333}
-    descripcionText: {fileID: 2038620032}
-    estadoBadgeFondo: {fileID: 498119127}
-    estadoBadgeText: {fileID: 1305263034}
-  - rootObject: {fileID: 767256327}
-    botonMosaico: {fileID: 767256331}
-    fondoImage: {fileID: 767256330}
-    bordeOutline: {fileID: 767256329}
-    franjaSuperiorImage: {fileID: 2070782377}
-    epocaText: {fileID: 1015745463}
-    nombreText: {fileID: 1217599464}
-    descripcionText: {fileID: 293925505}
-    estadoBadgeFondo: {fileID: 1275159586}
-    estadoBadgeText: {fileID: 1571109165}
-  - rootObject: {fileID: 1330906946}
-    botonMosaico: {fileID: 1330906950}
-    fondoImage: {fileID: 1330906949}
-    bordeOutline: {fileID: 1330906948}
-    franjaSuperiorImage: {fileID: 1745234197}
-    epocaText: {fileID: 1927669689}
-    nombreText: {fileID: 1118467045}
-    descripcionText: {fileID: 1829442486}
-    estadoBadgeFondo: {fileID: 595014084}
-    estadoBadgeText: {fileID: 400876405}
-  - rootObject: {fileID: 696937837}
-    botonMosaico: {fileID: 696937841}
-    fondoImage: {fileID: 696937840}
-    bordeOutline: {fileID: 696937839}
-    franjaSuperiorImage: {fileID: 953351062}
-    epocaText: {fileID: 2090222747}
-    nombreText: {fileID: 1167992619}
-    descripcionText: {fileID: 2095738496}
-    estadoBadgeFondo: {fileID: 1271003180}
-    estadoBadgeText: {fileID: 94864076}
-  botonVolverAGeneros: {fileID: 1455820766}
-  botonConfirmarEstilo: {fileID: 626230228}
   catalogoDimensiones:
   - tipoDimension: 0
     idDimension: 2d
@@ -74856,10 +74776,104 @@ MonoBehaviour:
     desbloqueadoPorDefecto: 0
     multiplicadorCostoDesarrollo: 1.9
     multiplicadorSemanasDesarrollo: 1.6
-  themeController: {fileID: 1700195839}
-  gameHudController: {fileID: 1700195843}
   timeControlManager: {fileID: 1700195842}
-  tematicasJuegos: {fileID: 1700195845}
+--- !u!114 &1700195847
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700195831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 998e90abee8d3a44981dcc44b49f8488, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameStudioDeals.UI.Gameplay.InterfazDimensionVisual
+  panelDimensionRoot: {fileID: 539331700}
+  panelDimensionCanvasGroup: {fileID: 539331702}
+  tituloPantallaText: {fileID: 735103920}
+  subtituloPantallaText: {fileID: 688513231}
+  seleccionActualResumenText: {fileID: 1743250988}
+  detalleMultiplicadoresText: {fileID: 919337479}
+  infoPieIzquierdoText: {fileID: 65885498}
+  botonesDimensionesUI:
+  - rootObject: {fileID: 1799333783}
+    botonDimension: {fileID: 1799333787}
+    fondoImage: {fileID: 1799333786}
+    bordeOutline: {fileID: 1799333785}
+    franjaSuperiorImage: {fileID: 1731539638}
+    tituloText: {fileID: 1585577878}
+    subtituloText: {fileID: 1198006912}
+  - rootObject: {fileID: 90068878}
+    botonDimension: {fileID: 90068882}
+    fondoImage: {fileID: 90068881}
+    bordeOutline: {fileID: 90068880}
+    franjaSuperiorImage: {fileID: 128589770}
+    tituloText: {fileID: 429134654}
+    subtituloText: {fileID: 1901921721}
+  - rootObject: {fileID: 1932236211}
+    botonDimension: {fileID: 1932236215}
+    fondoImage: {fileID: 1932236214}
+    bordeOutline: {fileID: 1932236213}
+    franjaSuperiorImage: {fileID: 234471283}
+    tituloText: {fileID: 1730095076}
+    subtituloText: {fileID: 581517602}
+  mosaicosEstilosUI:
+  - rootObject: {fileID: 472579939}
+    botonMosaico: {fileID: 472579943}
+    fondoImage: {fileID: 472579942}
+    bordeOutline: {fileID: 472579941}
+    franjaSuperiorImage: {fileID: 290021221}
+    epocaText: {fileID: 221810505}
+    nombreText: {fileID: 1476041097}
+    descripcionText: {fileID: 1348356475}
+    estadoBadgeFondo: {fileID: 2118927426}
+    estadoBadgeText: {fileID: 813522110}
+  - rootObject: {fileID: 1714493389}
+    botonMosaico: {fileID: 1714493393}
+    fondoImage: {fileID: 1714493392}
+    bordeOutline: {fileID: 1714493391}
+    franjaSuperiorImage: {fileID: 1600850207}
+    epocaText: {fileID: 1196244531}
+    nombreText: {fileID: 1878270333}
+    descripcionText: {fileID: 2038620032}
+    estadoBadgeFondo: {fileID: 498119127}
+    estadoBadgeText: {fileID: 1305263034}
+  - rootObject: {fileID: 767256327}
+    botonMosaico: {fileID: 767256331}
+    fondoImage: {fileID: 767256330}
+    bordeOutline: {fileID: 767256329}
+    franjaSuperiorImage: {fileID: 2070782377}
+    epocaText: {fileID: 1015745463}
+    nombreText: {fileID: 1217599464}
+    descripcionText: {fileID: 293925505}
+    estadoBadgeFondo: {fileID: 1275159586}
+    estadoBadgeText: {fileID: 1571109165}
+  - rootObject: {fileID: 1330906946}
+    botonMosaico: {fileID: 1330906950}
+    fondoImage: {fileID: 1330906949}
+    bordeOutline: {fileID: 1330906948}
+    franjaSuperiorImage: {fileID: 1745234197}
+    epocaText: {fileID: 1927669689}
+    nombreText: {fileID: 1118467045}
+    descripcionText: {fileID: 1829442486}
+    estadoBadgeFondo: {fileID: 595014084}
+    estadoBadgeText: {fileID: 400876405}
+  - rootObject: {fileID: 696937837}
+    botonMosaico: {fileID: 696937841}
+    fondoImage: {fileID: 696937840}
+    bordeOutline: {fileID: 696937839}
+    franjaSuperiorImage: {fileID: 953351062}
+    epocaText: {fileID: 2090222747}
+    nombreText: {fileID: 1167992619}
+    descripcionText: {fileID: 2095738496}
+    estadoBadgeFondo: {fileID: 1271003180}
+    estadoBadgeText: {fileID: 94864076}
+  botonVolverAGeneros: {fileID: 1455820766}
+  botonConfirmarEstilo: {fileID: 626230228}
+  logicaDimension: {fileID: 1700195846}
+  themeController: {fileID: 1700195839}
+  timeControlManager: {fileID: 1700195842}
   generosJuegos: {fileID: 1700195844}
 --- !u!1 &1700279909
 GameObject:
@@ -77223,7 +77237,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.45, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -20.002289, y: -14}
+  m_AnchoredPosition: {x: -20.002747, y: -14}
   m_SizeDelta: {x: -24, y: 34}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &1743250987
