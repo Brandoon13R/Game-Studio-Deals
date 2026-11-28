@@ -460,6 +460,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
         [SerializeField] private TematicasJuegos tematicasJuegos;
+        [SerializeField] private DimensionEstiloVisual dimensionEstiloVisual;
 
         private DatosGenero _generoActualSeleccionado;
         private int _indiceGeneroSeleccionado = 0;
@@ -832,11 +833,27 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Botón "Siguiente": por el momento no realiza ninguna acción de navegación.
+        /// Botón "Siguiente": confirma el género elegido, cierra Géneros y abre la interfaz de Dimensión y Estilo Visual.
         /// </summary>
         public void ConfirmarGeneroYContinuar()
         {
-            // Por requerimiento actual, el botón "Siguiente" de la pantalla de Géneros no realiza ninguna acción por el momento.
+            if (_generoActualSeleccionado == null)
+            {
+                return;
+            }
+
+            OnGeneroConfirmado?.Invoke(_generoActualSeleccionado);
+            CerrarSelectorGeneros();
+
+            if (dimensionEstiloVisual == null)
+            {
+                dimensionEstiloVisual = GetComponent<DimensionEstiloVisual>() ?? FindAnyObjectByType<DimensionEstiloVisual>();
+            }
+
+            if (dimensionEstiloVisual != null && dimensionEstiloVisual.TienePanelAsignado)
+            {
+                dimensionEstiloVisual.AbrirSelectorDimensionYEstilo();
+            }
         }
 
         /// <summary>
