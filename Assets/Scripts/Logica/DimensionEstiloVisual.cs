@@ -102,37 +102,37 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Catálogo de 3 Dimensiones (2D, 2.5D y 3D)")]
         [SerializeField] private DatosDimension[] catalogoDimensiones = new DatosDimension[]
         {
-            // Opción A: Dimensión 2D
+            // Opción A: Dimensión 2D (+5% sobre el costo base del género)
             new DatosDimension(
                 tipo: TipoDimension.Dimension2D,
                 id: "2d",
                 nombre: "Dimensión 2D",
                 subtitulo: "Espacio plano (3 estilos)",
                 desc: "Desarrollo en dos ejes con sprites, arte ilustrado o geometría limpia. Ideal para producciones ágiles y estilos artísticos atemporales.",
-                multCosto: 0.80f,
-                multSemanas: 0.85f
+                multCosto: 1.05f,
+                multSemanas: 1.00f
             ),
 
-            // Opción B: Dimensión 2.5D
+            // Opción B: Dimensión 2.5D (+15% sobre el costo base del género)
             new DatosDimension(
                 tipo: TipoDimension.Dimension2_5D,
                 id: "2_5d",
                 nombre: "Dimensión 2.5D",
                 subtitulo: "Profundidad simulada o plano híbrido (3 estilos)",
                 desc: "Combinación de jugabilidad en plano o vista isométrica con sensación de volumen, dioramas e iluminación tridimensional.",
-                multCosto: 1.00f,
-                multSemanas: 1.00f
+                multCosto: 1.15f,
+                multSemanas: 1.10f
             ),
 
-            // Opción C: Dimensión 3D
+            // Opción C: Dimensión 3D (+30% sobre el costo base del género)
             new DatosDimension(
                 tipo: TipoDimension.Dimension3D,
                 id: "3d",
                 nombre: "Dimensión 3D",
                 subtitulo: "Libertad total en los tres ejes (5 estilos)",
                 desc: "Mundos y cámaras completamente tridimensionales, desde el modelado poligonal clásico del año 2000 hasta el fotorrealismo Next-Gen.",
-                multCosto: 1.25f,
-                multSemanas: 1.20f
+                multCosto: 1.30f,
+                multSemanas: 1.25f
             )
         };
 
@@ -146,13 +146,13 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "pixel_art",
                 nombre: "Pixel Art",
                 dimension: TipoDimension.Dimension2D,
-                desc: "Estética retro o indie detallada (Blasphemous, Celeste). Bajo costo, rápido de desarrollar.",
+                desc: "Estética retro o indie detallada (Blasphemous, Celeste). Costo inicial accesible dentro de 2D.",
                 ejemplos: "Blasphemous, Celeste",
                 anoDisp: 2000,
                 costoPts: 0,
                 desbloqueado: true,
-                multCosto: 0.70f,
-                multSemanas: 0.75f
+                multCosto: 1.05f,
+                multSemanas: 1.00f
             ),
             new DatosEstiloVisual(
                 id: "2d_minimalista_geometrico",
@@ -163,8 +163,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2001,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 0.65f,
-                multSemanas: 0.70f
+                multCosto: 1.08f,
+                multSemanas: 1.05f
             ),
             new DatosEstiloVisual(
                 id: "ilustracion_2d_pintado_mano",
@@ -175,8 +175,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2003,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 0.90f,
-                multSemanas: 0.95f
+                multCosto: 1.18f,
+                multSemanas: 1.15f
             ),
 
             // =================================================================
@@ -191,8 +191,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2000,
                 costoPts: 0,
                 desbloqueado: true,
-                multCosto: 0.95f,
-                multSemanas: 0.95f
+                multCosto: 1.12f,
+                multSemanas: 1.10f
             ),
             new DatosEstiloVisual(
                 id: "modelos_3d_plano_2d",
@@ -203,8 +203,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2002,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.05f,
-                multSemanas: 1.00f
+                multCosto: 1.22f,
+                multSemanas: 1.15f
             ),
             new DatosEstiloVisual(
                 id: "hd_2d_diorama_moderno",
@@ -215,8 +215,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2005,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.10f,
-                multSemanas: 1.10f
+                multCosto: 1.32f,
+                multSemanas: 1.25f
             ),
 
             // =================================================================
@@ -231,8 +231,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2000,
                 costoPts: 0,
                 desbloqueado: true,
-                multCosto: 1.00f,
-                multSemanas: 1.00f
+                multCosto: 1.15f,
+                multSemanas: 1.10f
             ),
             new DatosEstiloVisual(
                 id: "3d_anime_cel_shading",
@@ -243,8 +243,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2001,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.15f,
-                multSemanas: 1.10f
+                multCosto: 1.25f,
+                multSemanas: 1.20f
             ),
             new DatosEstiloVisual(
                 id: "3d_semi_realista_estilizado",
@@ -255,8 +255,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2003,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.30f,
-                multSemanas: 1.20f
+                multCosto: 1.40f,
+                multSemanas: 1.30f
             ),
             new DatosEstiloVisual(
                 id: "3d_realista_hd",
@@ -267,8 +267,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2006,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.55f,
-                multSemanas: 1.35f
+                multCosto: 1.65f,
+                multSemanas: 1.45f
             ),
             new DatosEstiloVisual(
                 id: "3d_fotorrealista_next_gen",
@@ -279,8 +279,8 @@ namespace GameStudioDeals.UI.Gameplay
                 anoDisp: 2018,
                 costoPts: 0,
                 desbloqueado: false,
-                multCosto: 1.90f,
-                multSemanas: 1.60f
+                multCosto: 2.00f,
+                multSemanas: 1.70f
             )
         };
 
@@ -313,8 +313,98 @@ namespace GameStudioDeals.UI.Gameplay
                 timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>();
             }
 
+            SincronizarMultiplicadoresIncrementales();
             SincronizarDesbloqueosPorAno(AnoActualJuego);
             SeleccionarDimension(TipoDimension.Dimension2D);
+        }
+
+        /// <summary>
+        /// Garantiza que todas las dimensiones y estilos visuales tengan multiplicadores >= 1.00x
+        /// para que elegir Dimensión y Estilo Visual siempre incremente (y nunca reduzca) el costo base del género.
+        /// </summary>
+        public void SincronizarMultiplicadoresIncrementales()
+        {
+            if (catalogoDimensiones != null)
+            {
+                for (int i = 0; i < catalogoDimensiones.Length; i++)
+                {
+                    DatosDimension dim = catalogoDimensiones[i];
+                    if (dim == null) continue;
+
+                    switch (dim.tipoDimension)
+                    {
+                        case TipoDimension.Dimension2D:
+                            dim.multiplicadorCostoDimension = 1.05f;
+                            dim.multiplicadorSemanasDimension = 1.00f;
+                            break;
+                        case TipoDimension.Dimension2_5D:
+                            dim.multiplicadorCostoDimension = 1.15f;
+                            dim.multiplicadorSemanasDimension = 1.10f;
+                            break;
+                        case TipoDimension.Dimension3D:
+                            dim.multiplicadorCostoDimension = 1.30f;
+                            dim.multiplicadorSemanasDimension = 1.25f;
+                            break;
+                    }
+                }
+            }
+
+            if (catalogoEstilosVisuales != null)
+            {
+                for (int i = 0; i < catalogoEstilosVisuales.Length; i++)
+                {
+                    DatosEstiloVisual est = catalogoEstilosVisuales[i];
+                    if (est == null || string.IsNullOrWhiteSpace(est.idEstilo)) continue;
+
+                    switch (est.idEstilo.Trim().ToLowerInvariant())
+                    {
+                        case "pixel_art":
+                            est.multiplicadorCostoDesarrollo = 1.05f;
+                            est.multiplicadorSemanasDesarrollo = 1.00f;
+                            break;
+                        case "2d_minimalista_geometrico":
+                            est.multiplicadorCostoDesarrollo = 1.08f;
+                            est.multiplicadorSemanasDesarrollo = 1.05f;
+                            break;
+                        case "ilustracion_2d_pintado_mano":
+                            est.multiplicadorCostoDesarrollo = 1.18f;
+                            est.multiplicadorSemanasDesarrollo = 1.15f;
+                            break;
+                        case "isometrico_clasico_prerrenderizado":
+                            est.multiplicadorCostoDesarrollo = 1.12f;
+                            est.multiplicadorSemanasDesarrollo = 1.10f;
+                            break;
+                        case "modelos_3d_plano_2d":
+                            est.multiplicadorCostoDesarrollo = 1.22f;
+                            est.multiplicadorSemanasDesarrollo = 1.15f;
+                            break;
+                        case "hd_2d_diorama_moderno":
+                            est.multiplicadorCostoDesarrollo = 1.32f;
+                            est.multiplicadorSemanasDesarrollo = 1.25f;
+                            break;
+                        case "3d_poligonal_low_poly":
+                            est.multiplicadorCostoDesarrollo = 1.15f;
+                            est.multiplicadorSemanasDesarrollo = 1.10f;
+                            break;
+                        case "3d_anime_cel_shading":
+                            est.multiplicadorCostoDesarrollo = 1.25f;
+                            est.multiplicadorSemanasDesarrollo = 1.20f;
+                            break;
+                        case "3d_semi_realista_estilizado":
+                            est.multiplicadorCostoDesarrollo = 1.40f;
+                            est.multiplicadorSemanasDesarrollo = 1.30f;
+                            break;
+                        case "3d_realista_hd":
+                            est.multiplicadorCostoDesarrollo = 1.65f;
+                            est.multiplicadorSemanasDesarrollo = 1.45f;
+                            break;
+                        case "3d_fotorrealista_next_gen":
+                            est.multiplicadorCostoDesarrollo = 2.00f;
+                            est.multiplicadorSemanasDesarrollo = 1.70f;
+                            break;
+                    }
+                }
+            }
         }
 
         /// <summary>
