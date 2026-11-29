@@ -349,7 +349,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Precio de producci\xF3n actual: $10,080,000 MXN   \u2022   Tiempo base: 18 semanas"
+  m_text: "Precio de producci\xF3n actual: $10,080,000 USD   \u2022   Tiempo base: 18 semanas"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8dfcd037cc1a1f6438a1d2a5bd7cf829, type: 2}
   m_sharedMaterial: {fileID: 5618802308939809273, guid: 8dfcd037cc1a1f6438a1d2a5bd7cf829, type: 2}
@@ -4581,7 +4581,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Costo Base: $18,000,000 MXN   \u2022   Tiempo Base: 28 semanas   \u2022   Auge: 2001"
+  m_text: "Costo Base: $18,000,000 USD   \u2022   Tiempo Base: 28 semanas   \u2022   Auge: 2001"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8dfcd037cc1a1f6438a1d2a5bd7cf829, type: 2}
   m_sharedMaterial: {fileID: 5618802308939809273, guid: 8dfcd037cc1a1f6438a1d2a5bd7cf829, type: 2}
@@ -8135,7 +8135,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -8389,7 +8389,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -12391,7 +12391,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -12665,7 +12665,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -22824,7 +22824,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -23423,7 +23423,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -28597,7 +28597,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -32042,7 +32042,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -37188,7 +37188,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -53941,7 +53941,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -55173,7 +55173,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -57350,7 +57350,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -58108,7 +58108,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -60639,7 +60639,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -61414,7 +61414,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: $100,000,000 MXN
+  m_text: $100,000,000 USD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -62252,7 +62252,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: DINERO (MXN)
+  m_text: DINERO (USD)
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -64460,7 +64460,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -65259,7 +65259,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -88083,7 +88083,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "PRECIO DE PRODUCCI\xD3N ACTUAL\n<size=20><b>$10,080,000 MXN</b></size>"
+  m_text: "PRECIO DE PRODUCCI\xD3N ACTUAL\n<size=20><b>$10,080,000 USD</b></size>"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
@@ -91231,7 +91231,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "$18.0M MXN  \u2022  28 SEM"
+  m_text: "$18.0M USD  \u2022  28 SEM"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
   m_sharedMaterial: {fileID: 9178468997721244180, guid: 8114a109de217494aa1c1f412d13218a, type: 2}

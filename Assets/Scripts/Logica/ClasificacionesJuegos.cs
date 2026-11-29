@@ -129,7 +129,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiqueta: "TP (Todos)",
                 subtitulo: "Todo Público",
                 descriptores: "Sin violencia ni lenguaje fuerte.",
-                costoExtra: 500_000f,
+                costoExtra: 5_000f,
                 multCosto: 1.04f,
                 semanasExtra: 1,
                 multAlcance: 1.05f
@@ -142,7 +142,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiqueta: "+10",
                 subtitulo: "Infantil / Fantasía",
                 descriptores: "Violencia de caricatura o fantasía leve.",
-                costoExtra: 1_200_000f,
+                costoExtra: 12_000f,
                 multCosto: 1.08f,
                 semanasExtra: 1,
                 multAlcance: 1.08f
@@ -155,7 +155,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiqueta: "+13",
                 subtitulo: "Adolescentes",
                 descriptores: "Acción moderada, lenguaje leve, humor picante.",
-                costoExtra: 2_250_000f,
+                costoExtra: 22_500f,
                 multCosto: 1.14f,
                 semanasExtra: 2,
                 multAlcance: 1.14f
@@ -168,7 +168,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiqueta: "+16",
                 subtitulo: "Jóvenes / Acción",
                 descriptores: "Violencia realista moderada, temas oscuros, tabaco/alcohol.",
-                costoExtra: 4_000_000f,
+                costoExtra: 40_000f,
                 multCosto: 1.22f,
                 semanasExtra: 3,
                 multAlcance: 1.18f
@@ -181,7 +181,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiqueta: "+18",
                 subtitulo: "Solo Adultos",
                 descriptores: "Sangre explícita, gore, crimen, lenguaje fuerte, drogas.",
-                costoExtra: 6_800_000f,
+                costoExtra: 68_000f,
                 multCosto: 1.32f,
                 semanasExtra: 4,
                 multAlcance: 0.92f
@@ -199,7 +199,7 @@ namespace GameStudioDeals.UI.Gameplay
                 nombre: "Juego Indie",
                 subtitulo: "Producción Independiente",
                 desc: "Equipo pequeño, enfoque creativo y ágil con presupuesto accesible para estudios emergentes.",
-                costoExtra: 2_500_000f,
+                costoExtra: 25_000f,
                 multCosto: 1.10f,
                 semanasExtra: 4,
                 multSemanas: 1.00f,
@@ -214,7 +214,7 @@ namespace GameStudioDeals.UI.Gameplay
                 nombre: "Juego Doble A (AA)",
                 subtitulo: "Producción Media Profesional",
                 desc: "Equipo consolidado, actuación de voz, control de calidad extendido y valores de producción competitivos.",
-                costoExtra: 14_000_000f,
+                costoExtra: 140_000f,
                 multCosto: 1.45f,
                 semanasExtra: 10,
                 multSemanas: 1.25f,
@@ -229,7 +229,7 @@ namespace GameStudioDeals.UI.Gameplay
                 nombre: "Juego Triple A (AAA)",
                 subtitulo: "Superproducción Blockbuster",
                 desc: "Presupuesto multimillonario, tecnología de vanguardia, captura de movimiento, orquesta y máxima ambición comercial.",
-                costoExtra: 38_000_000f,
+                costoExtra: 380_000f,
                 multCosto: 2.15f,
                 semanasExtra: 20,
                 multSemanas: 1.60f,
@@ -283,8 +283,44 @@ namespace GameStudioDeals.UI.Gameplay
         private void Awake()
         {
             ResolverReferencias();
+            SincronizarCostosUSD();
             AplicarClasificacionRecomendadaSegunSeleccionActual();
             SeleccionarEscalaProduccion(escalaSeleccionada);
+        }
+
+        public void SincronizarCostosUSD()
+        {
+            if (catalogoClasificaciones != null)
+            {
+                for (int i = 0; i < catalogoClasificaciones.Length; i++)
+                {
+                    DatosClasificacionEdad c = catalogoClasificaciones[i];
+                    if (c == null) continue;
+                    switch (c.tipoClasificacion)
+                    {
+                        case ClasificacionEdad.TP_Todos: c.costoAdicionalMXN = 5_000f; break;
+                        case ClasificacionEdad.Mas10_InfantilFantasia: c.costoAdicionalMXN = 12_000f; break;
+                        case ClasificacionEdad.Mas13_Adolescentes: c.costoAdicionalMXN = 22_500f; break;
+                        case ClasificacionEdad.Mas16_JovenesAccion: c.costoAdicionalMXN = 40_000f; break;
+                        case ClasificacionEdad.Mas18_SoloAdultos: c.costoAdicionalMXN = 68_000f; break;
+                    }
+                }
+            }
+
+            if (catalogoEscalasProduccion != null)
+            {
+                for (int i = 0; i < catalogoEscalasProduccion.Length; i++)
+                {
+                    DatosEscalaProduccion e = catalogoEscalasProduccion[i];
+                    if (e == null) continue;
+                    switch (e.tipoEscala)
+                    {
+                        case EscalaProduccion.Indie: e.costoAdicionalMXN = 25_000f; break;
+                        case EscalaProduccion.DobleA: e.costoAdicionalMXN = 140_000f; break;
+                        case EscalaProduccion.TripleA: e.costoAdicionalMXN = 380_000f; break;
+                    }
+                }
+            }
         }
 
         private void OnEnable()

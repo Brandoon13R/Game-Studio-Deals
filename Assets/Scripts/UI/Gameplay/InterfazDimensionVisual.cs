@@ -594,7 +594,7 @@ namespace GameStudioDeals.UI.Gameplay
                     float costoFinal = logicaDimension.CalcularCostoDesarrolloConDimensionYEstilo(generosJuegos.GeneroActualSeleccionado);
                     int semanasFinal = logicaDimension.CalcularSemanasDesarrolloConDimensionYEstilo(generosJuegos.GeneroActualSeleccionado);
                     detalleMultiplicadoresText.text =
-                        $"Costo Estimado: ${costoFinal:N0} MXN ({multCostoTotal:0.00}x)   •   Tiempo Estimado: {semanasFinal} semanas ({multSemanasTotal:0.00}x)   •   Año: {anoActual}";
+                        $"Costo Estimado: ${costoFinal:N0} USD ({multCostoTotal:0.00}x)   •   Tiempo Estimado: {semanasFinal} semanas ({multSemanasTotal:0.00}x)   •   Año: {anoActual}";
                 }
                 else
                 {

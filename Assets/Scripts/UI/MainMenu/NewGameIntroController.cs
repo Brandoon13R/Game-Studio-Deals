@@ -553,7 +553,7 @@ namespace GameStudioDeals.UI.MainMenu
             };
 
             SaveSystemManager.WriteSaveSlot(newSlot);
-            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}', Empresa: '{finalCompany}', Capital: $100,000,000 MXN, Investigación: 100 pts.");
+            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}', Empresa: '{finalCompany}', Capital: $100,000,000 USD, Investigación: 100 pts.");
 
             if (mainMenuController != null)
             {

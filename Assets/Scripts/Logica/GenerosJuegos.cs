@@ -123,7 +123,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Vanguard Interactive",
                 directorRivalPorDefecto: "Marcus Vance",
-                costoBase: 18_000_000f,
+                costoBase: 250_000f,
                 semanas: 28
             ),
 
@@ -136,7 +136,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "IronGear Studios",
                 directorRivalPorDefecto: "Cliff Mercer",
-                costoBase: 19_500_000f,
+                costoBase: 280_000f,
                 semanas: 30
             ),
 
@@ -149,7 +149,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Crestfall Games",
                 directorRivalPorDefecto: "Elena Rostova",
-                costoBase: 15_000_000f,
+                costoBase: 200_000f,
                 semanas: 24
             ),
 
@@ -162,7 +162,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Crimson Blade Works",
                 directorRivalPorDefecto: "Kenji Takahashi",
-                costoBase: 16_000_000f,
+                costoBase: 220_000f,
                 semanas: 26
             ),
 
@@ -175,7 +175,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "ShadowFox Entertainment",
                 directorRivalPorDefecto: "Hideo Kuroda",
-                costoBase: 15_500_000f,
+                costoBase: 200_000f,
                 semanas: 26
             ),
 
@@ -188,7 +188,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "BlueDrop Horizon",
                 directorRivalPorDefecto: "Brendan Thorne",
-                costoBase: 22_000_000f,
+                costoBase: 600_000f,
                 semanas: 34
             ),
 
@@ -201,7 +201,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Norvinsk Tactical Labs",
                 directorRivalPorDefecto: "Nikita Orlov",
-                costoBase: 24_000_000f,
+                costoBase: 650_000f,
                 semanas: 36
             ),
 
@@ -218,7 +218,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "NorthStar RPG",
                 directorRivalPorDefecto: "Todd Sterling",
-                costoBase: 22_000_000f,
+                costoBase: 350_000f,
                 semanas: 36
             ),
 
@@ -231,7 +231,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "AetherSquare Enixia",
                 directorRivalPorDefecto: "Hironobu Sakamoto",
-                costoBase: 14_000_000f,
+                costoBase: 150_000f,
                 semanas: 28
             ),
 
@@ -244,7 +244,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "FromShadow Software",
                 directorRivalPorDefecto: "Hidetaka Mizuno",
-                costoBase: 23_000_000f,
+                costoBase: 400_000f,
                 semanas: 38
             ),
 
@@ -257,7 +257,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "FrostStorm Entertainment",
                 directorRivalPorDefecto: "Rob Pardo-Vega",
-                costoBase: 35_000_000f,
+                costoBase: 1_200_000f,
                 semanas: 52
             ),
 
@@ -270,7 +270,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "SakuraLeaf Works",
                 directorRivalPorDefecto: "Kotaro Uchida",
-                costoBase: 3_500_000f,
+                costoBase: 25_000f,
                 semanas: 12
             ),
 
@@ -283,7 +283,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "ChronicleTale Games",
                 directorRivalPorDefecto: "David Cage-Moreau",
-                costoBase: 9_500_000f,
+                costoBase: 120_000f,
                 semanas: 20
             ),
 
@@ -300,7 +300,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "UmbraCap Studios",
                 directorRivalPorDefecto: "Shinji Mikawa",
-                costoBase: 13_500_000f,
+                costoBase: 180_000f,
                 semanas: 24
             ),
 
@@ -313,7 +313,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "MojangForge Labs",
                 directorRivalPorDefecto: "Markus Lindqvist",
-                costoBase: 16_500_000f,
+                costoBase: 250_000f,
                 semanas: 30
             ),
 
@@ -330,7 +330,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "RockNova North",
                 directorRivalPorDefecto: "Sam Houser-Cross",
-                costoBase: 32_000_000f,
+                costoBase: 800_000f,
                 semanas: 48
             ),
 
@@ -343,7 +343,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Westwood Ensemble",
                 directorRivalPorDefecto: "Bruce Shelley-Grant",
-                costoBase: 15_000_000f,
+                costoBase: 200_000f,
                 semanas: 28
             ),
 
@@ -356,7 +356,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Firaxis Tactical",
                 directorRivalPorDefecto: "Sidney Solomon",
-                costoBase: 13_000_000f,
+                costoBase: 150_000f,
                 semanas: 26
             ),
 
@@ -369,7 +369,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "RiotPulse Games",
                 directorRivalPorDefecto: "Brandon Beck-Feak",
-                costoBase: 21_000_000f,
+                costoBase: 500_000f,
                 semanas: 34
             ),
 
@@ -386,7 +386,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "ApexSports Canada",
                 directorRivalPorDefecto: "David Rutter-Cole",
-                costoBase: 14_000_000f,
+                costoBase: 220_000f,
                 semanas: 22
             ),
 
@@ -399,7 +399,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "Polyphony Velocity",
                 directorRivalPorDefecto: "Kazunori Yamauchi-Ren",
-                costoBase: 14_500_000f,
+                costoBase: 240_000f,
                 semanas: 24
             ),
 
@@ -412,7 +412,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "MaxisBullfrog Interactive",
                 directorRivalPorDefecto: "Chris Sawyer-Wright",
-                costoBase: 11_000_000f,
+                costoBase: 120_000f,
                 semanas: 22
             ),
 
@@ -425,7 +425,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "SimHorizon Studio",
                 directorRivalPorDefecto: "Will Wright-Bell",
-                costoBase: 16_000_000f,
+                costoBase: 200_000f,
                 semanas: 28
             ),
 
@@ -438,7 +438,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "ArcNamco Fighters",
                 directorRivalPorDefecto: "Katsuhiro Harada-Jin",
-                costoBase: 12_500_000f,
+                costoBase: 180_000f,
                 semanas: 22
             ),
 
@@ -451,7 +451,7 @@ namespace GameStudioDeals.UI.Gameplay
                 pioneroJugador: false,
                 estudioRivalPorDefecto: "NaughtyInsomniac Dog",
                 directorRivalPorDefecto: "Jason Rubin-Price",
-                costoBase: 11_500_000f,
+                costoBase: 120_000f,
                 semanas: 20
             )
         };
@@ -498,7 +498,52 @@ namespace GameStudioDeals.UI.Gameplay
                 tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
             }
 
+            SincronizarCostosBaseUSD();
             ConfigurarBotonesBase();
+        }
+
+        /// <summary>
+        /// Sincroniza en tiempo de ejecución los costos base en USD de los 25 géneros
+        /// para actualizar cualquier instancia previamente serializada en las escenas.
+        /// </summary>
+        public void SincronizarCostosBaseUSD()
+        {
+            if (catalogoGeneros == null) return;
+
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                DatosGenero g = catalogoGeneros[i];
+                if (g == null || string.IsNullOrWhiteSpace(g.idGenero)) continue;
+
+                switch (g.idGenero.Trim().ToLowerInvariant())
+                {
+                    case "novela_visual": g.costoBaseDesarrollo = 25_000f; break;
+                    case "aventura_narrativa": g.costoBaseDesarrollo = 120_000f; break;
+                    case "simulacion_gestion_tycoon": g.costoBaseDesarrollo = 120_000f; break;
+                    case "plataformas_3d": g.costoBaseDesarrollo = 120_000f; break;
+                    case "rpg_turnos": g.costoBaseDesarrollo = 150_000f; break;
+                    case "estrategia_turnos_tactica": g.costoBaseDesarrollo = 150_000f; break;
+                    case "survival_horror": g.costoBaseDesarrollo = 180_000f; break;
+                    case "lucha_combate_1v1": g.costoBaseDesarrollo = 180_000f; break;
+                    case "accion_aventura": g.costoBaseDesarrollo = 200_000f; break;
+                    case "sigilo_infiltracion": g.costoBaseDesarrollo = 200_000f; break;
+                    case "rts": g.costoBaseDesarrollo = 200_000f; break;
+                    case "simulador_vida": g.costoBaseDesarrollo = 200_000f; break;
+                    case "hack_and_slash": g.costoBaseDesarrollo = 220_000f; break;
+                    case "deportes_directo": g.costoBaseDesarrollo = 220_000f; break;
+                    case "carreras_conduccion": g.costoBaseDesarrollo = 240_000f; break;
+                    case "fps": g.costoBaseDesarrollo = 250_000f; break;
+                    case "survival_crafting": g.costoBaseDesarrollo = 250_000f; break;
+                    case "tps": g.costoBaseDesarrollo = 280_000f; break;
+                    case "arpg": g.costoBaseDesarrollo = 350_000f; break;
+                    case "soulslike": g.costoBaseDesarrollo = 400_000f; break;
+                    case "moba": g.costoBaseDesarrollo = 500_000f; break;
+                    case "battle_royale": g.costoBaseDesarrollo = 600_000f; break;
+                    case "extraction_shooter": g.costoBaseDesarrollo = 650_000f; break;
+                    case "mundo_abierto_sandbox": g.costoBaseDesarrollo = 800_000f; break;
+                    case "mmorpg": g.costoBaseDesarrollo = 1_200_000f; break;
+                }
+            }
         }
 
         private void OnEnable()
@@ -727,8 +772,10 @@ namespace GameStudioDeals.UI.Gameplay
 
                     if (tile.estadoCostoSemanasText != null)
                     {
-                        float millones = datos.costoBaseDesarrollo / 1_000_000f;
-                        string costoStr = $"${millones:0.0}M MXN  •  {datos.semanasBase} SEM";
+                        string montoCorto = datos.costoBaseDesarrollo >= 1_000_000f
+                            ? $"${datos.costoBaseDesarrollo / 1_000_000f:0.0}M USD"
+                            : $"${datos.costoBaseDesarrollo / 1_000f:0}K USD";
+                        string costoStr = $"{montoCorto}  •  {datos.semanasBase} SEM";
                         tile.estadoCostoSemanasText.text = esSeleccionado
                             ? $"SELECCIONADO  •  {costoStr}"
                             : costoStr;
@@ -804,7 +851,7 @@ namespace GameStudioDeals.UI.Gameplay
             ActualizarResumenSeleccion();
             RefrescarMosaicosDePaginaActual();
 
-            Debug.Log($"[GenerosJuegos] Género seleccionado: '{_generoActualSeleccionado.nombreGenero}' (Costo: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} MXN, {_generoActualSeleccionado.semanasBase} semanas).");
+            Debug.Log($"[GenerosJuegos] Género seleccionado: '{_generoActualSeleccionado.nombreGenero}' (Costo: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} USD, {_generoActualSeleccionado.semanasBase} semanas).");
         }
 
         private void ActualizarResumenSeleccion()
@@ -824,7 +871,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (costoYSemanasGeneroText != null && _generoActualSeleccionado != null)
             {
                 costoYSemanasGeneroText.text =
-                    $"Costo Base: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} MXN   •   Tiempo Base: {_generoActualSeleccionado.semanasBase} semanas   •   Auge: {_generoActualSeleccionado.anoAugeHistorico}";
+                    $"Costo Base: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} USD   •   Tiempo Base: {_generoActualSeleccionado.semanasBase} semanas   •   Auge: {_generoActualSeleccionado.anoAugeHistorico}";
             }
 
             if (botonConfirmarGenero != null)

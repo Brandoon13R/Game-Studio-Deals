@@ -238,7 +238,7 @@ namespace GameStudioDeals.UI.Gameplay
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
             if (genero == null)
             {
-                return 15_000_000f;
+                return 250_000f;
             }
 
             if (dimensionEstiloVisual != null)
@@ -445,7 +445,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             mensajeEstado =
                 $"Proyecto '{proyectoRegistrado.nombreVideojuego}' ({proyectoRegistrado.siglaEscalaProduccion} • {proyectoRegistrado.etiquetaClasificacionUI}) almacenado. " +
-                $"Costo total: ${proyectoRegistrado.costoTotalEstimadoMXN:N0} MXN • Tiempo: {proyectoRegistrado.semanasTotalesEstimadas} semanas.";
+                $"Costo total: ${proyectoRegistrado.costoTotalEstimadoMXN:N0} USD • Tiempo: {proyectoRegistrado.semanasTotalesEstimadas} semanas.";
 
             OnVideojuegoRegistradoParaDesarrollo?.Invoke(proyectoRegistrado);
             Debug.Log($"[VideoJuegos] {mensajeEstado}");

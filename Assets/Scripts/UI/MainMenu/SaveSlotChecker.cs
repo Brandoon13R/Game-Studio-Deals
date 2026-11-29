@@ -233,7 +233,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         public static string FormatCurrency(long amount)
         {
-            return $"${amount:N0} MXN";
+            return $"${amount:N0} USD";
         }
 
         public static string FormatCompactNumber(long number)

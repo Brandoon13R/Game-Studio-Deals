@@ -322,7 +322,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         public static string FormatMxnCurrency(long amountMxn)
         {
-            return $"${amountMxn:N0} MXN";
+            return $"${amountMxn:N0} USD";
         }
 
         public static string FormatFansCount(long fans)

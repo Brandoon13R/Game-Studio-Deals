@@ -300,7 +300,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             float precioProduccionActual = logicaVideoJuegos != null
                 ? logicaVideoJuegos.CalcularCostoPrevioGeneroYDimension()
-                : 15_000_000f;
+                : 250_000f;
 
             int semanasActuales = logicaVideoJuegos != null
                 ? logicaVideoJuegos.CalcularSemanasPreviasGeneroYDimension()
@@ -314,7 +314,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (precioProduccionHeaderText != null)
             {
                 precioProduccionHeaderText.text =
-                    $"Precio de producción actual: ${precioProduccionActual:N0} MXN   •   Tiempo base: {semanasActuales} semanas";
+                    $"Precio de producción actual: ${precioProduccionActual:N0} USD   •   Tiempo base: {semanasActuales} semanas";
             }
 
             if (tematicaElegidaCardText != null)
@@ -330,7 +330,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (precioProduccionActualCardText != null)
             {
                 precioProduccionActualCardText.text =
-                    $"PRECIO DE PRODUCCIÓN ACTUAL\n<size=20><b>${precioProduccionActual:N0} MXN</b></size>";
+                    $"PRECIO DE PRODUCCIÓN ACTUAL\n<size=20><b>${precioProduccionActual:N0} USD</b></size>";
             }
 
             // Aplicar colores del tema activo 60-30-10 a la barra horizontal central
