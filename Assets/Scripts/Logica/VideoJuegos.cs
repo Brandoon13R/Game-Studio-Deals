@@ -8,7 +8,8 @@ namespace GameStudioDeals.UI.Gameplay
     /// <summary>
     /// Almacena y consolida todos los datos de un videojuego creado por el estudio
     /// (Nombre, Temática, Género, Sinergia, Dimensión, Estilo Visual, Clasificación por Edades,
-    /// Escala Indie/AA/AAA, Costo Total y Semanas de Desarrollo) para su uso posterior en el juego.
+    /// Escala Automática Indie/AA/AAA, Costo Total de Producción en USD y Semanas de Desarrollo)
+    /// para su uso posterior en el juego.
     /// </summary>
     public class VideoJuegos : MonoBehaviour
     {
@@ -39,7 +40,7 @@ namespace GameStudioDeals.UI.Gameplay
             public string idEstiloVisual;
             public string nombreEstiloVisual;
 
-            [Header("4. Clasificación por Edades y Escala (Indie / AA / AAA)")]
+            [Header("4. Clasificación por Edades y Escala Automática (Indie / AA / AAA)")]
             public ClasificacionEdad clasificacionEdadRecomendada;
             public ClasificacionEdad clasificacionEdad;
             public string idClasificacionEdad;
@@ -51,11 +52,11 @@ namespace GameStudioDeals.UI.Gameplay
             public string siglaEscalaProduccion;
             public string nombreEscalaProduccion;
 
-            [Header("Costos, Tiempos y Estado Posterior")]
-            public float costoBaseGeneroYDimensionMXN;
-            public float costoExtraClasificacionMXN;
-            public float costoExtraEscalaMXN;
-            public float costoTotalEstimadoMXN;
+            [Header("Costos en USD, Tiempos y Estado Posterior")]
+            public float costoBaseGeneroYDimensionUSD;
+            public float costoExtraClasificacionUSD;
+            public float costoExtraEscalaUSD;
+            public float costoTotalEstimadoUSD;
             public int semanasTotalesEstimadas;
             public int anoInicioDesarrollo;
             public int anoLanzamiento;
@@ -64,11 +65,12 @@ namespace GameStudioDeals.UI.Gameplay
             public float progresoDesarrollo01;
             public float calificacionFinal;
             public long unidadesVendidas;
-            public float ingresosAcumuladosMXN;
+            public float ingresosAcumuladosUSD;
         }
 
-        [Header("Nombre del Videojuego en Configuración")]
+        [Header("Nombre y Costo de Producción Total Acumulado (USD)")]
         [SerializeField] private string nombreVideojuegoActual = "Proyecto Sin Nombre";
+        [SerializeField] private float costoTotalProduccionUSD;
 
         [Header("Almacenamiento de Proyectos del Estudio")]
         [SerializeField] private DatosProyectoVideojuego proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
@@ -85,6 +87,12 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private GameHUDController gameHudController;
 
         public string NombreVideojuegoActual => nombreVideojuegoActual;
+
+        /// <summary>
+        /// Variable que almacena el costo de producción total en USD de todas las cosas implementadas en el videojuego.
+        /// </summary>
+        public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
+
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
         public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;
         public IReadOnlyList<DatosProyectoVideojuego> HistorialVideojuegosCreados => historialVideojuegosCreados;
@@ -92,6 +100,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public event Action<string> OnNombreVideojuegoCambiado;
         public event Action<string> OnNombreVideojuegoConfirmado;
+        public event Action<float> OnCostoTotalProduccionActualizado;
         public event Action<DatosProyectoVideojuego> OnDatosProyectoActualizados;
         public event Action<DatosProyectoVideojuego> OnVideojuegoRegistradoParaDesarrollo;
 
@@ -225,11 +234,11 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         // =====================================================================
-        // RECOPILACIÓN Y ALMACENAMIENTO DE TODOS LOS DATOS DEL VIDEOJUEGO
+        // CÁLCULO Y ALMACENAMIENTO DEL COSTO DE PRODUCCIÓN TOTAL (USD)
         // =====================================================================
 
         /// <summary>
-        /// Calcula el costo previo acumulado hasta Dimensión y Estilo Visual (Género + Dimensión + Estilo Visual).
+        /// Calcula el costo acumulado de Género + Dimensión + Estilo Visual en USD.
         /// </summary>
         public float CalcularCostoPrevioGeneroYDimension()
         {
@@ -247,6 +256,29 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             return genero.costoBaseDesarrollo;
+        }
+
+        /// <summary>
+        /// Calcula y actualiza la variable 'costoTotalProduccionUSD' sumando todas las características
+        /// implementadas hasta el momento para el videojuego.
+        /// </summary>
+        public float CalcularYActualizarCostoTotalProduccion()
+        {
+            ResolverReferencias();
+
+            float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension);
+
+            OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
+            return costoTotalProduccionUSD;
+        }
+
+        /// <summary>
+        /// Devuelve el costo total de producción en USD almacenado y actualizado.
+        /// </summary>
+        public float CalcularCostoTotalVideojuego()
+        {
+            return CalcularYActualizarCostoTotalProduccion();
         }
 
         /// <summary>
@@ -271,41 +303,17 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Calcula el Costo Total del Videojuego sumando:
-        /// (Género + Dimensión + Estilo Visual) + Clasificación por Edades + Escala de Producción (Indie/AA/AAA).
-        /// </summary>
-        public float CalcularCostoTotalVideojuego()
-        {
-            ResolverReferencias();
-
-            float costoPrevio = CalcularCostoPrevioGeneroYDimension();
-            if (clasificacionesJuegos != null)
-            {
-                return clasificacionesJuegos.CalcularCostoTotalConClasificacionYEscala(costoPrevio);
-            }
-
-            return costoPrevio;
-        }
-
-        /// <summary>
-        /// Calcula las Semanas Totales del Videojuego integrando Género, Dimensión, Estilo Visual, Clasificación y Escala.
+        /// Calcula las Semanas Totales del Videojuego integrando Género, Dimensión y Estilo Visual.
         /// </summary>
         public int CalcularSemanasTotalesVideojuego()
         {
-            ResolverReferencias();
-
-            int semanasPrevias = CalcularSemanasPreviasGeneroYDimension();
-            if (clasificacionesJuegos != null)
-            {
-                return clasificacionesJuegos.CalcularSemanasTotalesConClasificacionYEscala(semanasPrevias);
-            }
-
-            return semanasPrevias;
+            return CalcularSemanasPreviasGeneroYDimension();
         }
 
         /// <summary>
         /// Sincroniza y almacena en 'proyectoActualEnConfiguracion' todas las elecciones actuales
-        /// de Temática, Género, Compatibilidad, Dimensión, Estilo Visual, Nombre, Clasificación y Escala.
+        /// de Temática, Género, Compatibilidad, Dimensión, Estilo Visual, Nombre, Costo Total de Producción (USD),
+        /// Clasificación por Edades y la Escala asignada automáticamente (Indie, AA o AAA).
         /// </summary>
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
         {
@@ -320,16 +328,18 @@ namespace GameStudioDeals.UI.Gameplay
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
             DimensionEstiloVisual.DatosDimension dim = dimensionEstiloVisual != null ? dimensionEstiloVisual.DatosDimensionActual : null;
             DimensionEstiloVisual.DatosEstiloVisual estilo = dimensionEstiloVisual != null ? dimensionEstiloVisual.EstiloVisualActualSeleccionado : null;
+
+            // 1. Actualizar la variable del costo de producción total en USD
+            float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
+
+            // 2. Asignar automáticamente la escala (Indie <= 10M, AA <= 50M, AAA > 50M) en ClasificacionesJuegos
+            if (clasificacionesJuegos != null)
+            {
+                clasificacionesJuegos.EvaluarYAsignarEscalaAutomatica(costoTotalUSD);
+            }
+
             ClasificacionesJuegos.DatosClasificacionEdad clasif = clasificacionesJuegos != null ? clasificacionesJuegos.DatosClasificacionActual : null;
             ClasificacionesJuegos.DatosEscalaProduccion escala = clasificacionesJuegos != null ? clasificacionesJuegos.DatosEscalaActual : null;
-
-            float costoPrevio = CalcularCostoPrevioGeneroYDimension();
-            float extraClasif = clasificacionesJuegos != null
-                ? clasificacionesJuegos.CalcularIncrementoCostoPorClasificacion(costoPrevio)
-                : 0f;
-            float extraEscala = clasificacionesJuegos != null
-                ? clasificacionesJuegos.CalcularIncrementoCostoPorEscala(costoPrevio + extraClasif)
-                : 0f;
 
             if (string.IsNullOrWhiteSpace(proyectoActualEnConfiguracion.idProyecto))
             {
@@ -375,10 +385,10 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.siglaEscalaProduccion = escala != null ? escala.siglaEscala : "INDIE";
             proyectoActualEnConfiguracion.nombreEscalaProduccion = escala != null ? escala.nombreEscala : "Juego Indie";
 
-            proyectoActualEnConfiguracion.costoBaseGeneroYDimensionMXN = costoPrevio;
-            proyectoActualEnConfiguracion.costoExtraClasificacionMXN = extraClasif;
-            proyectoActualEnConfiguracion.costoExtraEscalaMXN = extraEscala;
-            proyectoActualEnConfiguracion.costoTotalEstimadoMXN = Mathf.Round(costoPrevio + extraClasif + extraEscala);
+            proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = costoTotalUSD;
+            proyectoActualEnConfiguracion.costoExtraClasificacionUSD = 0f;
+            proyectoActualEnConfiguracion.costoExtraEscalaUSD = 0f;
+            proyectoActualEnConfiguracion.costoTotalEstimadoUSD = costoTotalUSD;
             proyectoActualEnConfiguracion.semanasTotalesEstimadas = CalcularSemanasTotalesVideojuego();
             proyectoActualEnConfiguracion.anoInicioDesarrollo = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
 
@@ -424,10 +434,10 @@ namespace GameStudioDeals.UI.Gameplay
                 idEscalaProduccion = proyectoActualEnConfiguracion.idEscalaProduccion,
                 siglaEscalaProduccion = proyectoActualEnConfiguracion.siglaEscalaProduccion,
                 nombreEscalaProduccion = proyectoActualEnConfiguracion.nombreEscalaProduccion,
-                costoBaseGeneroYDimensionMXN = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionMXN,
-                costoExtraClasificacionMXN = proyectoActualEnConfiguracion.costoExtraClasificacionMXN,
-                costoExtraEscalaMXN = proyectoActualEnConfiguracion.costoExtraEscalaMXN,
-                costoTotalEstimadoMXN = proyectoActualEnConfiguracion.costoTotalEstimadoMXN,
+                costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
+                costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
+                costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
+                costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,
                 semanasTotalesEstimadas = proyectoActualEnConfiguracion.semanasTotalesEstimadas,
                 anoInicioDesarrollo = proyectoActualEnConfiguracion.anoInicioDesarrollo,
                 anoLanzamiento = proyectoActualEnConfiguracion.anoInicioDesarrollo,
@@ -445,7 +455,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             mensajeEstado =
                 $"Proyecto '{proyectoRegistrado.nombreVideojuego}' ({proyectoRegistrado.siglaEscalaProduccion} • {proyectoRegistrado.etiquetaClasificacionUI}) almacenado. " +
-                $"Costo total: ${proyectoRegistrado.costoTotalEstimadoMXN:N0} USD • Tiempo: {proyectoRegistrado.semanasTotalesEstimadas} semanas.";
+                $"Costo total: ${proyectoRegistrado.costoTotalEstimadoUSD:N0} USD • Tiempo: {proyectoRegistrado.semanasTotalesEstimadas} semanas.";
 
             OnVideojuegoRegistradoParaDesarrollo?.Invoke(proyectoRegistrado);
             Debug.Log($"[VideoJuegos] {mensajeEstado}");

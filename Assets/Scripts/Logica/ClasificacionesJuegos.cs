@@ -5,7 +5,7 @@ namespace GameStudioDeals.UI.Gameplay
 {
     /// <summary>
     /// Clasificación por edades del videojuego según la tabla de descriptores de contenido:
-    /// TP (Todos), +10, +13, +16 y +18. Cada categoría incrementa el costo del juego.
+    /// TP (Todos), +10, +13, +16 y +18.
     /// </summary>
     public enum ClasificacionEdad
     {
@@ -18,7 +18,10 @@ namespace GameStudioDeals.UI.Gameplay
 
     /// <summary>
     /// Escala o tamaño de producción del proyecto: Juego Indie, Doble A (AA) o Triple A (AAA).
-    /// Cada nivel incrementa progresivamente el costo y las semanas de desarrollo.
+    /// Se asigna automáticamente según el costo de producción total acumulado en VideoJuegos.cs:
+    /// - Indie: <= 10,000,000 USD
+    /// - AA:    <= 50,000,000 USD
+    /// - AAA:   >  50,000,000 USD
     /// </summary>
     public enum EscalaProduccion
     {
@@ -28,13 +31,14 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     /// <summary>
-    /// Gestiona la lógica del catálogo de Clasificaciones por Edades (TP, +10, +13, +16, +18)
-    /// junto con el catálogo de Escala de Producción (Indie, Doble A y Triple A), sus incrementos de costo,
-    /// y la integración con NivelContenido.cs para preseleccionar automáticamente la clasificación sugerida
-    /// y evaluar advertencias si el jugador la cambia a una menor o mayor.
+    /// Gestiona la lógica del catálogo de Clasificaciones por Edades (TP, +10, +13, +16, +18) integrada con NivelContenido.cs,
+    /// y la asignación automática de Escala de Producción (Indie, AA o AAA) por rangos de costo total en USD.
     /// </summary>
     public class ClasificacionesJuegos : MonoBehaviour
     {
+        public const float LimiteMaximoIndieUSD = 10_000_000f;
+        public const float LimiteMaximoDobleAUSD = 50_000_000f;
+
         [Serializable]
         public class DatosClasificacionEdad
         {
@@ -44,8 +48,8 @@ namespace GameStudioDeals.UI.Gameplay
             public string subtituloClaro;
             [TextArea(2, 3)]
             public string descriptoresContenido;
-            public float costoAdicionalMXN = 500_000f;
-            public float multiplicadorCosto = 1.05f;
+            public float costoAdicionalMXN = 0f;
+            public float multiplicadorCosto = 1.00f;
             public int semanasAdicionales = 1;
             public float multiplicadorAlcancePublico = 1.00f;
 
@@ -57,10 +61,10 @@ namespace GameStudioDeals.UI.Gameplay
                 string etiqueta,
                 string subtitulo,
                 string descriptores,
-                float costoExtra,
-                float multCosto,
-                int semanasExtra,
-                float multAlcance)
+                float costoExtra = 0f,
+                float multCosto = 1.00f,
+                int semanasExtra = 1,
+                float multAlcance = 1.00f)
             {
                 tipoClasificacion = tipo;
                 idClasificacion = id;
@@ -84,11 +88,6 @@ namespace GameStudioDeals.UI.Gameplay
             public string subtituloEscala;
             [TextArea(2, 3)]
             public string descripcion;
-            public float costoAdicionalMXN = 2_000_000f;
-            public float multiplicadorCosto = 1.10f;
-            public int semanasAdicionales = 4;
-            public float multiplicadorSemanas = 1.00f;
-            public float multiplicadorCalidadPotencial = 1.00f;
 
             public DatosEscalaProduccion() { }
 
@@ -98,12 +97,7 @@ namespace GameStudioDeals.UI.Gameplay
                 string sigla,
                 string nombre,
                 string subtitulo,
-                string desc,
-                float costoExtra,
-                float multCosto,
-                int semanasExtra,
-                float multSemanas,
-                float multCalidad)
+                string desc)
             {
                 tipoEscala = tipo;
                 idEscala = id;
@@ -111,11 +105,6 @@ namespace GameStudioDeals.UI.Gameplay
                 nombreEscala = nombre;
                 subtituloEscala = subtitulo;
                 descripcion = desc;
-                costoAdicionalMXN = costoExtra;
-                multiplicadorCosto = multCosto;
-                semanasAdicionales = semanasExtra;
-                multiplicadorSemanas = multSemanas;
-                multiplicadorCalidadPotencial = multCalidad;
             }
         }
 
@@ -128,11 +117,7 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "tp_todos",
                 etiqueta: "TP (Todos)",
                 subtitulo: "Todo Público",
-                descriptores: "Sin violencia ni lenguaje fuerte.",
-                costoExtra: 5_000f,
-                multCosto: 1.04f,
-                semanasExtra: 1,
-                multAlcance: 1.05f
+                descriptores: "Sin violencia ni lenguaje fuerte."
             ),
 
             // 2. +10 - Infantil / Fantasía
@@ -141,11 +126,7 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "mas_10",
                 etiqueta: "+10",
                 subtitulo: "Infantil / Fantasía",
-                descriptores: "Violencia de caricatura o fantasía leve.",
-                costoExtra: 12_000f,
-                multCosto: 1.08f,
-                semanasExtra: 1,
-                multAlcance: 1.08f
+                descriptores: "Violencia de caricatura o fantasía leve."
             ),
 
             // 3. +13 - Adolescentes
@@ -154,11 +135,7 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "mas_13",
                 etiqueta: "+13",
                 subtitulo: "Adolescentes",
-                descriptores: "Acción moderada, lenguaje leve, humor picante.",
-                costoExtra: 22_500f,
-                multCosto: 1.14f,
-                semanasExtra: 2,
-                multAlcance: 1.14f
+                descriptores: "Acción moderada, lenguaje leve, humor picante."
             ),
 
             // 4. +16 - Jóvenes / Acción
@@ -167,11 +144,7 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "mas_16",
                 etiqueta: "+16",
                 subtitulo: "Jóvenes / Acción",
-                descriptores: "Violencia realista moderada, temas oscuros, tabaco/alcohol.",
-                costoExtra: 40_000f,
-                multCosto: 1.22f,
-                semanasExtra: 3,
-                multAlcance: 1.18f
+                descriptores: "Violencia realista moderada, temas oscuros, tabaco/alcohol."
             ),
 
             // 5. +18 - Solo Adultos
@@ -180,60 +153,41 @@ namespace GameStudioDeals.UI.Gameplay
                 id: "mas_18",
                 etiqueta: "+18",
                 subtitulo: "Solo Adultos",
-                descriptores: "Sangre explícita, gore, crimen, lenguaje fuerte, drogas.",
-                costoExtra: 68_000f,
-                multCosto: 1.32f,
-                semanasExtra: 4,
-                multAlcance: 0.92f
+                descriptores: "Sangre explícita, gore, crimen, lenguaje fuerte, drogas."
             )
         };
 
         [Header("Catálogo de Escala de Producción: Indie, Doble A (AA) y Triple A (AAA)")]
         [SerializeField] private DatosEscalaProduccion[] catalogoEscalasProduccion = new DatosEscalaProduccion[]
         {
-            // 1. Juego Indie
+            // 1. Juego Indie (<= 10,000,000 USD)
             new DatosEscalaProduccion(
                 tipo: EscalaProduccion.Indie,
                 id: "indie",
                 sigla: "INDIE",
                 nombre: "Juego Indie",
-                subtitulo: "Producción Independiente",
-                desc: "Equipo pequeño, enfoque creativo y ágil con presupuesto accesible para estudios emergentes.",
-                costoExtra: 25_000f,
-                multCosto: 1.10f,
-                semanasExtra: 4,
-                multSemanas: 1.00f,
-                multCalidad: 1.00f
+                subtitulo: "Producción Independiente (<= $10,000,000 USD)",
+                desc: "Equipo pequeño, enfoque creativo y ágil con presupuesto de hasta $10,000,000 USD."
             ),
 
-            // 2. Juego Doble A (AA)
+            // 2. Juego Doble A (AA) (<= 50,000,000 USD)
             new DatosEscalaProduccion(
                 tipo: EscalaProduccion.DobleA,
                 id: "aa",
                 sigla: "AA",
                 nombre: "Juego Doble A (AA)",
-                subtitulo: "Producción Media Profesional",
-                desc: "Equipo consolidado, actuación de voz, control de calidad extendido y valores de producción competitivos.",
-                costoExtra: 140_000f,
-                multCosto: 1.45f,
-                semanasExtra: 10,
-                multSemanas: 1.25f,
-                multCalidad: 1.20f
+                subtitulo: "Producción Media Profesional (<= $50,000,000 USD)",
+                desc: "Equipo consolidado, actuación de voz, control de calidad extendido y presupuesto de hasta $50,000,000 USD."
             ),
 
-            // 3. Juego Triple A (AAA)
+            // 3. Juego Triple A (AAA) (> 50,000,000 USD)
             new DatosEscalaProduccion(
                 tipo: EscalaProduccion.TripleA,
                 id: "aaa",
                 sigla: "AAA",
                 nombre: "Juego Triple A (AAA)",
-                subtitulo: "Superproducción Blockbuster",
-                desc: "Presupuesto multimillonario, tecnología de vanguardia, captura de movimiento, orquesta y máxima ambición comercial.",
-                costoExtra: 380_000f,
-                multCosto: 2.15f,
-                semanasExtra: 20,
-                multSemanas: 1.60f,
-                multCalidad: 1.50f
+                subtitulo: "Superproducción Blockbuster (> $50,000,000 USD)",
+                desc: "Presupuesto superior a $50,000,000 USD, tecnología de vanguardia, captura de movimiento y máxima ambición comercial."
             )
         };
 
@@ -243,9 +197,10 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private EscalaProduccion escalaSeleccionada = EscalaProduccion.Indie;
         [SerializeField] private ResultadoEvaluacionContenido evaluacionContenidoActual;
 
-        [Header("Referencias a Temáticas y Géneros")]
+        [Header("Referencias a Módulos de Lógica")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
         [SerializeField] private GenerosJuegos generosJuegos;
+        [SerializeField] private VideoJuegos videoJuegos;
 
         private DatosClasificacionEdad _datosClasificacionActual;
         private DatosClasificacionEdad _datosClasificacionRecomendada;
@@ -283,44 +238,8 @@ namespace GameStudioDeals.UI.Gameplay
         private void Awake()
         {
             ResolverReferencias();
-            SincronizarCostosUSD();
             AplicarClasificacionRecomendadaSegunSeleccionActual();
-            SeleccionarEscalaProduccion(escalaSeleccionada);
-        }
-
-        public void SincronizarCostosUSD()
-        {
-            if (catalogoClasificaciones != null)
-            {
-                for (int i = 0; i < catalogoClasificaciones.Length; i++)
-                {
-                    DatosClasificacionEdad c = catalogoClasificaciones[i];
-                    if (c == null) continue;
-                    switch (c.tipoClasificacion)
-                    {
-                        case ClasificacionEdad.TP_Todos: c.costoAdicionalMXN = 5_000f; break;
-                        case ClasificacionEdad.Mas10_InfantilFantasia: c.costoAdicionalMXN = 12_000f; break;
-                        case ClasificacionEdad.Mas13_Adolescentes: c.costoAdicionalMXN = 22_500f; break;
-                        case ClasificacionEdad.Mas16_JovenesAccion: c.costoAdicionalMXN = 40_000f; break;
-                        case ClasificacionEdad.Mas18_SoloAdultos: c.costoAdicionalMXN = 68_000f; break;
-                    }
-                }
-            }
-
-            if (catalogoEscalasProduccion != null)
-            {
-                for (int i = 0; i < catalogoEscalasProduccion.Length; i++)
-                {
-                    DatosEscalaProduccion e = catalogoEscalasProduccion[i];
-                    if (e == null) continue;
-                    switch (e.tipoEscala)
-                    {
-                        case EscalaProduccion.Indie: e.costoAdicionalMXN = 25_000f; break;
-                        case EscalaProduccion.DobleA: e.costoAdicionalMXN = 140_000f; break;
-                        case EscalaProduccion.TripleA: e.costoAdicionalMXN = 380_000f; break;
-                    }
-                }
-            }
+            EvaluarYAsignarEscalaAutomaticaSegunVideoJuego();
         }
 
         private void OnEnable()
@@ -362,6 +281,11 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
             }
+
+            if (videoJuegos == null)
+            {
+                videoJuegos = GetComponent<VideoJuegos>() ?? FindAnyObjectByType<VideoJuegos>();
+            }
         }
 
         private void HandleTematicaConfirmada(TematicasJuegos.DatosTematica tematica)
@@ -372,6 +296,7 @@ namespace GameStudioDeals.UI.Gameplay
                 : string.Empty;
 
             CalcularYPreseleccionarClasificacionSugerida(idTematica, idGenero);
+            EvaluarYAsignarEscalaAutomaticaSegunVideoJuego();
         }
 
         private void HandleGeneroConfirmado(GenerosJuegos.DatosGenero genero)
@@ -382,7 +307,61 @@ namespace GameStudioDeals.UI.Gameplay
             string idGenero = genero != null ? genero.idGenero : string.Empty;
 
             CalcularYPreseleccionarClasificacionSugerida(idTematica, idGenero);
+            EvaluarYAsignarEscalaAutomaticaSegunVideoJuego();
         }
+
+        // =====================================================================
+        // CLASIFICACIÓN AUTOMÁTICA DE ESCALA (INDIE, AA, AAA) POR COSTO EN USD
+        // =====================================================================
+
+        /// <summary>
+        /// Evalúa el costo total de producción en USD mediante una estructura if / else if / else
+        /// y asigna automáticamente la clasificación de escala del videojuego:
+        /// - Indie: costoTotalProduccionUSD <= 10,000,000 USD
+        /// - AA:    costoTotalProduccionUSD <= 50,000,000 USD
+        /// - AAA:   costoTotalProduccionUSD >  50,000,000 USD
+        /// </summary>
+        public EscalaProduccion EvaluarYAsignarEscalaAutomatica(float costoTotalProduccionUSD)
+        {
+            EscalaProduccion escalaCalculada;
+
+            if (costoTotalProduccionUSD <= LimiteMaximoIndieUSD)
+            {
+                escalaCalculada = EscalaProduccion.Indie;
+            }
+            else if (costoTotalProduccionUSD <= LimiteMaximoDobleAUSD)
+            {
+                escalaCalculada = EscalaProduccion.DobleA;
+            }
+            else
+            {
+                escalaCalculada = EscalaProduccion.TripleA;
+            }
+
+            escalaSeleccionada = escalaCalculada;
+            _datosEscalaActual = ObtenerDatosEscala(escalaSeleccionada);
+            OnEscalaProduccionCambiada?.Invoke(_datosEscalaActual);
+
+            return escalaSeleccionada;
+        }
+
+        /// <summary>
+        /// Toma el costo total de producción almacenado en VideoJuegos.cs y asigna automáticamente Indie, AA o AAA.
+        /// </summary>
+        public EscalaProduccion EvaluarYAsignarEscalaAutomaticaSegunVideoJuego()
+        {
+            ResolverReferencias();
+
+            float costoTotalUSD = videoJuegos != null
+                ? videoJuegos.CalcularYActualizarCostoTotalProduccion()
+                : 0f;
+
+            return EvaluarYAsignarEscalaAutomatica(costoTotalUSD);
+        }
+
+        // =====================================================================
+        // CLASIFICACIÓN POR EDADES (TP, +10, +13, +16, +18) - NIVEL CONTENIDO
+        // =====================================================================
 
         /// <summary>
         /// Toma la temática y el género seleccionados actualmente en TematicasJuegos y GenerosJuegos,
@@ -465,33 +444,6 @@ namespace GameStudioDeals.UI.Gameplay
             SeleccionarClasificacionEdad(clasificacionRecomendada);
         }
 
-        /// <summary>
-        /// Selecciona la escala de producción del videojuego (Indie, Doble A o Triple A).
-        /// </summary>
-        public void SeleccionarEscalaProduccion(EscalaProduccion nuevaEscala)
-        {
-            escalaSeleccionada = nuevaEscala;
-            _datosEscalaActual = ObtenerDatosEscala(nuevaEscala);
-            OnEscalaProduccionCambiada?.Invoke(_datosEscalaActual);
-        }
-
-        /// <summary>
-        /// Selecciona la escala de producción por su índice (0 = Indie, 1 = AA, 2 = AAA).
-        /// </summary>
-        public void SeleccionarEscalaProduccionPorIndice(int indice)
-        {
-            if (catalogoEscalasProduccion == null || indice < 0 || indice >= catalogoEscalasProduccion.Length)
-            {
-                return;
-            }
-
-            DatosEscalaProduccion datos = catalogoEscalasProduccion[indice];
-            if (datos != null)
-            {
-                SeleccionarEscalaProduccion(datos.tipoEscala);
-            }
-        }
-
         public DatosClasificacionEdad ObtenerDatosClasificacion(ClasificacionEdad tipo)
         {
             if (catalogoClasificaciones == null)
@@ -569,66 +521,11 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Calcula el incremento de costo en MXN que aporta la Clasificación por Edades actual sobre el costo previo.
-        /// </summary>
-        public float CalcularIncrementoCostoPorClasificacion(float costoPrevio)
-        {
-            DatosClasificacionEdad clasif = DatosClasificacionActual;
-            if (clasif == null)
-            {
-                return 0f;
-            }
-
-            float extraPorcentual = Mathf.Max(0f, costoPrevio) * Mathf.Max(0f, clasif.multiplicadorCosto - 1.0f);
-            return Mathf.Round(clasif.costoAdicionalMXN + extraPorcentual);
-        }
-
-        /// <summary>
-        /// Calcula el incremento de costo en MXN que aporta la Escala de Producción (Indie, AA o AAA) sobre el costo acumulado.
-        /// </summary>
-        public float CalcularIncrementoCostoPorEscala(float costoPrevioConClasificacion)
-        {
-            DatosEscalaProduccion escala = DatosEscalaActual;
-            if (escala == null)
-            {
-                return 0f;
-            }
-
-            float extraPorcentual = Mathf.Max(0f, costoPrevioConClasificacion) * Mathf.Max(0f, escala.multiplicadorCosto - 1.0f);
-            return Mathf.Round(escala.costoAdicionalMXN + extraPorcentual);
-        }
-
-        /// <summary>
-        /// Calcula el costo total sumando el costo previo (Género + Dimensión + Estilo Visual)
-        /// más los incrementos de Clasificación por Edades y Escala de Producción (Indie, AA o AAA).
-        /// </summary>
-        public float CalcularCostoTotalConClasificacionYEscala(float costoPrevio)
-        {
-            float extraClasif = CalcularIncrementoCostoPorClasificacion(costoPrevio);
-            float extraEscala = CalcularIncrementoCostoPorEscala(costoPrevio + extraClasif);
-            return Mathf.Round(costoPrevio + extraClasif + extraEscala);
-        }
-
-        /// <summary>
-        /// Calcula las semanas totales aplicando los modificadores de Clasificación por Edades y Escala de Producción.
-        /// </summary>
-        public int CalcularSemanasTotalesConClasificacionYEscala(int semanasPrevias)
-        {
-            DatosClasificacionEdad clasif = DatosClasificacionActual;
-            DatosEscalaProduccion escala = DatosEscalaActual;
-
-            int semClasif = clasif != null ? Mathf.Max(0, clasif.semanasAdicionales) : 0;
-            float multEscala = escala != null ? Mathf.Max(0.5f, escala.multiplicadorSemanas) : 1.0f;
-            int semEscala = escala != null ? Mathf.Max(0, escala.semanasAdicionales) : 0;
-
-            return Mathf.Max(4, Mathf.RoundToInt((semanasPrevias + semClasif) * multEscala) + semEscala);
-        }
-
-        /// <summary>
-        /// Confirma la selección actual de Clasificación por Edades y Escala de Producción.
+        /// Confirma la selección actual de Clasificación por Edades y la Escala de Producción asignada automáticamente.
         /// </summary>
         public void ConfirmarClasificacionYEscala()
         {
+            EvaluarYAsignarEscalaAutomaticaSegunVideoJuego();
             OnClasificacionYEscalaConfirmadas?.Invoke(DatosClasificacionActual, DatosEscalaActual);
         }
     }
