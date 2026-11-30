@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using GameStudioDeals.UI.MainMenu;
 using TMPro;
@@ -55,8 +56,12 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private MainMenuController mainMenuController;
 
         private readonly List<SaveSlotData> _partidasCargadas = new List<SaveSlotData>();
+        private readonly List<Image> _barrasTresRayas = new List<Image>();
+        private Image _menuDesplegableFranjaSuperior;
+        private TMP_FontAsset _fuenteHud;
         private bool _menuDesplegableAbierto;
         private bool _panelGuardarAbierto;
+        private bool _uiInicializada;
 
         public bool MenuDesplegableAbierto => _menuDesplegableAbierto;
         public bool PanelGuardarAbierto => _panelGuardarAbierto;
@@ -119,6 +124,444 @@ namespace GameStudioDeals.UI.Gameplay
                     EstablecerMenuDesplegableAbierto(false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Llamado automáticamente por GameHUDController al iniciar para transformar el botón '<'
+        /// en el botón de 3 rayas (≡) y construir el menú desplegable + modal de guardado si no existen.
+        /// </summary>
+        public void InicializarDesdeHUD(
+            Button botonMenuInferiorIzquierdo,
+            CircularHudButtonBinding[] botonesCirculares,
+            TMP_FontAsset fuenteReferencia)
+        {
+            ResolverReferencias();
+
+            if (fuenteReferencia != null)
+            {
+                _fuenteHud = fuenteReferencia;
+            }
+
+            if (botonMenuTresRayas == null && botonMenuInferiorIzquierdo != null)
+            {
+                botonMenuTresRayas = botonMenuInferiorIzquierdo;
+            }
+
+            if (botonMenuTresRayas == null)
+            {
+                Debug.LogWarning("[GuardarPartida] No se encontró el botón inferior izquierdo del HUD.");
+                return;
+            }
+
+            TransformarBotonATresRayas(botonesCirculares);
+
+            if (!_uiInicializada)
+            {
+                Transform contenedorRaiz = ObtenerContenedorCanvas(botonMenuTresRayas.transform);
+                if (menuDesplegableRoot == null)
+                {
+                    ConstruirMenuDesplegableUI(contenedorRaiz);
+                }
+
+                if (panelGuardarPartidaRoot == null)
+                {
+                    ConstruirPanelGuardarPartidaUI(contenedorRaiz);
+                }
+
+                _uiInicializada = true;
+            }
+
+            ConfigurarBotones();
+            EstablecerMenuDesplegableAbierto(false);
+            CerrarPanelGuardarPartida();
+            AplicarTemaVisual();
+
+            // Reafirma el listener un frame después por si StudioHUDController.Start() corrió después
+            if (isActiveAndEnabled)
+            {
+                StartCoroutine(ReafirmarListenerBotonMenuSiguienteFrame());
+            }
+        }
+
+        private IEnumerator ReafirmarListenerBotonMenuSiguienteFrame()
+        {
+            yield return null;
+            if (botonMenuTresRayas != null)
+            {
+                botonMenuTresRayas.onClick.RemoveAllListeners();
+                botonMenuTresRayas.onClick.AddListener(AlternarMenuDesplegable);
+            }
+        }
+
+        private void TransformarBotonATresRayas(CircularHudButtonBinding[] botonesCirculares)
+        {
+            if (botonMenuTresRayas == null) return;
+
+            // Oculta el símbolo '<' anterior si existía como texto dentro del botón
+            TextMeshProUGUI[] textosHijos = botonMenuTresRayas.GetComponentsInChildren<TextMeshProUGUI>(true);
+            for (int i = 0; i < textosHijos.Length; i++)
+            {
+                TextMeshProUGUI txt = textosHijos[i];
+                if (txt == null) continue;
+
+                // No ocultar el tooltip flotante
+                bool esTooltip = txt.name.IndexOf("Tooltip", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 (txt.transform.parent != null && txt.transform.parent.name.IndexOf("Tooltip", StringComparison.OrdinalIgnoreCase) >= 0);
+                if (!esTooltip)
+                {
+                    txt.gameObject.SetActive(false);
+                }
+            }
+
+            if (botonesCirculares != null)
+            {
+                for (int i = 0; i < botonesCirculares.Length; i++)
+                {
+                    CircularHudButtonBinding b = botonesCirculares[i];
+                    if (b != null && b.button == botonMenuTresRayas)
+                    {
+                        if (b.symbolText != null) b.symbolText.gameObject.SetActive(false);
+                        if (b.iconImage != null) b.iconImage.gameObject.SetActive(false);
+                        if (b.tooltipText != null) b.tooltipText.text = "Menú";
+                        b.tooltipLabel = "Menú";
+                    }
+                }
+            }
+
+            // Crea las 3 barras horizontales limpias si aún no existen
+            Transform existente = botonMenuTresRayas.transform.Find("IconoTresRayas");
+            _barrasTresRayas.Clear();
+
+            if (existente != null)
+            {
+                Image[] imgs = existente.GetComponentsInChildren<Image>(true);
+                _barrasTresRayas.AddRange(imgs);
+                return;
+            }
+
+            GameObject contenedor = new GameObject("IconoTresRayas", typeof(RectTransform));
+            contenedor.transform.SetParent(botonMenuTresRayas.transform, false);
+            RectTransform contRect = contenedor.GetComponent<RectTransform>();
+            contRect.anchorMin = new Vector2(0.5f, 0.5f);
+            contRect.anchorMax = new Vector2(0.5f, 0.5f);
+            contRect.pivot = new Vector2(0.5f, 0.5f);
+            contRect.sizeDelta = new Vector2(22f, 16f);
+            contRect.anchoredPosition = Vector2.zero;
+
+            float[] offsetsY = { 6f, 0f, -6f };
+            for (int i = 0; i < offsetsY.Length; i++)
+            {
+                GameObject barraObj = new GameObject($"Barra_{i + 1}", typeof(RectTransform), typeof(Image));
+                barraObj.transform.SetParent(contenedor.transform, false);
+                RectTransform rect = barraObj.GetComponent<RectTransform>();
+                rect.anchorMin = new Vector2(0.5f, 0.5f);
+                rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = new Vector2(20f, 2.6f);
+                rect.anchoredPosition = new Vector2(0f, offsetsY[i]);
+
+                Image img = barraObj.GetComponent<Image>();
+                img.color = new Color32(248, 250, 252, 255);
+                img.raycastTarget = false;
+                _barrasTresRayas.Add(img);
+            }
+        }
+
+        private static Transform ObtenerContenedorCanvas(Transform origen)
+        {
+            Canvas canvas = origen.GetComponentInParent<Canvas>();
+            return canvas != null ? canvas.transform : origen.root;
+        }
+
+        private void ConstruirMenuDesplegableUI(Transform parent)
+        {
+            GameObject root = new GameObject("MenuDesplegableInferiorIzq", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Outline));
+            root.transform.SetParent(parent, false);
+
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            rootRect.anchorMin = new Vector2(0f, 0f);
+            rootRect.anchorMax = new Vector2(0f, 0f);
+            rootRect.pivot = new Vector2(0f, 0f);
+            rootRect.sizeDelta = new Vector2(220f, 114f);
+
+            // Posiciona justo arriba del botón de 3 rayas
+            RectTransform btnRect = botonMenuTresRayas.GetComponent<RectTransform>();
+            if (btnRect != null)
+            {
+                Vector2 pos = btnRect.anchoredPosition;
+                float altoBtn = btnRect.rect.height > 0f ? btnRect.rect.height : 54f;
+                float anchoBtn = btnRect.rect.width > 0f ? btnRect.rect.width : 54f;
+                float leftX = Mathf.Max(16f, pos.x - (anchoBtn * btnRect.pivot.x));
+                float bottomY = Mathf.Max(82f, pos.y + (altoBtn * (1f - btnRect.pivot.y)) + 12f);
+                rootRect.anchoredPosition = new Vector2(leftX, bottomY);
+            }
+            else
+            {
+                rootRect.anchoredPosition = new Vector2(20f, 84f);
+            }
+
+            menuDesplegableRoot = root;
+            menuDesplegableCanvasGroup = root.GetComponent<CanvasGroup>();
+            menuDesplegableFondoImage = root.GetComponent<Image>();
+            menuDesplegableBordeOutline = root.GetComponent<Outline>();
+            menuDesplegableBordeOutline.effectDistance = new Vector2(1f, -1f);
+
+            // Franja superior de acento (igual al resto de los paneles)
+            GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
+            franja.transform.SetParent(root.transform, false);
+            RectTransform franjaRect = franja.GetComponent<RectTransform>();
+            franjaRect.anchorMin = new Vector2(0f, 1f);
+            franjaRect.anchorMax = new Vector2(1f, 1f);
+            franjaRect.pivot = new Vector2(0.5f, 1f);
+            franjaRect.sizeDelta = new Vector2(0f, 4f);
+            franjaRect.anchoredPosition = Vector2.zero;
+            _menuDesplegableFranjaSuperior = franja.GetComponent<Image>();
+            _menuDesplegableFranjaSuperior.raycastTarget = false;
+
+            // Contenedor vertical para los 2 botones
+            GameObject lista = new GameObject("ListaOpciones", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            lista.transform.SetParent(root.transform, false);
+            RectTransform listaRect = lista.GetComponent<RectTransform>();
+            listaRect.anchorMin = Vector2.zero;
+            listaRect.anchorMax = Vector2.one;
+            listaRect.offsetMin = new Vector2(10f, 10f);
+            listaRect.offsetMax = new Vector2(-10f, -14f);
+
+            VerticalLayoutGroup vlg = lista.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 8f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = true;
+
+            CrearBotonSimple(lista.transform, "BtnGuardarPartida", "GUARDAR PARTIDA", 14f, FontStyles.Bold,
+                out botonOpcionGuardarPartida, out botonOpcionGuardarFondoImage, out botonOpcionGuardarTexto);
+
+            CrearBotonSimple(lista.transform, "BtnVolverAlMenu", "VOLVER AL MENÚ", 14f, FontStyles.Bold,
+                out botonOpcionVolverAlMenu, out botonOpcionVolverFondoImage, out botonOpcionVolverTexto);
+        }
+
+        private void ConstruirPanelGuardarPartidaUI(Transform parent)
+        {
+            // 1. Raíz + Velo oscuro semitransparente
+            GameObject root = new GameObject("PanelGuardarPartidaModal", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Button));
+            root.transform.SetParent(parent, false);
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            rootRect.anchorMin = Vector2.zero;
+            rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = Vector2.zero;
+            rootRect.offsetMax = Vector2.zero;
+
+            panelGuardarPartidaRoot = root;
+            panelGuardarPartidaCanvasGroup = root.GetComponent<CanvasGroup>();
+            panelGuardarVeloImage = root.GetComponent<Image>();
+            panelGuardarVeloImage.raycastTarget = true;
+
+            // Clic fuera de la tarjeta cierra el panel
+            Button veloBtn = root.GetComponent<Button>();
+            veloBtn.transition = Selectable.Transition.None;
+            veloBtn.onClick.AddListener(CerrarPanelGuardarPartida);
+
+            // 2. Tarjeta central (mismo estilo que Partidas Guardadas / Ajustes)
+            GameObject tarjeta = new GameObject("TarjetaGuardarPartida", typeof(RectTransform), typeof(Image));
+            tarjeta.transform.SetParent(root.transform, false);
+            RectTransform tarjetaRect = tarjeta.GetComponent<RectTransform>();
+            tarjetaRect.anchorMin = new Vector2(0.5f, 0.5f);
+            tarjetaRect.anchorMax = new Vector2(0.5f, 0.5f);
+            tarjetaRect.pivot = new Vector2(0.5f, 0.5f);
+            tarjetaRect.sizeDelta = new Vector2(680f, 540f);
+            tarjetaRect.anchoredPosition = Vector2.zero;
+            panelGuardarTarjetaImage = tarjeta.GetComponent<Image>();
+
+            // Franja superior de acento
+            GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
+            franja.transform.SetParent(tarjeta.transform, false);
+            RectTransform franjaRect = franja.GetComponent<RectTransform>();
+            franjaRect.anchorMin = new Vector2(0f, 1f);
+            franjaRect.anchorMax = new Vector2(1f, 1f);
+            franjaRect.pivot = new Vector2(0.5f, 1f);
+            franjaRect.sizeDelta = new Vector2(0f, 5f);
+            franjaRect.anchoredPosition = Vector2.zero;
+            panelGuardarFranjaSuperiorImage = franja.GetComponent<Image>();
+            panelGuardarFranjaSuperiorImage.raycastTarget = false;
+
+            // Layout interno de la tarjeta
+            GameObject contenido = new GameObject("Contenido", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            contenido.transform.SetParent(tarjeta.transform, false);
+            RectTransform contRect = contenido.GetComponent<RectTransform>();
+            contRect.anchorMin = Vector2.zero;
+            contRect.anchorMax = Vector2.one;
+            contRect.offsetMin = new Vector2(24f, 20f);
+            contRect.offsetMax = new Vector2(-24f, -22f);
+
+            VerticalLayoutGroup mainVlg = contenido.GetComponent<VerticalLayoutGroup>();
+            mainVlg.spacing = 10f;
+            mainVlg.childControlWidth = true;
+            mainVlg.childControlHeight = true;
+            mainVlg.childForceExpandWidth = true;
+            mainVlg.childForceExpandHeight = false;
+
+            // 3. Cabecera
+            GameObject cabecera = new GameObject("Cabecera", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            cabecera.transform.SetParent(contenido.transform, false);
+            panelGuardarCabeceraSurfaceImage = cabecera.GetComponent<Image>();
+            LayoutElement cabLe = cabecera.GetComponent<LayoutElement>();
+            cabLe.preferredHeight = 68f;
+            cabLe.minHeight = 68f;
+
+            HorizontalLayoutGroup cabHlg = cabecera.AddComponent<HorizontalLayoutGroup>();
+            cabHlg.padding = new RectOffset(16, 16, 10, 10);
+            cabHlg.childAlignment = TextAnchor.MiddleLeft;
+            cabHlg.childControlWidth = true;
+            cabHlg.childControlHeight = true;
+            cabHlg.childForceExpandWidth = false;
+            cabHlg.childForceExpandHeight = true;
+
+            GameObject cabIzq = new GameObject("Titulos", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            cabIzq.transform.SetParent(cabecera.transform, false);
+            cabIzq.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            VerticalLayoutGroup cabIzqVlg = cabIzq.GetComponent<VerticalLayoutGroup>();
+            cabIzqVlg.spacing = 2f;
+            cabIzqVlg.childAlignment = TextAnchor.MiddleLeft;
+            cabIzqVlg.childControlWidth = true;
+            cabIzqVlg.childControlHeight = true;
+
+            cabeceraSubtituloSuperiorText = CrearTexto(cabIzq.transform, "Subtitulo", "SOBRESCRIBE UN ESPACIO OCUPADO O ELIGE UNO NUEVO", 10f, FontStyles.Bold, TextAlignmentOptions.Left);
+            cabeceraTituloPrincipalText = CrearTexto(cabIzq.transform, "Titulo", "GUARDAR PARTIDA", 20f, FontStyles.Bold, TextAlignmentOptions.Left);
+
+            GameObject cabDer = new GameObject("Contador", typeof(RectTransform), typeof(LayoutElement));
+            cabDer.transform.SetParent(cabecera.transform, false);
+            LayoutElement cabDerLe = cabDer.GetComponent<LayoutElement>();
+            cabDerLe.preferredWidth = 220f;
+            cabDerLe.minWidth = 160f;
+            cabeceraEstadoContadorText = CrearTexto(cabDer.transform, "EstadoText", "OCUPADOS: 0 / 5", 12f, FontStyles.Bold, TextAlignmentOptions.Right);
+            RectTransform estRect = cabeceraEstadoContadorText.rectTransform;
+            estRect.anchorMin = Vector2.zero;
+            estRect.anchorMax = Vector2.one;
+            estRect.offsetMin = Vector2.zero;
+            estRect.offsetMax = Vector2.zero;
+
+            // 4. Las 5 Ranuras de Guardado
+            ranurasGuardadoUI = new SaveSlotEntryBinding[MaxRanurasVisibles];
+            for (int i = 0; i < MaxRanurasVisibles; i++)
+            {
+                ranurasGuardadoUI[i] = CrearFilaRanuraUI(contenido.transform, i);
+            }
+
+            // 5. Botón Volver al Juego
+            CrearBotonSimple(contenido.transform, "BtnCerrarGuardar", "VOLVER AL JUEGO (ESC)", 14f, FontStyles.Bold,
+                out botonCerrarPanelGuardar, out botonCerrarPanelGuardarImage, out botonCerrarPanelGuardarTexto);
+            LayoutElement cerrarLe = botonCerrarPanelGuardar.gameObject.AddComponent<LayoutElement>();
+            cerrarLe.preferredHeight = 44f;
+            cerrarLe.minHeight = 44f;
+        }
+
+        private SaveSlotEntryBinding CrearFilaRanuraUI(Transform parent, int index)
+        {
+            GameObject row = new GameObject($"RanuraGuardado_{index + 1}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+
+            LayoutElement le = row.GetComponent<LayoutElement>();
+            le.preferredHeight = 64f;
+            le.minHeight = 64f;
+
+            HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(16, 16, 8, 8);
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            // Columna Izquierda: Estudio + Propietario
+            GameObject colIzq = new GameObject("ColumnaIzq", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            colIzq.transform.SetParent(row.transform, false);
+            colIzq.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            VerticalLayoutGroup izqVlg = colIzq.GetComponent<VerticalLayoutGroup>();
+            izqVlg.spacing = 2f;
+            izqVlg.childAlignment = TextAnchor.MiddleLeft;
+            izqVlg.childControlWidth = true;
+            izqVlg.childControlHeight = true;
+
+            TextMeshProUGUI studioTxt = CrearTexto(colIzq.transform, "StudioName", "+ NUEVO ESPACIO", 15f, FontStyles.Bold, TextAlignmentOptions.Left);
+            TextMeshProUGUI ownerTxt = CrearTexto(colIzq.transform, "OwnerName", "Espacio disponible", 12f, FontStyles.Normal, TextAlignmentOptions.Left);
+
+            // Columna Derecha: Dinero + Investigación
+            GameObject colDer = new GameObject("ColumnaDer", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            colDer.transform.SetParent(row.transform, false);
+            LayoutElement derLe = colDer.GetComponent<LayoutElement>();
+            derLe.preferredWidth = 220f;
+            derLe.minWidth = 180f;
+            VerticalLayoutGroup derVlg = colDer.GetComponent<VerticalLayoutGroup>();
+            derVlg.spacing = 2f;
+            derVlg.childAlignment = TextAnchor.MiddleRight;
+            derVlg.childControlWidth = true;
+            derVlg.childControlHeight = true;
+
+            TextMeshProUGUI moneyTxt = CrearTexto(colDer.transform, "MoneyText", "ESPACIO LIBRE", 14f, FontStyles.Bold, TextAlignmentOptions.Right);
+            TextMeshProUGUI researchTxt = CrearTexto(colDer.transform, "ResearchText", "Crear nuevo archivo .json", 12f, FontStyles.Normal, TextAlignmentOptions.Right);
+
+            return new SaveSlotEntryBinding
+            {
+                rowRoot = row,
+                selectSlotButton = row.GetComponent<Button>(),
+                studioNameText = studioTxt,
+                ownerNameText = ownerTxt,
+                moneyText = moneyTxt,
+                researchPointsText = researchTxt
+            };
+        }
+
+        private void CrearBotonSimple(
+            Transform parent,
+            string nombre,
+            string etiqueta,
+            float fontSize,
+            FontStyles style,
+            out Button btn,
+            out Image bgImg,
+            out TextMeshProUGUI txt)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(parent, false);
+
+            bgImg = obj.GetComponent<Image>();
+            btn = obj.GetComponent<Button>();
+            btn.targetGraphic = bgImg;
+
+            txt = CrearTexto(obj.transform, "Label", etiqueta, fontSize, style, TextAlignmentOptions.Center);
+            RectTransform txtRect = txt.rectTransform;
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(10f, 4f);
+            txtRect.offsetMax = new Vector2(-10f, -4f);
+        }
+
+        private TextMeshProUGUI CrearTexto(
+            Transform parent,
+            string nombre,
+            string contenido,
+            float fontSize,
+            FontStyles style,
+            TextAlignmentOptions alignment)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
+            obj.transform.SetParent(parent, false);
+
+            TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+            if (_fuenteHud != null)
+            {
+                tmp.font = _fuenteHud;
+            }
+            tmp.text = contenido;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.alignment = alignment;
+            tmp.raycastTarget = false;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            return tmp;
         }
 
         private void ResolverReferencias()
@@ -205,6 +648,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (menuDesplegableRoot != null)
             {
                 menuDesplegableRoot.SetActive(abierto);
+                if (abierto)
+                {
+                    menuDesplegableRoot.transform.SetAsLastSibling();
+                }
             }
 
             if (menuDesplegableCanvasGroup != null)
@@ -293,7 +740,7 @@ namespace GameStudioDeals.UI.Gameplay
         /// <summary>
         /// Carga las partidas actuales desde SaveSystemManager y rellena las 5 tarjetas:
         /// - Las ranuras ocupadas muestran los datos actuales y permiten sobrescribir.
-        /// - Las ranuras libres muestran "+ NUEVO ESPACIO DE GUARDADO" para crear un archivo nuevo.
+        /// - Las ranuras libres muestran "+ NUEVO ESPACIO" para crear un archivo nuevo.
         /// </summary>
         public void RefrescarRanurasParaGuardar(string mensajeConfirmacion = null)
         {
@@ -334,7 +781,6 @@ namespace GameStudioDeals.UI.Gameplay
                     continue;
                 }
 
-                // Siempre mostramos las 5 ranuras: ocupadas primero y espacios nuevos después
                 binding.rowRoot.SetActive(true);
 
                 bool estaOcupada = i < _partidasCargadas.Count;
@@ -486,15 +932,30 @@ namespace GameStudioDeals.UI.Gameplay
             MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
             GameCreationModalPalette palette = MenuThemeController.BuildCreationModalPalette(theme);
 
+            // Barras del ícono de 3 rayas
+            Color iconColor = new Color32(248, 250, 252, 255);
+            for (int i = 0; i < _barrasTresRayas.Count; i++)
+            {
+                if (_barrasTresRayas[i] != null)
+                {
+                    _barrasTresRayas[i].color = iconColor;
+                }
+            }
+
             // 1. Estilo del pequeño menú desplegable (esquina inferior izquierda)
             if (menuDesplegableFondoImage != null)
             {
                 menuDesplegableFondoImage.color = palette.modalPanelBackground;
             }
 
+            if (_menuDesplegableFranjaSuperior != null)
+            {
+                _menuDesplegableFranjaSuperior.color = palette.topAccentStripColor;
+            }
+
             if (menuDesplegableBordeOutline != null)
             {
-                menuDesplegableBordeOutline.effectColor = palette.topAccentStripColor;
+                menuDesplegableBordeOutline.effectColor = palette.headerDividerColor;
             }
 
             // 1er botón: Guardar Partida (destacado con acento naranja/ámbar)

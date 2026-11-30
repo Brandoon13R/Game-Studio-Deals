@@ -28,15 +28,6 @@ namespace GameStudioDeals.UI.Gameplay
         [NonSerialized] public float hoverProgress;
     }
 
-    /// <summary>
-    /// Controls the redesigned Studio Gameplay HUD:
-    /// 1. Continuous edge-to-edge Top Bar (alpha ~0.88, no hard borders) with 6 contiguous blocks
-    ///    using alternating color tones (Azul Oscuro / Azul-Celeste in Theme 1; Café Oscuro / Café-Crema Claro in Theme 2).
-    /// 2. Floating Circular Bottom Dock (68x68 primary accent 'Nuevo Juego' button + five 54x54 secondary buttons)
-    ///    with no fixed text inside buttons and floating rounded tooltips on hover.
-    /// 3. Circular 54x54 bottom-left '< Menú' button with its 'Menú' floating tooltip.
-    /// 4. Smooth unscaled-time micro-interactions (1.0x -> 1.08x hover scale + orange/amber ring illumination).
-    /// </summary>
     public class GameHUDController : MonoBehaviour
     {
         public const long StartingMoneyMxn = 100_000_000L;
@@ -49,6 +40,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         [Header("New Game Creation Flow (Temáticas)")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
+
+        [Header("Guardar Partida & Menú 3 Rayas")]
+        [SerializeField] private GuardarPartida guardarPartida;
 
         [Header("TopHUD - Continuous Bar Alternating Blocks")]
         [SerializeField] private Image[] topBarEvenBlockImages = Array.Empty<Image>();
@@ -129,6 +123,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
             }
+            if (guardarPartida == null)
+            {
+                guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();
+            }
 
             WireActionButtons();
             InitializeCircularButtonTriggers();
@@ -157,6 +155,22 @@ namespace GameStudioDeals.UI.Gameplay
         private void Start()
         {
             ApplySavedThemeImmediate();
+            InicializarMenuGuardarPartida();
+        }
+
+        private void InicializarMenuGuardarPartida()
+        {
+            if (guardarPartida == null)
+            {
+                guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();
+            }
+            if (guardarPartida == null)
+            {
+                guardarPartida = gameObject.AddComponent<GuardarPartida>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            guardarPartida.InicializarDesdeHUD(returnToMainMenuButton, circularHudButtons, fuente);
         }
 
         private void Update()
@@ -308,9 +322,6 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        /// <summary>
-        /// Reads and applies the saved 60-30-10 theme from Ajustes immediately upon starting or enabling the HUD.
-        /// </summary>
         public void ApplySavedThemeImmediate()
         {
             if (themeController == null)
@@ -342,9 +353,6 @@ namespace GameStudioDeals.UI.Gameplay
             bool isCoffeeCreamTheme =
                 ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
 
-            // 1. Continuous Top Bar Alternating Tones (alpha ~0.88)
-            // Theme 1 (Azul/Celeste): alternates dark navy blue (#111B2E) and lighter slate/celeste blue (#1F3350)
-            // Theme 2 (Café/Crema): alternates dark espresso coffee (#23150E) and lighter warm café/crema tone (#3E281C)
             Color evenBlockColor = isCoffeeCreamTheme
                 ? new Color(0.137f, 0.082f, 0.055f, 0.88f)
                 : new Color(0.067f, 0.106f, 0.180f, 0.88f);
@@ -429,7 +437,6 @@ namespace GameStudioDeals.UI.Gameplay
                 projectProgressFillImage.color = theme.tertiary10Accent;
             }
 
-            // 2. Circular Bottom Dock & Menu Button Colors
             Color secondaryCircleFill = isCoffeeCreamTheme
                 ? new Color(0.235f, 0.153f, 0.106f, 0.95f)
                 : new Color(0.145f, 0.227f, 0.345f, 0.95f);
@@ -564,13 +571,13 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        /// <summary>
-        /// Handler for the "Nuevo Juego" button: opens TematicasJuegos if assigned and configured,
-        /// otherwise falls back to the BaseFeatureModal placeholder.
-        /// </summary>
         public void OnNewGameActionButtonClicked()
         {
             CloseFeatureModal();
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
 
             if (tematicasJuegos == null)
             {
@@ -586,11 +593,13 @@ namespace GameStudioDeals.UI.Gameplay
             OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto.");
         }
 
-        /// <summary>
-        /// Opens the centered reusable BaseFeatureModal with "{sectionName} - Próximamente".
-        /// </summary>
         public void OpenFeatureModal(string sectionName, string description = "")
         {
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
+
             _activeModalSectionName = sectionName ?? "Módulo";
 
             if (modalTitleText != null)
@@ -623,9 +632,6 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        /// <summary>
-        /// Closes the reusable BaseFeatureModal.
-        /// </summary>
         public void CloseFeatureModal()
         {
             _activeModalSectionName = "";
@@ -643,9 +649,6 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        /// <summary>
-        /// Hides the redundant bottom text bar ("Estudio • Año 2000 • Capital") while in the gameplay HUD.
-        /// </summary>
         public void SetGameplayBottomCleanMode(bool isGameplayActive)
         {
             if (redundantBottomFooterBand != null)
