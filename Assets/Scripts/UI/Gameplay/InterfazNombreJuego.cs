@@ -49,6 +49,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private DimensionEstiloVisual dimensionEstiloVisual;
         [SerializeField] private InterfazDimensionVisual interfazDimensionVisual;
         [SerializeField] private MenuThemeController themeController;
+        [SerializeField] private InterfazProduccionAvanzada interfazProduccionAvanzada;
 
         private bool _inicializadoPrimeraVez;
 
@@ -274,13 +275,19 @@ namespace GameStudioDeals.UI.Gameplay
                     }
                     return;
                 }
-
-                if (estadoValidacionNombreText != null)
-                {
-                    estadoValidacionNombreText.text =
-                        $"¡Nombre '{logicaVideoJuegos.NombreVideojuegoActual}' confirmado! Listo para la siguiente interfaz.";
-                }
             }
+
+            CerrarSelectorNombreJuego();
+
+            if (interfazProduccionAvanzada == null)
+            {
+                interfazProduccionAvanzada = GetComponent<InterfazProduccionAvanzada>()
+                    ?? FindAnyObjectByType<InterfazProduccionAvanzada>()
+                    ?? gameObject.AddComponent<InterfazProduccionAvanzada>();
+            }
+
+            TMP_FontAsset fuente = tituloPantallaText != null ? tituloPantallaText.font : null;
+            interfazProduccionAvanzada.AbrirProduccionAvanzada(fuente);
         }
 
         /// <summary>
