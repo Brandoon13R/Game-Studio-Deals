@@ -59,6 +59,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResolverReferencias();
             ConfigurarControlesUI();
+            CerrarSelectorNombreJuego();
         }
 
         private void OnEnable()
@@ -333,16 +334,35 @@ namespace GameStudioDeals.UI.Gameplay
                     $"PRECIO DE PRODUCCIÓN ACTUAL\n<size=20><b>${precioProduccionActual:N0} USD</b></size>";
             }
 
-            // Aplicar colores del tema activo 60-30-10 a la barra horizontal central
+            // Aplicar colores de la plantilla centralizada GameCreationModalPalette (60-30-10)
             MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
-            bool esTemaCrema = theme != null &&
-                ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
+            GameCreationModalPalette palette = MenuThemeController.BuildCreationModalPalette(theme);
 
-            Color accent10 = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 255);
-            Color primaryTextCol = theme != null ? theme.textOnSecondary30Primary : new Color32(248, 250, 252, 255);
-            Color secondaryTextCol = theme != null ? theme.textOnSecondary30Muted : new Color32(203, 213, 225, 255);
+            if (tituloPantallaText != null)
+            {
+                tituloPantallaText.color = palette.headerTitleColor;
+            }
+            if (subtituloPantallaText != null)
+            {
+                subtituloPantallaText.color = palette.headerSubtitleColor;
+            }
 
-            Color inputBarBg = esTemaCrema
+            StyleSummaryCard(tematicaElegidaCardText, palette, isAccentValue: false);
+            StyleSummaryCard(generoElegidoCardText, palette, isAccentValue: false);
+            StyleSummaryCard(precioProduccionActualCardText, palette, isAccentValue: true);
+
+            if (barraNombreInputField != null && barraNombreInputField.transform.parent != null)
+            {
+                Image arenaImg = barraNombreInputField.transform.parent.GetComponent<Image>();
+                if (arenaImg != null)
+                {
+                    arenaImg.color = palette.isCoffeeCreamTheme
+                        ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
+                        : new Color(0.03f, 0.05f, 0.10f, 0.42f);
+                }
+            }
+
+            Color inputBarBg = palette.isCoffeeCreamTheme
                 ? new Color32(252, 244, 234, 255)
                 : new Color32(15, 24, 40, 255);
 
@@ -353,25 +373,33 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (barraNombreBordeOutline != null)
             {
-                barraNombreBordeOutline.effectColor = accent10;
+                barraNombreBordeOutline.effectColor = palette.topAccentStripColor;
                 barraNombreBordeOutline.effectDistance = new Vector2(2f, -2f);
             }
 
             if (barraNombreTexto != null)
             {
-                barraNombreTexto.color = primaryTextCol;
+                barraNombreTexto.color = palette.cardUnlockedTitleText;
             }
 
             if (barraNombrePlaceholder != null)
             {
-                barraNombrePlaceholder.color = new Color(secondaryTextCol.r, secondaryTextCol.g, secondaryTextCol.b, 0.65f);
+                barraNombrePlaceholder.color = new Color(
+                    palette.cardUnlockedDescText.r,
+                    palette.cardUnlockedDescText.g,
+                    palette.cardUnlockedDescText.b,
+                    0.65f);
             }
 
             if (barraNombreInputField != null)
             {
-                barraNombreInputField.caretColor = accent10;
+                barraNombreInputField.caretColor = palette.topAccentStripColor;
                 barraNombreInputField.customCaretColor = true;
-                barraNombreInputField.selectionColor = new Color(accent10.r, accent10.g, accent10.b, 0.28f);
+                barraNombreInputField.selectionColor = new Color(
+                    palette.topAccentStripColor.r,
+                    palette.topAccentStripColor.g,
+                    palette.topAccentStripColor.b,
+                    0.28f);
             }
 
             string textoActual = barraNombreInputField != null
@@ -410,6 +438,20 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 string nombreMostrado = esValido ? $"\"{limpio}\"" : "SIN DEFINIR";
                 infoPieIzquierdoText.text = $"NOMBRE DEL PROYECTO: {nombreMostrado}";
+            }
+        }
+
+        private static void StyleSummaryCard(TextMeshProUGUI cardLabel, in GameCreationModalPalette palette, bool isAccentValue)
+        {
+            if (cardLabel == null) return;
+            cardLabel.color = isAccentValue ? palette.topAccentStripColor : palette.cardUnlockedTitleText;
+            if (cardLabel.transform.parent != null)
+            {
+                Image cardBg = cardLabel.transform.parent.GetComponent<Image>();
+                if (cardBg != null)
+                {
+                    cardBg.color = palette.cardUnlockedBg;
+                }
             }
         }
     }

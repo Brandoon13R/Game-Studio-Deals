@@ -76,6 +76,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResolverReferencias();
             ConfigurarBotonesUI();
+            CerrarSelectorDimensionYEstilo();
         }
 
         private void OnEnable()
@@ -373,37 +374,16 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
+            GameCreationModalPalette palette = MenuThemeController.BuildCreationModalPalette(theme);
 
-            bool esTemaCrema = theme != null &&
-                ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
-
-            Color accent10 = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 255);
-            Color accentHover = theme != null ? theme.tertiary10Hover : new Color32(251, 191, 36, 255);
-            Color accentPressed = theme != null ? theme.tertiary10Pressed : new Color32(217, 119, 6, 255);
-            Color accentBorder = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 220);
-            Color textOnAccent = theme != null ? theme.textOnTertiary10Primary : new Color32(13, 19, 33, 255);
-
-            Color tileNormalBg = esTemaCrema
-                ? new Color32(233, 214, 193, 255)
-                : new Color32(29, 45, 68, 255);
-            Color tileSelectedBg = esTemaCrema
-                ? new Color32(250, 238, 224, 255)
-                : new Color32(41, 63, 94, 255);
-            Color tileLockedBg = esTemaCrema
-                ? new Color32(212, 192, 170, 225)
-                : new Color32(18, 28, 44, 235);
-
-            Color tileHoverBg = theme != null ? theme.secondary30Hover : new Color32(50, 76, 112, 255);
-            Color tilePressedBg = theme != null ? theme.secondary30Pressed : new Color32(13, 19, 33, 255);
-            Color tileSubtleBorder = theme != null ? theme.secondary30Border : new Color32(71, 98, 138, 180);
-
-            Color primaryTextCol = theme != null ? theme.textOnSecondary30Primary : new Color32(248, 250, 252, 255);
-            Color secondaryTextCol = theme != null ? theme.textOnSecondary30Muted : new Color32(203, 213, 225, 255);
-            Color mutedTextCol = new Color(secondaryTextCol.r, secondaryTextCol.g, secondaryTextCol.b, 0.72f);
-
-            Color badgeUnlockedBg = esTemaCrema
-                ? new Color32(38, 23, 16, 235)
-                : new Color32(13, 19, 33, 235);
+            if (tituloPantallaText != null)
+            {
+                tituloPantallaText.color = palette.headerTitleColor;
+            }
+            if (subtituloPantallaText != null)
+            {
+                subtituloPantallaText.color = palette.headerSubtitleColor;
+            }
 
             TipoDimension dimActiva = logicaDimension.DimensionActualSeleccionada;
             DimensionEstiloVisual.DatosDimension datosDimActiva = logicaDimension.DatosDimensionActual;
@@ -428,15 +408,15 @@ namespace GameStudioDeals.UI.Gameplay
                     if (btnUI.tituloText != null && datosDim != null)
                     {
                         btnUI.tituloText.text = datosDim.nombreDimension.ToUpperInvariant();
-                        btnUI.tituloText.color = esActiva ? textOnAccent : primaryTextCol;
+                        btnUI.tituloText.color = esActiva ? palette.paginationActiveText : palette.cardUnlockedTitleText;
                     }
 
                     if (btnUI.subtituloText != null && datosDim != null)
                     {
                         btnUI.subtituloText.text = datosDim.subtituloDimension;
                         btnUI.subtituloText.color = esActiva
-                            ? new Color(textOnAccent.r, textOnAccent.g, textOnAccent.b, 0.88f)
-                            : secondaryTextCol;
+                            ? new Color(palette.paginationActiveText.r, palette.paginationActiveText.g, palette.paginationActiveText.b, 0.88f)
+                            : palette.cardUnlockedDescText;
                     }
 
                     if (btnUI.fondoImage != null)
@@ -447,10 +427,10 @@ namespace GameStudioDeals.UI.Gameplay
                     if (btnUI.botonDimension != null)
                     {
                         ColorBlock cb = btnUI.botonDimension.colors;
-                        cb.normalColor = esActiva ? accent10 : tileNormalBg;
-                        cb.highlightedColor = esActiva ? accentHover : tileHoverBg;
-                        cb.pressedColor = esActiva ? accentPressed : tilePressedBg;
-                        cb.selectedColor = esActiva ? accent10 : tileNormalBg;
+                        cb.normalColor = esActiva ? palette.paginationActiveBg : palette.cardUnlockedBg;
+                        cb.highlightedColor = esActiva ? palette.paginationActiveHover : palette.cardUnlockedHoverBg;
+                        cb.pressedColor = palette.cardUnlockedPressedBg;
+                        cb.selectedColor = esActiva ? palette.paginationActiveBg : palette.cardUnlockedBg;
                         cb.colorMultiplier = 1f;
                         cb.fadeDuration = 0.08f;
                         btnUI.botonDimension.colors = cb;
@@ -458,13 +438,12 @@ namespace GameStudioDeals.UI.Gameplay
 
                     if (btnUI.bordeOutline != null)
                     {
-                        btnUI.bordeOutline.effectColor = esActiva ? accentBorder : tileSubtleBorder;
-                        btnUI.bordeOutline.effectDistance = esActiva ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
+                        btnUI.bordeOutline.enabled = false;
                     }
 
                     if (btnUI.franjaSuperiorImage != null)
                     {
-                        btnUI.franjaSuperiorImage.color = esActiva ? textOnAccent : accent10;
+                        btnUI.franjaSuperiorImage.gameObject.SetActive(false);
                     }
                 }
             }
@@ -473,6 +452,22 @@ namespace GameStudioDeals.UI.Gameplay
             int anoActual = ObtenerAnoActual();
             if (mosaicosEstilosUI != null)
             {
+                if (mosaicosEstilosUI.Length > 0 && mosaicosEstilosUI[0] != null && mosaicosEstilosUI[0].rootObject != null)
+                {
+                    Transform rowTr = mosaicosEstilosUI[0].rootObject.transform.parent;
+                    Transform arenaTr = rowTr != null ? rowTr.parent : null;
+                    if (arenaTr != null)
+                    {
+                        Image arenaImg = arenaTr.GetComponent<Image>();
+                        if (arenaImg != null)
+                        {
+                            arenaImg.color = palette.isCoffeeCreamTheme
+                                ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
+                                : new Color(0.03f, 0.05f, 0.10f, 0.42f);
+                        }
+                    }
+                }
+
                 for (int i = 0; i < mosaicosEstilosUI.Length; i++)
                 {
                     MosaicoEstiloCuadradoUI tile = mosaicosEstilosUI[i];
@@ -497,62 +492,18 @@ namespace GameStudioDeals.UI.Gameplay
                     {
                         tile.epocaText.text = $"ERA {estilo.anoDisponible}+";
                         tile.epocaText.color = esSeleccionado
-                            ? accent10
-                            : (disponiblePorAno ? secondaryTextCol : mutedTextCol);
+                            ? palette.topAccentStripColor
+                            : (disponiblePorAno ? palette.cardUnlockedDescText : palette.cardLockedDescText);
                     }
 
                     if (tile.nombreText != null)
                     {
                         tile.nombreText.text = estilo.nombreEstilo;
-                        tile.nombreText.color = disponiblePorAno ? primaryTextCol : mutedTextCol;
                     }
 
                     if (tile.descripcionText != null)
                     {
                         tile.descripcionText.text = estilo.descripcion;
-                        tile.descripcionText.color = disponiblePorAno ? secondaryTextCol : mutedTextCol;
-                    }
-
-                    if (tile.fondoImage != null)
-                    {
-                        tile.fondoImage.color = Color.white;
-                    }
-
-                    if (tile.botonMosaico != null)
-                    {
-                        Color baseBg = esSeleccionado
-                            ? tileSelectedBg
-                            : (disponiblePorAno ? tileNormalBg : tileLockedBg);
-
-                        ColorBlock cb = tile.botonMosaico.colors;
-                        cb.normalColor = baseBg;
-                        cb.highlightedColor = disponiblePorAno ? tileHoverBg : tileLockedBg;
-                        cb.pressedColor = disponiblePorAno ? tilePressedBg : tileLockedBg;
-                        cb.selectedColor = baseBg;
-                        cb.disabledColor = tileLockedBg;
-                        cb.colorMultiplier = 1f;
-                        cb.fadeDuration = 0.08f;
-                        tile.botonMosaico.colors = cb;
-                    }
-
-                    if (tile.bordeOutline != null)
-                    {
-                        tile.bordeOutline.effectColor = esSeleccionado ? accentBorder : tileSubtleBorder;
-                        tile.bordeOutline.effectDistance = esSeleccionado ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
-                    }
-
-                    if (tile.franjaSuperiorImage != null)
-                    {
-                        tile.franjaSuperiorImage.color = esSeleccionado
-                            ? accent10
-                            : (disponiblePorAno
-                                ? new Color(accent10.r, accent10.g, accent10.b, 0.55f)
-                                : tileSubtleBorder);
-                    }
-
-                    if (tile.estadoBadgeFondo != null)
-                    {
-                        tile.estadoBadgeFondo.color = esSeleccionado ? accent10 : badgeUnlockedBg;
                     }
 
                     if (tile.estadoBadgeText != null)
@@ -560,19 +511,29 @@ namespace GameStudioDeals.UI.Gameplay
                         if (esSeleccionado)
                         {
                             tile.estadoBadgeText.text = $"SELECCIONADO • {estilo.multiplicadorCostoDesarrollo:0.00}x";
-                            tile.estadoBadgeText.color = textOnAccent;
                         }
                         else if (disponiblePorAno)
                         {
-                            tile.estadoBadgeText.text = $"DISPONIBLE • COSTO {estilo.multiplicadorCostoDesarrollo:0.00}x";
-                            tile.estadoBadgeText.color = accent10;
+                            tile.estadoBadgeText.text = $"DISPONIBLE • {estilo.multiplicadorCostoDesarrollo:0.00}x";
                         }
                         else
                         {
                             tile.estadoBadgeText.text = $"BLOQUEADO • AÑO {estilo.anoDisponible}";
-                            tile.estadoBadgeText.color = secondaryTextCol;
                         }
                     }
+
+                    MenuThemeController.StyleCreationModalCard(
+                        in palette,
+                        tile.botonMosaico,
+                        tile.fondoImage,
+                        tile.bordeOutline,
+                        tile.franjaSuperiorImage,
+                        tile.nombreText,
+                        tile.descripcionText,
+                        tile.estadoBadgeFondo,
+                        tile.estadoBadgeText,
+                        disponiblePorAno,
+                        esSeleccionado);
                 }
             }
 

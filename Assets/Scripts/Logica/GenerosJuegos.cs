@@ -500,6 +500,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             SincronizarCostosBaseUSD();
             ConfigurarBotonesBase();
+            CerrarSelectorGeneros();
         }
 
         /// <summary>
@@ -704,22 +705,25 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Actualiza los 12 mosaicos (4x3) de la pestaña actual con soporte dual de temas 60-30-10.
+        /// Actualiza los 12 mosaicos (4x3) de la pestaña actual utilizando la plantilla centralizada
+        /// GameCreationModalPalette de MenuThemeController.
         /// </summary>
         public void RefrescarMosaicosDePaginaActual()
         {
             MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
+            GameCreationModalPalette palette = MenuThemeController.BuildCreationModalPalette(theme);
 
-            Color colSurface = theme != null ? theme.secondary30Surface : new Color32(38, 59, 89, 255);
-            Color colHover = theme != null ? theme.secondary30Hover : new Color32(52, 80, 118, 255);
-            Color colPressed = theme != null ? theme.secondary30Pressed : new Color32(18, 28, 46, 255);
-            Color colBorder = theme != null ? theme.secondary30Border : new Color32(68, 100, 130, 255);
-            Color colAccent = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 255);
-            Color colAccentHover = theme != null ? theme.tertiary10Hover : new Color32(251, 191, 36, 255);
-            Color colTextPrimary = theme != null ? theme.textOnSecondary30Primary : new Color32(248, 250, 252, 255);
-            Color colTextMuted = theme != null ? theme.textOnSecondary30Muted : new Color32(180, 198, 216, 255);
-            Color colTextOnAccent = theme != null ? theme.textOnTertiary10Primary : new Color32(13, 19, 33, 255);
-            Color colPrimaryBg = theme != null ? theme.primary60Background : new Color32(13, 19, 33, 255);
+            if (tituloPantallaText != null)
+            {
+                tituloPantallaText.text = "Elige el género de tu juego";
+                tituloPantallaText.color = palette.headerTitleColor;
+            }
+
+            if (subtituloPantallaText != null)
+            {
+                subtituloPantallaText.text = "Elige el género adecuado que quieres para tu próximo videojuego";
+                subtituloPantallaText.color = palette.headerSubtitleColor;
+            }
 
             int inicio = _paginaActual * MosaicosPorPagina;
             int totalGeneros = catalogoGeneros != null ? catalogoGeneros.Length : 0;
@@ -745,29 +749,11 @@ namespace GameStudioDeals.UI.Gameplay
                     if (tile.nombreText != null)
                     {
                         tile.nombreText.text = datos.nombreGenero;
-                        tile.nombreText.color = colTextPrimary;
                     }
 
                     if (tile.descripcionText != null)
                     {
                         tile.descripcionText.text = datos.descripcion;
-                        tile.descripcionText.color = colTextMuted;
-                    }
-
-                    if (tile.bordeOutline != null)
-                    {
-                        tile.bordeOutline.effectColor = esSeleccionado ? colAccent : colBorder;
-                        tile.bordeOutline.effectDistance = esSeleccionado ? new Vector2(2.5f, -2.5f) : new Vector2(1.5f, -1.5f);
-                    }
-
-                    if (tile.franjaLateralImage != null)
-                    {
-                        tile.franjaLateralImage.color = colAccent;
-                    }
-
-                    if (tile.estadoBadgeFondo != null)
-                    {
-                        tile.estadoBadgeFondo.color = esSeleccionado ? colAccent : colPrimaryBg;
                     }
 
                     if (tile.estadoCostoSemanasText != null)
@@ -779,54 +765,36 @@ namespace GameStudioDeals.UI.Gameplay
                         tile.estadoCostoSemanasText.text = esSeleccionado
                             ? $"SELECCIONADO  •  {costoStr}"
                             : costoStr;
-                        tile.estadoCostoSemanasText.color = esSeleccionado ? colTextOnAccent : colAccent;
                     }
 
-                    if (tile.botonMosaico != null)
-                    {
-                        if (tile.fondoImage != null) tile.fondoImage.color = Color.white;
-                        ColorBlock cb = tile.botonMosaico.colors;
-                        cb.normalColor = esSeleccionado ? colHover : colSurface;
-                        cb.highlightedColor = colHover;
-                        cb.pressedColor = colPressed;
-                        cb.selectedColor = esSeleccionado ? colHover : colSurface;
-                        cb.colorMultiplier = 1f;
-                        cb.fadeDuration = 0.1f;
-                        tile.botonMosaico.colors = cb;
-                    }
+                    MenuThemeController.StyleCreationModalCard(
+                        in palette,
+                        tile.botonMosaico,
+                        tile.fondoImage,
+                        tile.bordeOutline,
+                        tile.franjaLateralImage,
+                        tile.nombreText,
+                        tile.descripcionText,
+                        tile.estadoBadgeFondo,
+                        tile.estadoCostoSemanasText,
+                        isUnlocked: true,
+                        isSelected: esSeleccionado);
                 }
             }
 
             if (indicadorPestanaText != null)
             {
-                indicadorPestanaText.text = $"PESTAÑA {_paginaActual + 1} / {TotalPaginas}";
+                indicadorPestanaText.text = $"{_paginaActual + 1} / {TotalPaginas}";
             }
 
-            if (botonesPestanas != null)
-            {
-                for (int t = 0; t < botonesPestanas.Length; t++)
-                {
-                    bool activa = (t == _paginaActual);
-                    if (fondosPestanas != null && t < fondosPestanas.Length && fondosPestanas[t] != null)
-                    {
-                        fondosPestanas[t].color = Color.white;
-                    }
-                    if (botonesPestanas[t] != null)
-                    {
-                        ColorBlock cb = botonesPestanas[t].colors;
-                        cb.normalColor = activa ? colAccent : colSurface;
-                        cb.highlightedColor = activa ? colAccentHover : colHover;
-                        cb.pressedColor = colPressed;
-                        cb.selectedColor = activa ? colAccent : colSurface;
-                        cb.colorMultiplier = 1f;
-                        botonesPestanas[t].colors = cb;
-                    }
-                    if (textosPestanas != null && t < textosPestanas.Length && textosPestanas[t] != null)
-                    {
-                        textosPestanas[t].color = activa ? colTextOnAccent : colTextPrimary;
-                    }
-                }
-            }
+            MenuThemeController.StyleCreationModalPagination(
+                in palette,
+                botonFlechaAnterior,
+                botonFlechaSiguiente,
+                botonesPestanas,
+                fondosPestanas,
+                textosPestanas,
+                _paginaActual);
         }
 
         private void OnMosaicoClicked(int localIndex)
