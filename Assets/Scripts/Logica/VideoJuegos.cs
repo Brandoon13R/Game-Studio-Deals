@@ -7,18 +7,14 @@ namespace GameStudioDeals.UI.Gameplay
 {
     /// <summary>
     /// Almacena y consolida todos los datos de un videojuego creado por el estudio
-    /// (Nombre, Temática, Género, Sinergia, Dimensión, Estilo Visual, Clasificación por Edades,
-    /// Escala Automática Indie/AA/AAA, Costo Total de Producción en USD y Semanas de Desarrollo)
-    /// para su uso posterior en el juego.
+    /// (Nombre, Temática, Género, Sinergia, Dimensión, Estilo Visual, Historia, Calidad Gráfica,
+    /// Clasificación por Edades, Escala Automática Indie/AA/AAA, Costo Total en USD y Semanas de Desarrollo).
     /// </summary>
     public class VideoJuegos : MonoBehaviour
     {
         public const int LongitudMinimaNombre = 2;
         public const int LongitudMaximaNombre = 45;
 
-        /// <summary>
-        /// Estructura serializable que guarda todos los datos configurados y de progreso de un videojuego.
-        /// </summary>
         [Serializable]
         public class DatosProyectoVideojuego
         {
@@ -52,8 +48,14 @@ namespace GameStudioDeals.UI.Gameplay
             public string siglaEscalaProduccion;
             public string nombreEscalaProduccion;
 
+            [Header("5. Producción Avanzada (Historia y Calidad Gráfica)")]
+            public DatosHistoriaProyecto historia = new DatosHistoriaProyecto();
+            public DatosCalidadGraficaProyecto calidadGrafica = new DatosCalidadGraficaProyecto();
+
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
+            public float costoHistoriaUSD;
+            public float costoCalidadGraficaUSD;
             public float costoExtraClasificacionUSD;
             public float costoExtraEscalaUSD;
             public float costoTotalEstimadoUSD;
@@ -87,16 +89,13 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private GameHUDController gameHudController;
 
         public string NombreVideojuegoActual => nombreVideojuegoActual;
-
-        /// <summary>
-        /// Variable que almacena el costo de producción total en USD de todas las cosas implementadas en el videojuego.
-        /// </summary>
         public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
-
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
         public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;
         public IReadOnlyList<DatosProyectoVideojuego> HistorialVideojuegosCreados => historialVideojuegosCreados;
         public int TotalVideojuegosCreados => historialVideojuegosCreados != null ? historialVideojuegosCreados.Count : 0;
+
+        public PerfilReglasProduccion PerfilReglasActual { get; private set; }
 
         public event Action<string> OnNombreVideojuegoCambiado;
         public event Action<string> OnNombreVideojuegoConfirmado;
@@ -116,32 +115,26 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
             }
-
             if (generosJuegos == null)
             {
                 generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
             }
-
             if (dimensionEstiloVisual == null)
             {
                 dimensionEstiloVisual = GetComponent<DimensionEstiloVisual>() ?? FindAnyObjectByType<DimensionEstiloVisual>();
             }
-
             if (clasificacionesJuegos == null)
             {
                 clasificacionesJuegos = GetComponent<ClasificacionesJuegos>() ?? FindAnyObjectByType<ClasificacionesJuegos>();
             }
-
             if (timeControlManager == null)
             {
                 timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>();
             }
-
             if (studioHudController == null)
             {
                 studioHudController = FindAnyObjectByType<StudioHUDController>();
             }
-
             if (gameHudController == null)
             {
                 gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>();
@@ -152,9 +145,6 @@ namespace GameStudioDeals.UI.Gameplay
         // LÓGICA DE NOMBRE DEL VIDEOJUEGO
         // =====================================================================
 
-        /// <summary>
-        /// Establece el nombre del videojuego actual y actualiza el contenedor de datos en configuración.
-        /// </summary>
         public void EstablecerNombreVideojuego(string nuevoNombre)
         {
             string limpio = string.IsNullOrWhiteSpace(nuevoNombre) ? string.Empty : nuevoNombre.Trim();
@@ -172,9 +162,6 @@ namespace GameStudioDeals.UI.Gameplay
             OnNombreVideojuegoCambiado?.Invoke(nombreVideojuegoActual);
         }
 
-        /// <summary>
-        /// Valida que el título del videojuego cumpla con la longitud mínima y máxima antes de pasar a Clasificaciones.
-        /// </summary>
         public bool ValidarNombreVideojuego(string nombreCandidato, out string mensajeValidacion)
         {
             if (string.IsNullOrWhiteSpace(nombreCandidato))
@@ -200,9 +187,6 @@ namespace GameStudioDeals.UI.Gameplay
             return true;
         }
 
-        /// <summary>
-        /// Genera un nombre sugerido utilizando la temática seleccionada actualmente.
-        /// </summary>
         public string GenerarNombreSugerido()
         {
             ResolverReferencias();
@@ -217,9 +201,6 @@ namespace GameStudioDeals.UI.Gameplay
             return nombreVideojuegoActual;
         }
 
-        /// <summary>
-        /// Confirma el nombre en su interfaz individual para avanzar a la pantalla de Clasificaciones y Escala (Indie/AA/AAA).
-        /// </summary>
         public bool ConfirmarNombreYContinuar(out string mensajeValidacion)
         {
             if (!ValidarNombreVideojuego(nombreVideojuegoActual, out mensajeValidacion))
@@ -237,9 +218,6 @@ namespace GameStudioDeals.UI.Gameplay
         // CÁLCULO Y ALMACENAMIENTO DEL COSTO DE PRODUCCIÓN TOTAL (USD)
         // =====================================================================
 
-        /// <summary>
-        /// Calcula el costo acumulado de Género + Dimensión + Estilo Visual en USD.
-        /// </summary>
         public float CalcularCostoPrevioGeneroYDimension()
         {
             ResolverReferencias();
@@ -258,32 +236,42 @@ namespace GameStudioDeals.UI.Gameplay
             return genero.costoBaseDesarrollo;
         }
 
-        /// <summary>
-        /// Calcula y actualiza la variable 'costoTotalProduccionUSD' sumando todas las características
-        /// implementadas hasta el momento para el videojuego.
-        /// </summary>
         public float CalcularYActualizarCostoTotalProduccion()
         {
             ResolverReferencias();
 
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+            if (proyectoActualEnConfiguracion.historia == null)
+            {
+                proyectoActualEnConfiguracion.historia = new DatosHistoriaProyecto();
+            }
+            if (proyectoActualEnConfiguracion.calidadGrafica == null)
+            {
+                proyectoActualEnConfiguracion.calidadGrafica = new DatosCalidadGraficaProyecto();
+            }
+
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension);
+            float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
+            float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica);
+
+            proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
+            proyectoActualEnConfiguracion.costoHistoriaUSD = Mathf.Round(costoHistoria);
+            proyectoActualEnConfiguracion.costoCalidadGraficaUSD = Mathf.Round(costoGraficos);
+
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
         }
 
-        /// <summary>
-        /// Devuelve el costo total de producción en USD almacenado y actualizado.
-        /// </summary>
         public float CalcularCostoTotalVideojuego()
         {
             return CalcularYActualizarCostoTotalProduccion();
         }
 
-        /// <summary>
-        /// Calcula las semanas previas acumuladas hasta Dimensión y Estilo Visual.
-        /// </summary>
         public int CalcularSemanasPreviasGeneroYDimension()
         {
             ResolverReferencias();
@@ -302,19 +290,19 @@ namespace GameStudioDeals.UI.Gameplay
             return genero.semanasBase;
         }
 
-        /// <summary>
-        /// Calcula las Semanas Totales del Videojuego integrando Género, Dimensión y Estilo Visual.
-        /// </summary>
         public int CalcularSemanasTotalesVideojuego()
         {
-            return CalcularSemanasPreviasGeneroYDimension();
+            int semanasBase = CalcularSemanasPreviasGeneroYDimension();
+            int semanasHistoria = proyectoActualEnConfiguracion != null
+                ? ReglasProduccion.CalcularSemanasHistoria(proyectoActualEnConfiguracion.historia)
+                : 0;
+            int semanasGraficos = proyectoActualEnConfiguracion != null
+                ? ReglasProduccion.CalcularSemanasGraficos(proyectoActualEnConfiguracion.calidadGrafica)
+                : 0;
+
+            return semanasBase + semanasHistoria + semanasGraficos;
         }
 
-        /// <summary>
-        /// Sincroniza y almacena en 'proyectoActualEnConfiguracion' todas las elecciones actuales
-        /// de Temática, Género, Compatibilidad, Dimensión, Estilo Visual, Nombre, Costo Total de Producción (USD),
-        /// Clasificación por Edades y la Escala asignada automáticamente (Indie, AA o AAA).
-        /// </summary>
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
         {
             ResolverReferencias();
@@ -323,16 +311,35 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
             }
+            if (proyectoActualEnConfiguracion.historia == null)
+            {
+                proyectoActualEnConfiguracion.historia = new DatosHistoriaProyecto();
+            }
+            if (proyectoActualEnConfiguracion.calidadGrafica == null)
+            {
+                proyectoActualEnConfiguracion.calidadGrafica = new DatosCalidadGraficaProyecto();
+            }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
             DimensionEstiloVisual.DatosDimension dim = dimensionEstiloVisual != null ? dimensionEstiloVisual.DatosDimensionActual : null;
             DimensionEstiloVisual.DatosEstiloVisual estilo = dimensionEstiloVisual != null ? dimensionEstiloVisual.EstiloVisualActualSeleccionado : null;
 
-            // 1. Actualizar la variable del costo de producción total en USD
+            string idTematicaActual = tematica != null ? tematica.idTematica : "accion_cyber";
+            string idGeneroActual = genero != null ? genero.idGenero : "fps";
+            TipoDimension dimActual = dim != null ? dim.tipoDimension : TipoDimension.Dimension2D;
+
+            // Evaluar y aplicar restricciones automáticas de ReglasProduccion
+            PerfilReglasActual = ReglasProduccion.EvaluarPerfil(idGeneroActual, dimActual, idTematicaActual);
+            ReglasProduccion.AplicarRestricciones(
+                PerfilReglasActual,
+                proyectoActualEnConfiguracion.historia,
+                proyectoActualEnConfiguracion.calidadGrafica);
+
+            // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
 
-            // 2. Asignar automáticamente la escala (Indie <= 10M, AA <= 50M, AAA > 50M) en ClasificacionesJuegos
+            // 2. Asignar automáticamente la escala (Indie / AA / AAA) en ClasificacionesJuegos
             if (clasificacionesJuegos != null)
             {
                 clasificacionesJuegos.EvaluarYAsignarEscalaAutomatica(costoTotalUSD);
@@ -350,16 +357,16 @@ namespace GameStudioDeals.UI.Gameplay
                 ? "Proyecto Sin Nombre"
                 : nombreVideojuegoActual.Trim();
 
-            proyectoActualEnConfiguracion.idTematica = tematica != null ? tematica.idTematica : "accion_cyber";
+            proyectoActualEnConfiguracion.idTematica = idTematicaActual;
             proyectoActualEnConfiguracion.nombreTematica = tematica != null ? tematica.nombreTematica : "Ciberpunk";
 
-            proyectoActualEnConfiguracion.idGenero = genero != null ? genero.idGenero : "fps";
+            proyectoActualEnConfiguracion.idGenero = idGeneroActual;
             proyectoActualEnConfiguracion.nombreGenero = genero != null ? genero.nombreGenero : "Shooter en Primera Persona (FPS)";
             proyectoActualEnConfiguracion.sinergiaTematicaGenero = CompatibilidadJuegos.EvaluarCompatibilidad(
                 proyectoActualEnConfiguracion.idTematica,
                 proyectoActualEnConfiguracion.idGenero);
 
-            proyectoActualEnConfiguracion.dimension = dim != null ? dim.tipoDimension : TipoDimension.Dimension2D;
+            proyectoActualEnConfiguracion.dimension = dimActual;
             proyectoActualEnConfiguracion.idDimension = dim != null ? dim.idDimension : "2d";
             proyectoActualEnConfiguracion.nombreDimension = dim != null ? dim.nombreDimension : "Dimensión 2D";
 
@@ -385,7 +392,6 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.siglaEscalaProduccion = escala != null ? escala.siglaEscala : "INDIE";
             proyectoActualEnConfiguracion.nombreEscalaProduccion = escala != null ? escala.nombreEscala : "Juego Indie";
 
-            proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = costoTotalUSD;
             proyectoActualEnConfiguracion.costoExtraClasificacionUSD = 0f;
             proyectoActualEnConfiguracion.costoExtraEscalaUSD = 0f;
             proyectoActualEnConfiguracion.costoTotalEstimadoUSD = costoTotalUSD;
@@ -396,10 +402,6 @@ namespace GameStudioDeals.UI.Gameplay
             return proyectoActualEnConfiguracion;
         }
 
-        /// <summary>
-        /// Guarda definitivamente el proyecto configurado como el videojuego activo en desarrollo
-        /// y lo añade al historial de videojuegos del estudio para su uso posterior.
-        /// </summary>
         public bool RegistrarProyectoParaDesarrollo(out DatosProyectoVideojuego proyectoRegistrado, out string mensajeEstado)
         {
             if (!ValidarNombreVideojuego(nombreVideojuegoActual, out mensajeEstado))
@@ -434,7 +436,27 @@ namespace GameStudioDeals.UI.Gameplay
                 idEscalaProduccion = proyectoActualEnConfiguracion.idEscalaProduccion,
                 siglaEscalaProduccion = proyectoActualEnConfiguracion.siglaEscalaProduccion,
                 nombreEscalaProduccion = proyectoActualEnConfiguracion.nombreEscalaProduccion,
+                historia = new DatosHistoriaProyecto
+                {
+                    sinopsis = proyectoActualEnConfiguracion.historia.sinopsis,
+                    epoca = proyectoActualEnConfiguracion.historia.epoca,
+                    personajes = proyectoActualEnConfiguracion.historia.personajes,
+                    duracion = proyectoActualEnConfiguracion.historia.duracion,
+                    cinematicas = proyectoActualEnConfiguracion.historia.cinematicas
+                },
+                calidadGrafica = new DatosCalidadGraficaProyecto
+                {
+                    texturas = proyectoActualEnConfiguracion.calidadGrafica.texturas,
+                    sombras = proyectoActualEnConfiguracion.calidadGrafica.sombras,
+                    fisica = proyectoActualEnConfiguracion.calidadGrafica.fisica,
+                    destruccion = proyectoActualEnConfiguracion.calidadGrafica.destruccion,
+                    agua = proyectoActualEnConfiguracion.calidadGrafica.agua,
+                    reflejos = proyectoActualEnConfiguracion.calidadGrafica.reflejos,
+                    clima = proyectoActualEnConfiguracion.calidadGrafica.clima
+                },
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
+                costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
+                costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
                 costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
                 costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,
@@ -464,10 +486,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private GenerosJuegos.DatosGenero ObtenerGeneroSeleccionadoOFallback()
         {
-            if (generosJuegos == null)
-            {
-                return null;
-            }
+            if (generosJuegos == null) return null;
 
             if (generosJuegos.GeneroActualSeleccionado != null)
             {
