@@ -246,11 +246,11 @@ namespace GameStudioDeals.UI.Gameplay
             Color activePressed = theme != null ? theme.tertiary10Pressed : new Color32(217, 119, 6, 255);
             Color activeText = theme != null ? theme.textOnTertiary10Primary : new Color32(13, 19, 33, 255);
 
-            Color inactiveBg = theme != null ? theme.secondary30Panel : new Color32(29, 45, 68, 255);
-            Color inactiveHover = theme != null ? theme.secondary30Hover : new Color32(50, 76, 112, 255);
-            Color inactivePressed = theme != null ? theme.secondary30Pressed : new Color32(13, 19, 33, 255);
-            Color inactiveText = theme != null ? theme.textOnSecondary30Primary : new Color32(248, 250, 252, 255);
-            Color disabledCol = theme != null ? theme.secondary30Disabled : new Color32(20, 31, 48, 180);
+            Color inactiveBg = new Color(0f, 0f, 0f, 0.25f);
+            Color inactiveHover = new Color(1f, 1f, 1f, 0.14f);
+            Color inactivePressed = new Color(0f, 0f, 0f, 0.40f);
+            Color inactiveText = new Color32(236, 242, 248, 235);
+            Color disabledCol = new Color(0f, 0f, 0f, 0.15f);
 
             StyleSpeedButton(pauseButton, pauseButtonImage, pauseButtonLabel,
                 currentSpeedState == TimeSpeedState.Paused,

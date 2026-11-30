@@ -1,16 +1,41 @@
 using System;
+using System.Collections.Generic;
 using GameStudioDeals.UI.MainMenu;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace GameStudioDeals.UI.Gameplay
 {
+    [Serializable]
+    public class CircularHudButtonBinding
+    {
+        public string tooltipLabel = "Acción";
+        public bool isHeroPrimary;
+        public Button button;
+        public RectTransform buttonRect;
+        public Image circleFillImage;
+        public Image circleRingImage;
+        public Image iconImage;
+        public TextMeshProUGUI symbolText;
+        public CanvasGroup tooltipCanvasGroup;
+        public RectTransform tooltipRect;
+        public Image tooltipBgImage;
+        public TextMeshProUGUI tooltipText;
+
+        [NonSerialized] public bool isHovered;
+        [NonSerialized] public float hoverProgress;
+    }
+
     /// <summary>
-    /// Controls the refined TopHUD (Money, Fans, Research Points | Active Project & Progress Bar |
-    /// Company Name, Calendar & Time Speed Controls), the Stage E BottomHUD (6 main action buttons:
-    /// + Nuevo Juego, Personal, Exclusividades, Estadísticas, Marketing, Plantas), and the reusable
-    /// BaseFeatureModal with dynamic dual-theme support (60-30-10 rule).
+    /// Controls the redesigned Studio Gameplay HUD:
+    /// 1. Continuous edge-to-edge Top Bar (alpha ~0.88, no hard borders) with 6 contiguous blocks
+    ///    using alternating color tones (Azul Oscuro / Azul-Celeste in Theme 1; Café Oscuro / Café-Crema Claro in Theme 2).
+    /// 2. Floating Circular Bottom Dock (68x68 primary accent 'Nuevo Juego' button + five 54x54 secondary buttons)
+    ///    with no fixed text inside buttons and floating rounded tooltips on hover.
+    /// 3. Circular 54x54 bottom-left '< Menú' button with its 'Menú' floating tooltip.
+    /// 4. Smooth unscaled-time micro-interactions (1.0x -> 1.08x hover scale + orange/amber ring illumination).
     /// </summary>
     public class GameHUDController : MonoBehaviour
     {
@@ -24,6 +49,14 @@ namespace GameStudioDeals.UI.Gameplay
 
         [Header("New Game Creation Flow (Temáticas)")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
+
+        [Header("TopHUD - Continuous Bar Alternating Blocks")]
+        [SerializeField] private Image[] topBarEvenBlockImages = Array.Empty<Image>();
+        [SerializeField] private Image[] topBarOddBlockImages = Array.Empty<Image>();
+        [SerializeField] private TextMeshProUGUI[] topBarHeaderLabels = Array.Empty<TextMeshProUGUI>();
+        [SerializeField] private TextMeshProUGUI[] topBarValueLabels = Array.Empty<TextMeshProUGUI>();
+        [SerializeField] private Image projectProgressTrackImage;
+        [SerializeField] private Image projectProgressFillImage;
 
         [Header("TopHUD - Left Block (Resources: Money, Fans, Research)")]
         [SerializeField] private TextMeshProUGUI moneyText;
@@ -51,6 +84,11 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private Image newGameButtonIcon;
         [SerializeField] private Image[] secondaryActionButtonIcons = Array.Empty<Image>();
 
+        [Header("Circular Buttons & Floating Tooltips (Dock + Menu)")]
+        [SerializeField] private CircularHudButtonBinding[] circularHudButtons = Array.Empty<CircularHudButtonBinding>();
+        [SerializeField] private float hoverScaleMultiplier = 1.08f;
+        [SerializeField] private float hoverAnimationSpeed = 16f;
+
         [Header("Reusable Feature Modal (BaseFeatureModal)")]
         [SerializeField] private GameObject baseFeatureModalRoot;
         [SerializeField] private CanvasGroup baseFeatureModalCanvasGroup;
@@ -65,6 +103,10 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private MainMenuController mainMenuController;
 
         private string _activeModalSectionName = "";
+        private Color _normalSecondaryRingColor = new Color(0.58f, 0.72f, 0.88f, 0.42f);
+        private Color _normalPrimaryRingColor = new Color(1f, 1f, 1f, 0.42f);
+        private Color _hoverRingAccentColor = new Color32(245, 158, 11, 255);
+        private Color _hoverPrimaryRingAccentColor = new Color32(254, 240, 138, 255);
 
         public bool IsFeatureModalOpen => baseFeatureModalRoot != null && baseFeatureModalRoot.activeSelf;
         public string ActiveModalSectionName => _activeModalSectionName;
@@ -89,6 +131,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             WireActionButtons();
+            InitializeCircularButtonTriggers();
             CloseFeatureModal();
         }
 
@@ -99,6 +142,7 @@ namespace GameStudioDeals.UI.Gameplay
                 themeController.OnThemeApplied += HandleThemeApplied;
             }
 
+            ResetCircularHoverStatesImmediate();
             ApplySavedThemeImmediate();
         }
 
@@ -113,6 +157,155 @@ namespace GameStudioDeals.UI.Gameplay
         private void Start()
         {
             ApplySavedThemeImmediate();
+        }
+
+        private void Update()
+        {
+            UpdateCircularButtonMicroInteractions();
+        }
+
+        private void InitializeCircularButtonTriggers()
+        {
+            if (circularHudButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < circularHudButtons.Length; i++)
+            {
+                CircularHudButtonBinding item = circularHudButtons[i];
+                if (item == null || item.button == null)
+                {
+                    continue;
+                }
+
+                item.isHovered = false;
+                item.hoverProgress = 0f;
+
+                if (item.buttonRect != null)
+                {
+                    item.buttonRect.localScale = Vector3.one;
+                }
+
+                if (item.tooltipCanvasGroup != null)
+                {
+                    item.tooltipCanvasGroup.alpha = 0f;
+                    item.tooltipCanvasGroup.interactable = false;
+                    item.tooltipCanvasGroup.blocksRaycasts = false;
+                }
+
+                if (item.tooltipText != null && !string.IsNullOrEmpty(item.tooltipLabel))
+                {
+                    item.tooltipText.text = item.tooltipLabel;
+                }
+
+                EventTrigger trigger = item.button.GetComponent<EventTrigger>();
+                if (trigger == null)
+                {
+                    trigger = item.button.gameObject.AddComponent<EventTrigger>();
+                }
+                if (trigger.triggers == null)
+                {
+                    trigger.triggers = new List<EventTrigger.Entry>();
+                }
+                else
+                {
+                    trigger.triggers.Clear();
+                }
+
+                CircularHudButtonBinding captured = item;
+                AddEventTriggerEntry(trigger, EventTriggerType.PointerEnter, _ => captured.isHovered = true);
+                AddEventTriggerEntry(trigger, EventTriggerType.PointerExit, _ => captured.isHovered = false);
+            }
+        }
+
+        private static void AddEventTriggerEntry(
+            EventTrigger trigger,
+            EventTriggerType eventType,
+            UnityEngine.Events.UnityAction<BaseEventData> callback)
+        {
+            EventTrigger.Entry entry = new EventTrigger.Entry { eventID = eventType };
+            entry.callback.AddListener(callback);
+            trigger.triggers.Add(entry);
+        }
+
+        public void ResetCircularHoverStatesImmediate()
+        {
+            if (circularHudButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < circularHudButtons.Length; i++)
+            {
+                CircularHudButtonBinding item = circularHudButtons[i];
+                if (item == null) continue;
+
+                item.isHovered = false;
+                item.hoverProgress = 0f;
+
+                if (item.buttonRect != null)
+                {
+                    item.buttonRect.localScale = Vector3.one;
+                }
+                if (item.circleRingImage != null)
+                {
+                    item.circleRingImage.color = item.isHeroPrimary ? _normalPrimaryRingColor : _normalSecondaryRingColor;
+                }
+                if (item.tooltipCanvasGroup != null)
+                {
+                    item.tooltipCanvasGroup.alpha = 0f;
+                }
+                if (item.tooltipRect != null)
+                {
+                    item.tooltipRect.anchoredPosition = new Vector2(0f, 6f);
+                }
+            }
+        }
+
+        private void UpdateCircularButtonMicroInteractions()
+        {
+            if (circularHudButtons == null || circularHudButtons.Length == 0)
+            {
+                return;
+            }
+
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.05f);
+            float lerpFactor = 1f - Mathf.Exp(-hoverAnimationSpeed * dt);
+
+            for (int i = 0; i < circularHudButtons.Length; i++)
+            {
+                CircularHudButtonBinding item = circularHudButtons[i];
+                if (item == null) continue;
+
+                bool interactable = item.button == null || item.button.interactable;
+                float target = (interactable && item.isHovered) ? 1f : 0f;
+                item.hoverProgress = Mathf.Lerp(item.hoverProgress, target, lerpFactor);
+
+                if (item.buttonRect != null)
+                {
+                    float s = Mathf.Lerp(1f, hoverScaleMultiplier, item.hoverProgress);
+                    item.buttonRect.localScale = new Vector3(s, s, 1f);
+                }
+
+                if (item.circleRingImage != null)
+                {
+                    Color normalRing = item.isHeroPrimary ? _normalPrimaryRingColor : _normalSecondaryRingColor;
+                    Color activeRing = item.isHeroPrimary ? _hoverPrimaryRingAccentColor : _hoverRingAccentColor;
+                    item.circleRingImage.color = Color.Lerp(normalRing, activeRing, item.hoverProgress);
+                }
+
+                if (item.tooltipCanvasGroup != null)
+                {
+                    item.tooltipCanvasGroup.alpha = item.hoverProgress;
+                }
+
+                if (item.tooltipRect != null)
+                {
+                    float yOffset = Mathf.Lerp(4f, 10f, item.hoverProgress);
+                    item.tooltipRect.anchoredPosition = new Vector2(0f, yOffset);
+                }
+            }
         }
 
         /// <summary>
@@ -146,9 +339,118 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
+            bool isCoffeeCreamTheme =
+                ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
+
+            // 1. Continuous Top Bar Alternating Tones (alpha ~0.88)
+            // Theme 1 (Azul/Celeste): alternates dark navy blue (#111B2E) and lighter slate/celeste blue (#1F3350)
+            // Theme 2 (Café/Crema): alternates dark espresso coffee (#23150E) and lighter warm café/crema tone (#3E281C)
+            Color evenBlockColor = isCoffeeCreamTheme
+                ? new Color(0.137f, 0.082f, 0.055f, 0.88f)
+                : new Color(0.067f, 0.106f, 0.180f, 0.88f);
+
+            Color oddBlockColor = isCoffeeCreamTheme
+                ? new Color(0.243f, 0.157f, 0.110f, 0.88f)
+                : new Color(0.122f, 0.200f, 0.314f, 0.88f);
+
+            Color topHeaderColor = isCoffeeCreamTheme
+                ? new Color32(214, 194, 170, 240)
+                : new Color32(163, 188, 214, 240);
+
+            Color topValueColor = isCoffeeCreamTheme
+                ? new Color32(252, 245, 236, 255)
+                : new Color32(248, 250, 252, 255);
+
+            Color moneyAccentColor = isCoffeeCreamTheme
+                ? new Color32(242, 148, 84, 255)
+                : theme.tertiary10Accent;
+
+            if (topBarEvenBlockImages != null)
+            {
+                for (int i = 0; i < topBarEvenBlockImages.Length; i++)
+                {
+                    if (topBarEvenBlockImages[i] != null)
+                    {
+                        topBarEvenBlockImages[i].color = evenBlockColor;
+                    }
+                }
+            }
+
+            if (topBarOddBlockImages != null)
+            {
+                for (int i = 0; i < topBarOddBlockImages.Length; i++)
+                {
+                    if (topBarOddBlockImages[i] != null)
+                    {
+                        topBarOddBlockImages[i].color = oddBlockColor;
+                    }
+                }
+            }
+
+            if (topBarHeaderLabels != null)
+            {
+                for (int i = 0; i < topBarHeaderLabels.Length; i++)
+                {
+                    if (topBarHeaderLabels[i] != null)
+                    {
+                        topBarHeaderLabels[i].color = topHeaderColor;
+                    }
+                }
+            }
+
+            if (topBarValueLabels != null)
+            {
+                for (int i = 0; i < topBarValueLabels.Length; i++)
+                {
+                    if (topBarValueLabels[i] != null)
+                    {
+                        topBarValueLabels[i].color = topValueColor;
+                    }
+                }
+            }
+
+            if (moneyText != null)
+            {
+                moneyText.color = moneyAccentColor;
+            }
+
+            if (projectProgressPercentText != null)
+            {
+                projectProgressPercentText.color = moneyAccentColor;
+            }
+
+            if (projectProgressTrackImage != null)
+            {
+                projectProgressTrackImage.color = new Color(0f, 0f, 0f, 0.35f);
+            }
+
+            if (projectProgressFillImage != null)
+            {
+                projectProgressFillImage.color = theme.tertiary10Accent;
+            }
+
+            // 2. Circular Bottom Dock & Menu Button Colors
+            Color secondaryCircleFill = isCoffeeCreamTheme
+                ? new Color(0.235f, 0.153f, 0.106f, 0.95f)
+                : new Color(0.145f, 0.227f, 0.345f, 0.95f);
+
+            _normalSecondaryRingColor = isCoffeeCreamTheme
+                ? new Color(0.86f, 0.75f, 0.62f, 0.44f)
+                : new Color(0.56f, 0.71f, 0.88f, 0.44f);
+
+            _normalPrimaryRingColor = new Color(1f, 1f, 1f, 0.42f);
+            _hoverRingAccentColor = theme.tertiary10Accent;
+            _hoverPrimaryRingAccentColor = new Color32(254, 243, 199, 255);
+
+            Color tooltipBgColor = isCoffeeCreamTheme
+                ? new Color(0.14f, 0.09f, 0.06f, 0.92f)
+                : new Color(0.06f, 0.09f, 0.16f, 0.92f);
+
+            Color whiteIconCol = new Color32(248, 250, 252, 255);
+
             if (newGameButtonIcon != null)
             {
-                newGameButtonIcon.color = theme.textOnTertiary10Primary;
+                newGameButtonIcon.color = whiteIconCol;
             }
 
             if (secondaryActionButtonIcons != null)
@@ -157,7 +459,50 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     if (secondaryActionButtonIcons[i] != null)
                     {
-                        secondaryActionButtonIcons[i].color = theme.tertiary10Accent;
+                        secondaryActionButtonIcons[i].color = whiteIconCol;
+                    }
+                }
+            }
+
+            if (circularHudButtons != null)
+            {
+                for (int i = 0; i < circularHudButtons.Length; i++)
+                {
+                    CircularHudButtonBinding item = circularHudButtons[i];
+                    if (item == null) continue;
+
+                    if (item.circleFillImage != null)
+                    {
+                        item.circleFillImage.color = item.isHeroPrimary
+                            ? theme.tertiary10Accent
+                            : secondaryCircleFill;
+                    }
+
+                    if (item.iconImage != null)
+                    {
+                        item.iconImage.color = whiteIconCol;
+                    }
+
+                    if (item.symbolText != null)
+                    {
+                        item.symbolText.color = whiteIconCol;
+                    }
+
+                    if (item.circleRingImage != null)
+                    {
+                        Color normalRing = item.isHeroPrimary ? _normalPrimaryRingColor : _normalSecondaryRingColor;
+                        Color activeRing = item.isHeroPrimary ? _hoverPrimaryRingAccentColor : _hoverRingAccentColor;
+                        item.circleRingImage.color = Color.Lerp(normalRing, activeRing, item.hoverProgress);
+                    }
+
+                    if (item.tooltipBgImage != null)
+                    {
+                        item.tooltipBgImage.color = tooltipBgColor;
+                    }
+
+                    if (item.tooltipText != null)
+                    {
+                        item.tooltipText.color = whiteIconCol;
                     }
                 }
             }
@@ -220,7 +565,7 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Handler for the "+ Nuevo Juego" button: opens TematicasJuegos if assigned and configured,
+        /// Handler for the "Nuevo Juego" button: opens TematicasJuegos if assigned and configured,
         /// otherwise falls back to the BaseFeatureModal placeholder.
         /// </summary>
         public void OnNewGameActionButtonClicked()

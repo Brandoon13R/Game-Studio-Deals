@@ -540,6 +540,15 @@ namespace GameStudioDeals.UI.MainMenu
             if (topMenuHeaderElements != null)
             {
                 topMenuHeaderElements.SetActive(!isStudioHud);
+                Transform backdrop = topMenuHeaderElements.transform.parent;
+                if (backdrop != null)
+                {
+                    Transform topBand = backdrop.Find("PrimaryTopFrameBand");
+                    if (topBand != null)
+                    {
+                        topBand.gameObject.SetActive(!isStudioHud);
+                    }
+                }
             }
 
             SetBottomFooterVisible(!isStudioHud);
@@ -564,6 +573,15 @@ namespace GameStudioDeals.UI.MainMenu
             if (topMenuHeaderElements != null)
             {
                 topMenuHeaderElements.SetActive(!isStudioHud);
+                Transform backdrop = topMenuHeaderElements.transform.parent;
+                if (backdrop != null)
+                {
+                    Transform topBand = backdrop.Find("PrimaryTopFrameBand");
+                    if (topBand != null)
+                    {
+                        topBand.gameObject.SetActive(!isStudioHud);
+                    }
+                }
             }
             SetBottomFooterVisible(!isStudioHud);
 
