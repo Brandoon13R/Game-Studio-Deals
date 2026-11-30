@@ -441,15 +441,20 @@ namespace GameStudioDeals.UI.Gameplay
                     sinopsis = proyectoActualEnConfiguracion.historia.sinopsis,
                     epoca = proyectoActualEnConfiguracion.historia.epoca,
                     personajes = proyectoActualEnConfiguracion.historia.personajes,
+                    cantidadProtagonistas = proyectoActualEnConfiguracion.historia.cantidadProtagonistas,
+                    cantidadVillanos = proyectoActualEnConfiguracion.historia.cantidadVillanos,
                     duracion = proyectoActualEnConfiguracion.historia.duracion,
                     cinematicas = proyectoActualEnConfiguracion.historia.cinematicas
                 },
                 calidadGrafica = new DatosCalidadGraficaProyecto
                 {
                     texturas = proyectoActualEnConfiguracion.calidadGrafica.texturas,
+                    iluminacion = proyectoActualEnConfiguracion.calidadGrafica.iluminacion,
+                    activarSombras = proyectoActualEnConfiguracion.calidadGrafica.activarSombras,
                     sombras = proyectoActualEnConfiguracion.calidadGrafica.sombras,
                     fisica = proyectoActualEnConfiguracion.calidadGrafica.fisica,
                     destruccion = proyectoActualEnConfiguracion.calidadGrafica.destruccion,
+                    activarAgua = proyectoActualEnConfiguracion.calidadGrafica.activarAgua,
                     agua = proyectoActualEnConfiguracion.calidadGrafica.agua,
                     reflejos = proyectoActualEnConfiguracion.calidadGrafica.reflejos,
                     clima = proyectoActualEnConfiguracion.calidadGrafica.clima
