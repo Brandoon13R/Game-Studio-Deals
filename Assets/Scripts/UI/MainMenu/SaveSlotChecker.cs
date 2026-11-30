@@ -84,20 +84,20 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (continueButton != null)
             {
-                continueButton.interactable = true;
+                continueButton.interactable = hasAnySave;
             }
 
             if (continueButtonCanvasGroup != null)
             {
-                continueButtonCanvasGroup.alpha = hasAnySave ? enabledAlpha : 0.85f;
-                continueButtonCanvasGroup.interactable = true;
+                continueButtonCanvasGroup.alpha = hasAnySave ? enabledAlpha : disabledAlpha;
+                continueButtonCanvasGroup.interactable = hasAnySave;
             }
 
             if (continueSubtitleText != null)
             {
                 continueSubtitleText.text = hasAnySave
                     ? $"{_cachedSlots.Count} partida(s) guardada(s) disponible(s)"
-                    : "Ver listado de partidas guardadas";
+                    : "Sin partidas guardadas";
             }
 
             PopulateSlotRows();

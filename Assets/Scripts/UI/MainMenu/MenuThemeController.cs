@@ -68,6 +68,18 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private TextMeshProUGUI[] textOnSecondary30PrimaryLabels = Array.Empty<TextMeshProUGUI>();
         [SerializeField] private TextMeshProUGUI[] textOnSecondary30MutedLabels = Array.Empty<TextMeshProUGUI>();
 
+        [Header("Translucent 30% Secondary Targets (Glass Overlay Panels & Rows)")]
+        [SerializeField] private Image[] translucentSecondary30PanelImages = Array.Empty<Image>();
+        [SerializeField] private Image[] translucentSecondary30SurfaceImages = Array.Empty<Image>();
+        [SerializeField, Range(0.3f, 0.95f)] private float translucentPanelAlpha = 0.70f;
+        [SerializeField, Range(0.3f, 0.95f)] private float translucentSurfaceAlpha = 0.66f;
+
+        [Header("Left Vertical Menu Gradient Targets")]
+        [SerializeField] private Image[] leftMenuBackdropGradientImages = Array.Empty<Image>();
+        [SerializeField] private Image[] leftMenuButtonHoverGradientImages = Array.Empty<Image>();
+        [SerializeField, Range(0.2f, 1f)] private float leftMenuBackdropAlpha = 0.85f;
+        [SerializeField, Range(0.2f, 1f)] private float leftMenuButtonHoverAlpha = 0.86f;
+
         [Header("10% Tertiary Targets (Hero CTAs & Focal Accents)")]
         [SerializeField] private Image[] tertiary10AccentImages = Array.Empty<Image>();
         [SerializeField] private Outline[] tertiary10BorderOutlines = Array.Empty<Outline>();
@@ -209,6 +221,26 @@ namespace GameStudioDeals.UI.MainMenu
             ApplyTextColors(textOnSecondary30PrimaryLabels, theme.textOnSecondary30Primary);
             ApplyTextColors(textOnSecondary30MutedLabels, theme.textOnSecondary30Muted);
 
+            // 2b. Apply Translucent 30% Secondary (ContinueSavedGamesPanel & SettingsPanelPlaceholder overlays)
+            Color translucentPanelColor = theme.secondary30Panel;
+            translucentPanelColor.a = translucentPanelAlpha;
+            ApplyImageColors(translucentSecondary30PanelImages, translucentPanelColor);
+
+            ApplyTranslucentSurfaceColors(
+                translucentSecondary30SurfaceImages,
+                secondary30Buttons,
+                theme.secondary30Surface,
+                translucentSurfaceAlpha);
+
+            // 2c. Apply Left Vertical Menu Gradient Backdrop & Hover Gradients
+            Color leftBackdropColor = Color.Lerp(Color.black, theme.primary60Background, 0.72f);
+            leftBackdropColor.a = leftMenuBackdropAlpha;
+            ApplyImageColors(leftMenuBackdropGradientImages, leftBackdropColor);
+
+            Color hoverGradColor = Color.Lerp(theme.primary60Band, theme.tertiary10Accent, 0.42f);
+            hoverGradColor.a = leftMenuButtonHoverAlpha;
+            ApplyImageColors(leftMenuButtonHoverGradientImages, hoverGradColor);
+
             // 3. Apply 10% Tertiary (Focal Accents & Hero CTA Buttons)
             ApplyImageColors(tertiary10AccentImages, theme.tertiary10Accent);
             ApplyOutlineColors(tertiary10BorderOutlines, theme.tertiary10Accent);
@@ -223,11 +255,12 @@ namespace GameStudioDeals.UI.MainMenu
             ApplyTextColors(textOnTertiary10PrimaryLabels, theme.textOnTertiary10Primary);
             ApplyTextColors(textOnTertiary10SubtitleLabels, theme.textOnTertiary10Subtitle);
 
-            // Update rich-text "&" accent color in GAME STUDIO & DEALS
+            // Update rich-text "&" accent color in GAME STUDIO & DEALS (sits directly over the dark 60% backdrop)
             if (gameTitleRichTextLabel != null)
             {
                 string hexAccent = ColorUtility.ToHtmlStringRGB(theme.tertiary10Accent);
                 gameTitleRichTextLabel.text = $"GAME STUDIO <color=#{hexAccent}>&</color> DEALS";
+                gameTitleRichTextLabel.color = new Color32(248, 250, 252, 255);
             }
 
             // Update dropdown caption & active checkmarks
@@ -310,6 +343,40 @@ namespace GameStudioDeals.UI.MainMenu
                 cb.colorMultiplier = 1f;
                 cb.fadeDuration = 0.12f;
                 btn.colors = cb;
+            }
+        }
+        private static void ApplyTranslucentSurfaceColors(Image[] images, Button[] buttons, Color surfaceColor, float alpha)
+        {
+            if (images == null) return;
+
+            for (int i = 0; i < images.Length; i++)
+            {
+                Image img = images[i];
+                if (img == null) continue;
+
+                bool isButtonTargetGraphic = false;
+                if (buttons != null)
+                {
+                    for (int b = 0; b < buttons.Length; b++)
+                    {
+                        if (buttons[b] != null && buttons[b].targetGraphic == img)
+                        {
+                            isButtonTargetGraphic = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (isButtonTargetGraphic)
+                {
+                    img.color = new Color(1f, 1f, 1f, alpha);
+                }
+                else
+                {
+                    Color c = surfaceColor;
+                    c.a = alpha;
+                    img.color = c;
+                }
             }
         }
     }

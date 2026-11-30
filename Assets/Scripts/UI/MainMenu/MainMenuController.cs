@@ -1,15 +1,34 @@
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace GameStudioDeals.UI.MainMenu
 {
+    [Serializable]
+    public class LeftMenuOptionBinding
+    {
+        public Button button;
+        public CanvasGroup highlightGroup;
+        public Image leftAccentBar;
+        public Image hoverGradientImage;
+        public TextMeshProUGUI titleText;
+        public RectTransform titleRect;
+
+        [NonSerialized] public bool isHovered;
+        [NonSerialized] public bool isSelected;
+    }
+
     /// <summary>
-    /// Controls navigation between static 2D panels (MainMenuPanel, PlayOptionsPanel,
-    /// SettingsPanelPlaceholder, NewGameIntroPanel) and the Studio Gameplay HUD (StudioGameplayHUDPanel)
-    /// with its 3D Programmer Office backdrop.
+    /// Controls navigation between the Main Menu (centered title + 360° 3D office turntable + left vertical menu),
+    /// translucent right/center overlay panels (ContinueSavedGamesPanel, SettingsPanelPlaceholder),
+    /// NewGameIntroPanel, and StudioGameplayHUDPanel.
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
@@ -37,6 +56,12 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private CanvasGroup studioGameplayHudPanel;
         [SerializeField] private RectTransform studioGameplayHudRect;
         [SerializeField] private GameObject topMenuHeaderElements;
+
+        [Header("Left Vertical Menu Options (FFVII Remake / RDR Style)")]
+        [SerializeField] private LeftMenuOptionBinding newGameOption = new LeftMenuOptionBinding();
+        [SerializeField] private LeftMenuOptionBinding continueGameOption = new LeftMenuOptionBinding();
+        [SerializeField] private LeftMenuOptionBinding settingsOption = new LeftMenuOptionBinding();
+        [SerializeField] private LeftMenuOptionBinding quitOption = new LeftMenuOptionBinding();
 
         [Header("Main Menu Buttons")]
         [SerializeField] private Button playButton;
@@ -90,6 +115,7 @@ namespace GameStudioDeals.UI.MainMenu
             if (studioGameplayHudRect != null) _studioHudAnchoredOrigin = studioGameplayHudRect.anchoredPosition;
 
             WireButtons();
+            InitializeLeftMenuOptions();
 
             if (saveSlotChecker != null)
             {
@@ -130,10 +156,145 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 studioHudController.SetOffice3DVisible(false);
             }
+            UpdateStatusText("Selecciona una opción para comenzar.");
             ApplyPanelStateImmediate(MenuPanelState.MainMenu);
             if (saveSlotChecker != null)
             {
                 saveSlotChecker.RefreshSaveSlots();
+            }
+        }
+
+        private void Update()
+        {
+            bool escapePressed = false;
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                escapePressed = true;
+            }
+#else
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                escapePressed = true;
+            }
+#endif
+            if (escapePressed)
+            {
+                if (_currentState == MenuPanelState.Settings)
+                {
+                    if (menuThemeController != null && menuThemeController.IsDropdownOpen)
+                    {
+                        menuThemeController.SetDropdownOpen(false);
+                    }
+                    else
+                    {
+                        CloseSettingsPanel();
+                    }
+                }
+                else if (_currentState == MenuPanelState.ContinueSavedGames || _currentState == MenuPanelState.PlayOptions)
+                {
+                    ReturnToMainMenu();
+                }
+            }
+
+            UpdateLeftMenuOptionVisual(newGameOption, false);
+            UpdateLeftMenuOptionVisual(continueGameOption, _currentState == MenuPanelState.ContinueSavedGames);
+            UpdateLeftMenuOptionVisual(settingsOption, _currentState == MenuPanelState.Settings);
+            UpdateLeftMenuOptionVisual(quitOption, false);
+        }
+
+        private void InitializeLeftMenuOptions()
+        {
+            RegisterLeftOptionTrigger(newGameOption);
+            RegisterLeftOptionTrigger(continueGameOption);
+            RegisterLeftOptionTrigger(settingsOption);
+            RegisterLeftOptionTrigger(quitOption);
+        }
+
+        private static void RegisterLeftOptionTrigger(LeftMenuOptionBinding option)
+        {
+            if (option == null || option.button == null)
+            {
+                return;
+            }
+
+            if (option.highlightGroup != null)
+            {
+                option.highlightGroup.alpha = 0f;
+                option.highlightGroup.interactable = false;
+                option.highlightGroup.blocksRaycasts = false;
+            }
+
+            if (option.titleRect != null)
+            {
+                Vector2 pos = option.titleRect.anchoredPosition;
+                pos.x = 14f;
+                option.titleRect.anchoredPosition = pos;
+            }
+
+            if (option.titleText != null)
+            {
+                option.titleText.color = new Color32(226, 232, 240, 255);
+            }
+
+            EventTrigger trigger = option.button.GetComponent<EventTrigger>();
+            if (trigger == null)
+            {
+                trigger = option.button.gameObject.AddComponent<EventTrigger>();
+            }
+            if (trigger.triggers == null)
+            {
+                trigger.triggers = new System.Collections.Generic.List<EventTrigger.Entry>();
+            }
+            else
+            {
+                trigger.triggers.Clear();
+            }
+
+            AddTriggerEntry(trigger, EventTriggerType.PointerEnter, _ => option.isHovered = true);
+            AddTriggerEntry(trigger, EventTriggerType.PointerExit, _ => option.isHovered = false);
+            AddTriggerEntry(trigger, EventTriggerType.Select, _ => option.isSelected = true);
+            AddTriggerEntry(trigger, EventTriggerType.Deselect, _ => option.isSelected = false);
+        }
+
+        private static void AddTriggerEntry(EventTrigger trigger, EventTriggerType type, UnityEngine.Events.UnityAction<BaseEventData> callback)
+        {
+            EventTrigger.Entry entry = new EventTrigger.Entry { eventID = type };
+            entry.callback.AddListener(callback);
+            trigger.triggers.Add(entry);
+        }
+
+        private static void UpdateLeftMenuOptionVisual(LeftMenuOptionBinding option, bool isPanelActive)
+        {
+            if (option == null)
+            {
+                return;
+            }
+
+            bool interactable = option.button == null || option.button.interactable;
+            bool highlighted = interactable && (option.isHovered || option.isSelected || isPanelActive);
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.05f);
+            float lerpFactor = 1f - Mathf.Exp(-18f * dt);
+
+            if (option.highlightGroup != null)
+            {
+                float targetAlpha = highlighted ? 1f : 0f;
+                option.highlightGroup.alpha = Mathf.Lerp(option.highlightGroup.alpha, targetAlpha, lerpFactor);
+            }
+
+            if (option.titleRect != null)
+            {
+                Vector2 pos = option.titleRect.anchoredPosition;
+                float targetX = highlighted ? 22f : 14f;
+                pos.x = Mathf.Lerp(pos.x, targetX, lerpFactor);
+                option.titleRect.anchoredPosition = pos;
+            }
+
+            if (option.titleText != null)
+            {
+                Color normalCol = new Color32(226, 232, 240, 255);
+                Color activeCol = Color.white;
+                option.titleText.color = Color.Lerp(option.titleText.color, highlighted ? activeCol : normalCol, lerpFactor);
             }
         }
 
@@ -142,19 +303,7 @@ namespace GameStudioDeals.UI.MainMenu
             if (playButton != null)
             {
                 playButton.onClick.RemoveAllListeners();
-                playButton.onClick.AddListener(OpenPlayOptionsPanel);
-            }
-
-            if (settingsButton != null)
-            {
-                settingsButton.onClick.RemoveAllListeners();
-                settingsButton.onClick.AddListener(OpenSettingsPanel);
-            }
-
-            if (quitButton != null)
-            {
-                quitButton.onClick.RemoveAllListeners();
-                quitButton.onClick.AddListener(QuitApplication);
+                playButton.onClick.AddListener(StartNewGame);
             }
 
             if (newGameButton != null)
@@ -163,10 +312,46 @@ namespace GameStudioDeals.UI.MainMenu
                 newGameButton.onClick.AddListener(StartNewGame);
             }
 
+            if (newGameOption != null && newGameOption.button != null)
+            {
+                newGameOption.button.onClick.RemoveAllListeners();
+                newGameOption.button.onClick.AddListener(StartNewGame);
+            }
+
             if (continueGameButton != null)
             {
                 continueGameButton.onClick.RemoveAllListeners();
                 continueGameButton.onClick.AddListener(OnContinueGameClicked);
+            }
+
+            if (continueGameOption != null && continueGameOption.button != null)
+            {
+                continueGameOption.button.onClick.RemoveAllListeners();
+                continueGameOption.button.onClick.AddListener(OnContinueGameClicked);
+            }
+
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.RemoveAllListeners();
+                settingsButton.onClick.AddListener(OpenSettingsPanel);
+            }
+
+            if (settingsOption != null && settingsOption.button != null)
+            {
+                settingsOption.button.onClick.RemoveAllListeners();
+                settingsOption.button.onClick.AddListener(OpenSettingsPanel);
+            }
+
+            if (quitButton != null)
+            {
+                quitButton.onClick.RemoveAllListeners();
+                quitButton.onClick.AddListener(QuitApplication);
+            }
+
+            if (quitOption != null && quitOption.button != null)
+            {
+                quitOption.button.onClick.RemoveAllListeners();
+                quitOption.button.onClick.AddListener(QuitApplication);
             }
 
             if (backToMainButton != null)
@@ -178,7 +363,7 @@ namespace GameStudioDeals.UI.MainMenu
             if (backFromContinueToPlayButton != null)
             {
                 backFromContinueToPlayButton.onClick.RemoveAllListeners();
-                backFromContinueToPlayButton.onClick.AddListener(OpenPlayOptionsPanel);
+                backFromContinueToPlayButton.onClick.AddListener(ReturnToMainMenu);
             }
 
             if (closeSettingsButton != null)
@@ -190,35 +375,23 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void OpenPlayOptionsPanel()
         {
-            PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
-
-            if (newGameIntroController != null)
-            {
-                newGameIntroController.StopNarrativeSequence();
-            }
-            if (studioHudController != null)
-            {
-                studioHudController.SetOffice3DVisible(false);
-            }
-
-            if (saveSlotChecker != null)
-            {
-                bool hasSaves = saveSlotChecker.RefreshSaveSlots();
-                saveSlotChecker.SetSlotsDrawerVisible(hasSaves);
-            }
-
-            UpdateStatusText("Selecciona Nueva Partida (Año 2000) o continúa un estudio existente.");
-            TransitionToState(MenuPanelState.PlayOptions);
+            ReturnToMainMenu();
         }
 
         public void OpenSettingsPanel()
         {
+            if (_currentState == MenuPanelState.Settings)
+            {
+                CloseSettingsPanel();
+                return;
+            }
+
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
             if (studioHudController != null)
             {
                 studioHudController.SetOffice3DVisible(false);
             }
-            UpdateStatusText("Panel de Ajustes: Tema 60-30-10, Audio, Vídeo y Preferencias.");
+            UpdateStatusText("Panel de Ajustes: Tema 60-30-10, Audio, Vídeo y Preferencias. (Esc o Volver para cerrar)");
             TransitionToState(MenuPanelState.Settings);
         }
 
@@ -247,7 +420,7 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 saveSlotChecker.SetSlotsDrawerVisible(false);
             }
-            UpdateStatusText("Era 2000 - 2026 • Simulación de Estudio de Videojuegos y Contratos de Exclusividad");
+            UpdateStatusText("Selecciona una opción para comenzar.");
             TransitionToState(MenuPanelState.MainMenu);
         }
 
@@ -271,7 +444,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         /// <summary>
         /// Called when the company is created in NewGameIntroController:
-        /// Opens the Studio Gameplay HUD with $100,000,000 MXN, 100 Research Points,
+        /// Opens the Studio Gameplay HUD with $100,000,000 USD, 100 Research Points,
         /// 0 Fans, "Sin proyecto", and activates the 3D Programmer Office with static character.
         /// </summary>
         public void OnNewGameIntroCompleted(string ownerName, string companyName)
@@ -287,6 +460,12 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void OnContinueGameClicked()
         {
+            if (_currentState == MenuPanelState.ContinueSavedGames)
+            {
+                ReturnToMainMenu();
+                return;
+            }
+
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
             if (saveSlotChecker != null)
             {
@@ -294,7 +473,7 @@ namespace GameStudioDeals.UI.MainMenu
                 saveSlotChecker.SetSlotsDrawerVisible(true);
             }
 
-            UpdateStatusText("Selecciona una partida guardada de la lista para continuar tu estudio.");
+            UpdateStatusText("Selecciona una partida guardada de la lista para continuar tu estudio. (Esc o Volver para cerrar)");
             TransitionToState(MenuPanelState.ContinueSavedGames);
         }
 
@@ -322,6 +501,13 @@ namespace GameStudioDeals.UI.MainMenu
             TransitionToState(MenuPanelState.StudioGameplayHUD);
         }
 
+        private static bool IsMainMenuBackdropActive(MenuPanelState state)
+        {
+            return state == MenuPanelState.MainMenu
+                || state == MenuPanelState.ContinueSavedGames
+                || state == MenuPanelState.Settings;
+        }
+
         private void TransitionToState(MenuPanelState targetState)
         {
             _currentState = targetState;
@@ -344,6 +530,7 @@ namespace GameStudioDeals.UI.MainMenu
         {
             _currentState = state;
             bool isStudioHud = state == MenuPanelState.StudioGameplayHUD;
+            bool keepMainMenuVisible = IsMainMenuBackdropActive(state);
 
             if (studioHudController != null)
             {
@@ -357,7 +544,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             SetBottomFooterVisible(!isStudioHud);
 
-            SetCanvasGroupState(mainMenuPanel, mainMenuRect, _mainMenuAnchoredOrigin, state == MenuPanelState.MainMenu);
+            SetCanvasGroupState(mainMenuPanel, mainMenuRect, _mainMenuAnchoredOrigin, keepMainMenuVisible);
             SetCanvasGroupState(playOptionsPanel, playOptionsRect, _playOptionsAnchoredOrigin, state == MenuPanelState.PlayOptions);
             SetCanvasGroupState(continueSavedGamesPanel, continueSavedGamesRect, _continueSavedGamesAnchoredOrigin, state == MenuPanelState.ContinueSavedGames);
             SetCanvasGroupState(settingsPanelPlaceholder, settingsPanelRect, _settingsAnchoredOrigin, state == MenuPanelState.Settings);
@@ -368,6 +555,8 @@ namespace GameStudioDeals.UI.MainMenu
         private IEnumerator AnimatePanelsCoroutine(MenuPanelState targetState)
         {
             bool isStudioHud = targetState == MenuPanelState.StudioGameplayHUD;
+            bool keepMainMenuVisible = IsMainMenuBackdropActive(targetState);
+
             if (studioHudController != null)
             {
                 studioHudController.SetOffice3DVisible(isStudioHud);
@@ -378,12 +567,18 @@ namespace GameStudioDeals.UI.MainMenu
             }
             SetBottomFooterVisible(!isStudioHud);
 
-            PreparePanelForTransition(mainMenuPanel, targetState == MenuPanelState.MainMenu);
+            PreparePanelForTransition(mainMenuPanel, keepMainMenuVisible);
             PreparePanelForTransition(playOptionsPanel, targetState == MenuPanelState.PlayOptions);
             PreparePanelForTransition(continueSavedGamesPanel, targetState == MenuPanelState.ContinueSavedGames);
             PreparePanelForTransition(settingsPanelPlaceholder, targetState == MenuPanelState.Settings);
             PreparePanelForTransition(newGameIntroPanel, targetState == MenuPanelState.NewGameIntro);
             PreparePanelForTransition(studioGameplayHudPanel, isStudioHud);
+
+            // Keep left menu interactive during transitions between MainMenu, ContinueSavedGames, and Settings
+            if (mainMenuPanel != null && keepMainMenuVisible)
+            {
+                mainMenuPanel.interactable = true;
+            }
 
             float startMainAlpha = mainMenuPanel != null ? mainMenuPanel.alpha : 0f;
             float startPlayAlpha = playOptionsPanel != null ? playOptionsPanel.alpha : 0f;
@@ -392,12 +587,18 @@ namespace GameStudioDeals.UI.MainMenu
             float startIntroAlpha = newGameIntroPanel != null ? newGameIntroPanel.alpha : 0f;
             float startHudAlpha = studioGameplayHudPanel != null ? studioGameplayHudPanel.alpha : 0f;
 
-            float endMainAlpha = targetState == MenuPanelState.MainMenu ? 1f : 0f;
+            float endMainAlpha = keepMainMenuVisible ? 1f : 0f;
             float endPlayAlpha = targetState == MenuPanelState.PlayOptions ? 1f : 0f;
             float endContinueAlpha = targetState == MenuPanelState.ContinueSavedGames ? 1f : 0f;
             float endSettingsAlpha = targetState == MenuPanelState.Settings ? 1f : 0f;
             float endIntroAlpha = targetState == MenuPanelState.NewGameIntro ? 1f : 0f;
             float endHudAlpha = isStudioHud ? 1f : 0f;
+
+            Vector2 continueStartPos = _continueSavedGamesAnchoredOrigin + new Vector2(targetState == MenuPanelState.ContinueSavedGames ? panelSlideOffset : 0f, 0f);
+            Vector2 continueEndPos = _continueSavedGamesAnchoredOrigin + new Vector2(targetState == MenuPanelState.ContinueSavedGames ? 0f : panelSlideOffset * 0.6f, 0f);
+
+            Vector2 settingsStartPos = _settingsAnchoredOrigin + new Vector2(targetState == MenuPanelState.Settings ? panelSlideOffset : 0f, 0f);
+            Vector2 settingsEndPos = _settingsAnchoredOrigin + new Vector2(targetState == MenuPanelState.Settings ? 0f : panelSlideOffset * 0.6f, 0f);
 
             float elapsed = 0f;
             while (elapsed < transitionDuration)
@@ -408,8 +609,22 @@ namespace GameStudioDeals.UI.MainMenu
 
                 if (mainMenuPanel != null) mainMenuPanel.alpha = Mathf.Lerp(startMainAlpha, endMainAlpha, smooth);
                 if (playOptionsPanel != null) playOptionsPanel.alpha = Mathf.Lerp(startPlayAlpha, endPlayAlpha, smooth);
-                if (continueSavedGamesPanel != null) continueSavedGamesPanel.alpha = Mathf.Lerp(startContinueAlpha, endContinueAlpha, smooth);
-                if (settingsPanelPlaceholder != null) settingsPanelPlaceholder.alpha = Mathf.Lerp(startSettingsAlpha, endSettingsAlpha, smooth);
+                if (continueSavedGamesPanel != null)
+                {
+                    continueSavedGamesPanel.alpha = Mathf.Lerp(startContinueAlpha, endContinueAlpha, smooth);
+                    if (continueSavedGamesRect != null && (startContinueAlpha > 0.01f || endContinueAlpha > 0.01f))
+                    {
+                        continueSavedGamesRect.anchoredPosition = Vector2.Lerp(continueStartPos, continueEndPos, smooth);
+                    }
+                }
+                if (settingsPanelPlaceholder != null)
+                {
+                    settingsPanelPlaceholder.alpha = Mathf.Lerp(startSettingsAlpha, endSettingsAlpha, smooth);
+                    if (settingsPanelRect != null && (startSettingsAlpha > 0.01f || endSettingsAlpha > 0.01f))
+                    {
+                        settingsPanelRect.anchoredPosition = Vector2.Lerp(settingsStartPos, settingsEndPos, smooth);
+                    }
+                }
                 if (newGameIntroPanel != null) newGameIntroPanel.alpha = Mathf.Lerp(startIntroAlpha, endIntroAlpha, smooth);
                 if (studioGameplayHudPanel != null) studioGameplayHudPanel.alpha = Mathf.Lerp(startHudAlpha, endHudAlpha, smooth);
 
