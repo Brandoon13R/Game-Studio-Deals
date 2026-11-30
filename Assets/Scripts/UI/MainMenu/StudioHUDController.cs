@@ -311,6 +311,14 @@ namespace GameStudioDeals.UI.MainMenu
             }
         }
 
+        /// <summary>
+        /// Llamado por el menú desplegable de 3 rayas ("Volver al Menú") para regresar al Menú Principal.
+        /// </summary>
+        public void ConfirmarVolverAlMenuPrincipal()
+        {
+            OnReturnToMainMenuClicked();
+        }
+
         private void OnReturnToMainMenuClicked()
         {
             SetOffice3DVisible(false);
