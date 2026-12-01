@@ -28,9 +28,7 @@ namespace GameStudioDeals.UI.Gameplay
         public IReadOnlyList<Trabajadores> CandidatosDisponibles => candidatosDisponibles;
         public IReadOnlyList<Trabajadores> PersonalContratado => personalContratado;
 
-        /// <summary>
         /// Genera 3 candidatos aleatorios según el nivel del ojeador/contratista (1, 2 o 3).
-        /// </summary>
         public void GenerarCandidatos(int nivel)
         {
             int minNivel;
@@ -73,9 +71,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        /// <summary>
         /// Conector para la futura UI: mueve un candidato a la lista de personal contratado.
-        /// </summary>
         public bool ContratarCandidato(int indiceCandidato)
         {
             if (indiceCandidato < 0 || indiceCandidato >= candidatosDisponibles.Count)
@@ -87,6 +83,32 @@ namespace GameStudioDeals.UI.Gameplay
             candidatosDisponibles.RemoveAt(indiceCandidato);
             personalContratado.Add(elegido);
             return true;
+        }
+
+        public bool DespedirEmpleado(int indiceEmpleado)
+        {
+            if (indiceEmpleado < 0 || indiceEmpleado >= personalContratado.Count)
+            {
+                return false;
+            }
+
+            Trabajadores despedido = personalContratado[indiceEmpleado];
+            personalContratado.RemoveAt(indiceEmpleado);
+            Debug.Log($"[Empleados] {despedido.nombreCompleto} ha sido despedido.");
+            return true;
+        }
+
+        /// Sobrecarga útil para la UI: despide pasando directamente el objeto del trabajador.
+        public bool DespedirEmpleado(Trabajadores empleado)
+        {
+            if (empleado == null) return false;
+
+            bool eliminado = personalContratado.Remove(empleado);
+            if (eliminado)
+            {
+                Debug.Log($"[Empleados] {empleado.nombreCompleto} ha sido despedido.");
+            }
+            return eliminado;
         }
 
         // Botones de prueba rápida en el Inspector (clic derecho en el componente)
