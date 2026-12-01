@@ -268,7 +268,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             for (int i = 0; i < 3; i++)
             {
-                if (_txtsSubTab[i] != null) _txtsSubTab[i].text = nombres[i];
+                if (_txtsSubTab[i] != null) _txtsSubTab[i].text = (i + 1).ToString();
                 if (_panelesHistoria[i] != null) _panelesHistoria[i].SetActive(esHistoria && i == subActiva);
                 if (_panelesGraficos[i] != null) _panelesGraficos[i].SetActive(!esHistoria && i == subActiva);
             }
@@ -386,26 +386,34 @@ namespace GameStudioDeals.UI.Gameplay
             // Columna Izquierda (Sidebar)
             GameObject sidebar = new GameObject("BarraLateralSubPestanas", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             sidebar.transform.SetParent(areaCentral.transform, false);
-            sidebar.GetComponent<LayoutElement>().preferredWidth = 235f;
+            LayoutElement sidebarLe = sidebar.GetComponent<LayoutElement>();
+            sidebarLe.preferredWidth = 68f;
+            sidebarLe.minWidth = 68f;
+            sidebarLe.flexibleWidth = 0f;
             _sidebarFondoImage = sidebar.GetComponent<Image>();
 
             VerticalLayoutGroup sideVlg = sidebar.GetComponent<VerticalLayoutGroup>();
             sideVlg.padding = new RectOffset(10, 10, 12, 12);
             sideVlg.spacing = 10f;
+            sideVlg.childAlignment = TextAnchor.UpperCenter;
             sideVlg.childControlWidth = true;
             sideVlg.childControlHeight = true;
-            sideVlg.childForceExpandWidth = true;
+            sideVlg.childForceExpandWidth = false;
             sideVlg.childForceExpandHeight = false;
 
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                CrearBoton(sidebar.transform, $"SubTab_{i + 1}", $"Sub-pestaña {i + 1}", 13f, FontStyles.Bold,
+                CrearBoton(sidebar.transform, $"SubTab_{i + 1}", (i + 1).ToString(), 18f, FontStyles.Bold,
                     out _btnsSubTab[i], out _bgsSubTab[i], out _txtsSubTab[i]);
-                _btnsSubTab[i].gameObject.AddComponent<LayoutElement>().preferredHeight = 46f;
-                _txtsSubTab[i].alignment = TextAlignmentOptions.Left;
-                _txtsSubTab[i].rectTransform.offsetMin = new Vector2(12f, 0f);
-                _txtsSubTab[i].rectTransform.offsetMax = new Vector2(-8f, 0f);
+                LayoutElement subLe = _btnsSubTab[i].gameObject.AddComponent<LayoutElement>();
+                subLe.preferredWidth = 48f;
+                subLe.preferredHeight = 48f;
+                subLe.minWidth = 48f;
+                subLe.minHeight = 48f;
+                subLe.flexibleWidth = 0f;
+                subLe.flexibleHeight = 0f;
+                _txtsSubTab[i].alignment = TextAlignmentOptions.Center;
                 _btnsSubTab[i].onClick.AddListener(() => SeleccionarSubPestana(idx));
             }
 
@@ -570,6 +578,7 @@ namespace GameStudioDeals.UI.Gameplay
             EstirarRect(obj.GetComponent<RectTransform>());
             VerticalLayoutGroup vlg = obj.GetComponent<VerticalLayoutGroup>();
             vlg.spacing = 10f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
@@ -579,31 +588,50 @@ namespace GameStudioDeals.UI.Gameplay
 
         private FilaSelectorUI CrearFilaSelector(Transform parent, string titulo, Action onPrev, Action onNext)
         {
-            GameObject row = new GameObject($"Fila_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            GameObject row = new GameObject($"Fila_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
-            row.GetComponent<LayoutElement>().preferredHeight = 46f;
+            LayoutElement rowLe = row.GetComponent<LayoutElement>();
+            rowLe.preferredHeight = 66f;
+            rowLe.minHeight = 66f;
+            rowLe.flexibleHeight = 0f;
 
-            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(16, 12, 6, 6);
-            hlg.spacing = 10f;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
+            VerticalLayoutGroup vlg = row.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(16, 12, 6, 6);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI lblTitulo = CrearTexto(row.transform, "Titulo", titulo, 14f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTitulo.overflowMode = TextOverflowModes.Overflow;
+            LayoutElement tituloLe = lblTitulo.gameObject.AddComponent<LayoutElement>();
+            tituloLe.preferredHeight = 20f;
+            tituloLe.minHeight = 20f;
+
+            GameObject selectorRow = new GameObject("FilaSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            selectorRow.transform.SetParent(row.transform, false);
+            LayoutElement selLe = selectorRow.GetComponent<LayoutElement>();
+            selLe.preferredHeight = 30f;
+            selLe.minHeight = 30f;
+            HorizontalLayoutGroup hlg = selectorRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            TextMeshProUGUI lblTitulo = CrearTexto(row.transform, "Titulo", titulo, 14f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-
-            CrearBoton(row.transform, "BtnPrev", "<", 14f, FontStyles.Bold, out Button btnPrev, out Image bgPrev, out TextMeshProUGUI txtPrev);
-            btnPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 36f;
+            CrearBoton(selectorRow.transform, "BtnPrev", "<", 14f, FontStyles.Bold, out Button btnPrev, out Image bgPrev, out TextMeshProUGUI txtPrev);
+            btnPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 40f;
             btnPrev.onClick.AddListener(() => onPrev?.Invoke());
 
-            TextMeshProUGUI lblValor = CrearTexto(row.transform, "Valor", "Básico", 13f, FontStyles.Bold, TextAlignmentOptions.Center);
-            lblValor.gameObject.AddComponent<LayoutElement>().preferredWidth = 270f;
+            TextMeshProUGUI lblValor = CrearTexto(selectorRow.transform, "Valor", "Básico", 13f, FontStyles.Bold, TextAlignmentOptions.Center);
+            lblValor.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            CrearBoton(row.transform, "BtnNext", ">", 14f, FontStyles.Bold, out Button btnNext, out Image bgNext, out TextMeshProUGUI txtNext);
-            btnNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 36f;
+            CrearBoton(selectorRow.transform, "BtnNext", ">", 14f, FontStyles.Bold, out Button btnNext, out Image bgNext, out TextMeshProUGUI txtNext);
+            btnNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 40f;
             btnNext.onClick.AddListener(() => onNext?.Invoke());
 
             FilaSelectorUI fila = new FilaSelectorUI
@@ -625,24 +653,32 @@ namespace GameStudioDeals.UI.Gameplay
 
         private FilaSwitchUI CrearFilaSwitch(Transform parent, string titulo, Action onToggle)
         {
-            GameObject row = new GameObject($"Switch_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            GameObject row = new GameObject($"Switch_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
-            row.GetComponent<LayoutElement>().preferredHeight = 46f;
+            LayoutElement rowLe = row.GetComponent<LayoutElement>();
+            rowLe.preferredHeight = 66f;
+            rowLe.minHeight = 66f;
+            rowLe.flexibleHeight = 0f;
 
-            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(16, 12, 6, 6);
-            hlg.spacing = 10f;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = true;
+            VerticalLayoutGroup vlg = row.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(16, 12, 6, 6);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
 
             TextMeshProUGUI lblTitulo = CrearTexto(row.transform, "Titulo", titulo, 14f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            lblTitulo.overflowMode = TextOverflowModes.Overflow;
+            LayoutElement tituloLe = lblTitulo.gameObject.AddComponent<LayoutElement>();
+            tituloLe.preferredHeight = 20f;
+            tituloLe.minHeight = 20f;
 
             CrearBoton(row.transform, "BtnSwitch", "DESACTIVADO", 13f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
-            btn.gameObject.AddComponent<LayoutElement>().preferredWidth = 150f;
+            LayoutElement btnLe = btn.gameObject.AddComponent<LayoutElement>();
+            btnLe.preferredHeight = 30f;
+            btnLe.minHeight = 30f;
             btn.onClick.AddListener(() => onToggle?.Invoke());
 
             FilaSwitchUI sw = new FilaSwitchUI
