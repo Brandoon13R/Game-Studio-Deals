@@ -41,6 +41,9 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("New Game Creation Flow (Temáticas)")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
 
+        [Header("Personal & Contratación (Ojeadores)")]
+        [SerializeField] private InterfazEmpleados interfazEmpleados;
+
         [Header("Guardar Partida & Menú 3 Rayas")]
         [SerializeField] private GuardarPartida guardarPartida;
 
@@ -122,6 +125,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (tematicasJuegos == null)
             {
                 tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+            }
+            if (interfazEmpleados == null)
+            {
+                interfazEmpleados = GetComponent<InterfazEmpleados>() ?? FindAnyObjectByType<InterfazEmpleados>();
             }
             if (guardarPartida == null)
             {
@@ -526,8 +533,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (staffActionButton != null)
             {
                 staffActionButton.onClick.RemoveAllListeners();
-                staffActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Personal", "Contrata, capacita y asigna programadores, diseñadores, artistas 3D y compositores para tu estudio."));
+                staffActionButton.onClick.AddListener(OnStaffActionButtonClicked);
             }
 
             if (exclusivesActionButton != null)
@@ -571,9 +577,34 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        public void OnStaffActionButtonClicked()
+        {
+            CloseFeatureModal();
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
+
+            if (interfazEmpleados == null)
+            {
+                interfazEmpleados = GetComponent<InterfazEmpleados>() ?? FindAnyObjectByType<InterfazEmpleados>();
+            }
+            if (interfazEmpleados == null)
+            {
+                interfazEmpleados = gameObject.AddComponent<InterfazEmpleados>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazEmpleados.AbrirInterfazEmpleados(fuente);
+        }
+
         public void OnNewGameActionButtonClicked()
         {
             CloseFeatureModal();
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
             if (guardarPartida != null)
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
@@ -595,6 +626,10 @@ namespace GameStudioDeals.UI.Gameplay
 
         public void OpenFeatureModal(string sectionName, string description = "")
         {
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
             if (guardarPartida != null)
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
@@ -651,6 +686,10 @@ namespace GameStudioDeals.UI.Gameplay
 
         public void SetGameplayBottomCleanMode(bool isGameplayActive)
         {
+            if (!isGameplayActive && interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
             if (redundantBottomFooterBand != null)
             {
                 redundantBottomFooterBand.SetActive(!isGameplayActive);
