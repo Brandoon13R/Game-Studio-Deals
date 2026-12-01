@@ -161,11 +161,11 @@ namespace GameStudioDeals.UI.Gameplay
             if (!_estaAbierto) return;
 
             bool escapePressed = false;
-#if ENABLE_INPUT_SYSTEM
+        #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) escapePressed = true;
-#else
+        #else
             if (Input.GetKeyDown(KeyCode.Escape)) escapePressed = true;
-#endif
+        #endif
             if (escapePressed) VolverANombreJuego();
         }
 
@@ -477,12 +477,16 @@ namespace GameStudioDeals.UI.Gameplay
         {
             // Sub-pestaña 1: Sinopsis + Época
             _panelesHistoria[0] = CrearSubPanelVertical(parent, "Hist_Sub1_SinopsisEpoca");
+            var vlgHist0 = _panelesHistoria[0].GetComponent<VerticalLayoutGroup>();
+            vlgHist0.childForceExpandWidth = false;
+            vlgHist0.childAlignment = TextAnchor.UpperLeft;
             _etiquetaSinopsis = CrearTexto(_panelesHistoria[0].transform, "LabelSinopsis", "SINOPSIS DEL VIDEOJUEGO (OPCIONAL)", 12f, FontStyles.Bold, TextAlignmentOptions.Left);
             _etiquetaSinopsis.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
 
             GameObject inputObj = new GameObject("InputSinopsis", typeof(RectTransform), typeof(Image), typeof(TMP_InputField), typeof(LayoutElement));
             inputObj.transform.SetParent(_panelesHistoria[0].transform, false);
             inputObj.GetComponent<LayoutElement>().preferredHeight = 110f;
+            inputObj.GetComponent<LayoutElement>().preferredWidth = 900f;
             _bgInputSinopsis = inputObj.GetComponent<Image>();
 
             GameObject textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
@@ -515,6 +519,30 @@ namespace GameStudioDeals.UI.Gameplay
 
             _filaEpoca = CrearFilaSelector(_panelesHistoria[0].transform, "Época / Ambientación",
                 () => CambiarEpoca(-1), () => CambiarEpoca(1));
+
+                // Ajuste compacto de _filaEpoca (ancho y alto)
+                var epocaLayout = _filaEpoca.rootObj.GetComponent<LayoutElement>();
+                epocaLayout.minHeight = 50f;
+                epocaLayout.preferredHeight = 70f;
+                epocaLayout.minWidth = 320f;
+                epocaLayout.preferredWidth = 320f;
+                epocaLayout.flexibleWidth = 0f;
+
+                var epocaVlg = _filaEpoca.rootObj.GetComponent<VerticalLayoutGroup>();
+                epocaVlg.padding = new RectOffset(12, 10, 4, 4);
+                epocaVlg.spacing = 2f;
+
+                _filaEpoca.etiquetaTitulo.fontSize = 12f;
+                var epocaTituloLe = _filaEpoca.etiquetaTitulo.GetComponent<LayoutElement>();
+                epocaTituloLe.minHeight = 16f;
+                epocaTituloLe.preferredHeight = 16f;
+
+                var epocaSelLe = _filaEpoca.rootObj.transform.Find("FilaSelector")?.GetComponent<LayoutElement>();
+                if (epocaSelLe != null)
+                {
+                    epocaSelLe.minHeight = 24f;
+                    epocaSelLe.preferredHeight = 24f;
+                }
 
             // Sub-pestaña 2: Personajes (Profundidad, Protagonistas 1-5, Villanos 0-3)
             _panelesHistoria[1] = CrearSubPanelVertical(parent, "Hist_Sub2_Personajes");
