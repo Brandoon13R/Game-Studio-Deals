@@ -478,18 +478,17 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirSubPanelesHistoria(Transform parent)
         {
-            // Sub-pestaña 1: Sinopsis + Época
+            // Sub-pestaña 1: Sinopsis (100% ancho) + Época en columna izquierda (50%)
             _panelesHistoria[0] = CrearSubPanelVertical(parent, "Hist_Sub1_SinopsisEpoca");
-            var vlgHist0 = _panelesHistoria[0].GetComponent<VerticalLayoutGroup>();
-            vlgHist0.childForceExpandWidth = false;
-            vlgHist0.childAlignment = TextAnchor.UpperLeft;
             _etiquetaSinopsis = CrearTexto(_panelesHistoria[0].transform, "LabelSinopsis", "SINOPSIS DEL VIDEOJUEGO (OPCIONAL)", 12f, FontStyles.Bold, TextAlignmentOptions.Left);
             _etiquetaSinopsis.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
 
             GameObject inputObj = new GameObject("InputSinopsis", typeof(RectTransform), typeof(Image), typeof(TMP_InputField), typeof(LayoutElement));
             inputObj.transform.SetParent(_panelesHistoria[0].transform, false);
-            inputObj.GetComponent<LayoutElement>().preferredHeight = 110f;
-            inputObj.GetComponent<LayoutElement>().preferredWidth = 900f;
+            LayoutElement inputLe = inputObj.GetComponent<LayoutElement>();
+            inputLe.preferredHeight = 110f;
+            inputLe.minHeight = 110f;
+            inputLe.flexibleHeight = 0f;
             _bgInputSinopsis = inputObj.GetComponent<Image>();
 
             GameObject textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
@@ -520,132 +519,118 @@ namespace GameStudioDeals.UI.Gameplay
                     logicaVideoJuegos.ProyectoActualEnConfiguracion.historia.sinopsis = texto;
             });
 
-            _filaEpoca = CrearFilaSelector(_panelesHistoria[0].transform, "Época / Ambientación",
+            CrearFilaDosColumnas(_panelesHistoria[0].transform, "Fila_Hist1_Epoca", out Transform h1Izq, out _);
+            _filaEpoca = CrearFilaSelector(h1Izq, "Época / Ambientación",
                 () => CambiarEpoca(-1), () => CambiarEpoca(1));
 
-                // Ajuste compacto de _filaEpoca (ancho y alto)
-                var epocaLayout = _filaEpoca.rootObj.GetComponent<LayoutElement>();
-                epocaLayout.minHeight = 50f;
-                epocaLayout.preferredHeight = 70f;
-                epocaLayout.minWidth = 320f;
-                epocaLayout.preferredWidth = 320f;
-                epocaLayout.flexibleWidth = 0f;
-
-                var epocaVlg = _filaEpoca.rootObj.GetComponent<VerticalLayoutGroup>();
-                epocaVlg.padding = new RectOffset(12, 10, 4, 4);
-                epocaVlg.spacing = 2f;
-
-                _filaEpoca.etiquetaTitulo.fontSize = 12f;
-                var epocaTituloLe = _filaEpoca.etiquetaTitulo.GetComponent<LayoutElement>();
-                epocaTituloLe.minHeight = 16f;
-                epocaTituloLe.preferredHeight = 16f;
-
-                var epocaSelLe = _filaEpoca.rootObj.transform.Find("FilaSelector")?.GetComponent<LayoutElement>();
-                if (epocaSelLe != null)
-                {
-                    epocaSelLe.minHeight = 24f;
-                    epocaSelLe.preferredHeight = 24f;
-                }
-
-            // Sub-pestaña 2: Personajes (Profundidad, Protagonistas 1-5, Villanos 0-3)
+            // Sub-pestaña 2: Personajes en 2 columnas (Fila 1: Profundidad | Protagonistas; Fila 2: Villanos | libre)
             _panelesHistoria[1] = CrearSubPanelVertical(parent, "Hist_Sub2_Personajes");
-            _filaPersonajes = CrearFilaSelector(_panelesHistoria[1].transform, "Profundidad de Personajes",
+            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila1", out Transform h2R1Izq, out Transform h2R1Der);
+            _filaPersonajes = CrearFilaSelector(h2R1Izq, "Profundidad de Personajes",
                 () => CambiarPersonajes(-1), () => CambiarPersonajes(1));
-            _filaProtagonistas = CrearFilaSelector(_panelesHistoria[1].transform, "Cantidad de Protagonistas (1 - 5)",
+            _filaProtagonistas = CrearFilaSelector(h2R1Der, "Cantidad de Protagonistas (1 - 5)",
                 () => CambiarProtagonistas(-1), () => CambiarProtagonistas(1));
-            _filaVillanos = CrearFilaSelector(_panelesHistoria[1].transform, "Villanos Principales",
+
+            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila2", out Transform h2R2Izq, out _);
+            _filaVillanos = CrearFilaSelector(h2R2Izq, "Villanos Principales",
                 () => CambiarVillanos(-1), () => CambiarVillanos(1));
 
-            // Sub-pestaña 3: Duración + Cinemáticas + Múltiples Finales / Misiones Secundarias
+            // Sub-pestaña 3: Fila 1 (Duración | Cinemáticas) + Fila 2 (Múltiples Finales + Finales Alternos | Misiones Secundarias)
             _panelesHistoria[2] = CrearSubPanelVertical(parent, "Hist_Sub3_CampanaCinematicas");
-            _filaDuracion = CrearFilaSelector(_panelesHistoria[2].transform, "Duración de la Campaña",
+            CrearFilaDosColumnas(_panelesHistoria[2].transform, "Fila_Hist3_Fila1", out Transform h3R1Izq, out Transform h3R1Der);
+            _filaDuracion = CrearFilaSelector(h3R1Izq, "Duración de la Campaña",
                 () => CambiarDuracion(-1), () => CambiarDuracion(1));
-            _filaCinematicas = CrearFilaSelector(_panelesHistoria[2].transform, "Nivel de Cinemáticas",
+            _filaCinematicas = CrearFilaSelector(h3R1Der, "Nivel de Cinemáticas",
                 () => CambiarCinematicas(-1), () => CambiarCinematicas(1));
 
-            // Contenedor horizontal de 2 columnas debajo de Nivel de Cinemáticas
-            GameObject contenedorDosColumnas = new GameObject("ContenedorFinalesYMisiones", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            contenedorDosColumnas.transform.SetParent(_panelesHistoria[2].transform, false);
-            HorizontalLayoutGroup colsHlg = contenedorDosColumnas.GetComponent<HorizontalLayoutGroup>();
-            colsHlg.spacing = 12f;
-            colsHlg.childAlignment = TextAnchor.UpperCenter;
-            colsHlg.childControlWidth = true;
-            colsHlg.childControlHeight = true;
-            colsHlg.childForceExpandWidth = true;
-            colsHlg.childForceExpandHeight = false;
-
-            // Columna Izquierda: Switch Múltiples Finales + Selector Finales Alternos (1 a 4)
-            GameObject colIzquierda = new GameObject("ColumnaMultiplesFinales", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            colIzquierda.transform.SetParent(contenedorDosColumnas.transform, false);
-            LayoutElement colIzqLe = colIzquierda.GetComponent<LayoutElement>();
-            colIzqLe.flexibleWidth = 1f;
-            colIzqLe.minWidth = 0f;
-            VerticalLayoutGroup colIzqVlg = colIzquierda.GetComponent<VerticalLayoutGroup>();
-            colIzqVlg.spacing = 10f;
-            colIzqVlg.childAlignment = TextAnchor.UpperCenter;
-            colIzqVlg.childControlWidth = true;
-            colIzqVlg.childControlHeight = true;
-            colIzqVlg.childForceExpandWidth = true;
-            colIzqVlg.childForceExpandHeight = false;
-
-            _switchMultiplesFinales = CrearFilaSwitch(colIzquierda.transform, "Múltiples Finales", ToggleMultiplesFinales);
-            _filaFinalesAlternos = CrearFilaSelector(colIzquierda.transform, "Finales Alternos",
+            CrearFilaDosColumnas(_panelesHistoria[2].transform, "ContenedorFinalesYMisiones", out Transform h3R2Izq, out Transform h3R2Der);
+            _switchMultiplesFinales = CrearFilaSwitch(h3R2Izq, "Múltiples Finales", ToggleMultiplesFinales);
+            _filaFinalesAlternos = CrearFilaSelector(h3R2Izq, "Finales Alternos",
                 () => CambiarFinalesAlternos(-1), () => CambiarFinalesAlternos(1));
-
-            // Columna Derecha: Selector Misiones Secundarias (0 a 30)
-            GameObject colDerecha = new GameObject("ColumnaMisionesSecundarias", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            colDerecha.transform.SetParent(contenedorDosColumnas.transform, false);
-            LayoutElement colDerLe = colDerecha.GetComponent<LayoutElement>();
-            colDerLe.flexibleWidth = 1f;
-            colDerLe.minWidth = 0f;
-            VerticalLayoutGroup colDerVlg = colDerecha.GetComponent<VerticalLayoutGroup>();
-            colDerVlg.spacing = 10f;
-            colDerVlg.childAlignment = TextAnchor.UpperCenter;
-            colDerVlg.childControlWidth = true;
-            colDerVlg.childControlHeight = true;
-            colDerVlg.childForceExpandWidth = true;
-            colDerVlg.childForceExpandHeight = false;
-
-            _filaMisionesSecundarias = CrearFilaSelector(colDerecha.transform, "Misiones Secundarias",
+            _filaMisionesSecundarias = CrearFilaSelector(h3R2Der, "Misiones Secundarias",
                 () => CambiarMisionesSecundarias(-1), () => CambiarMisionesSecundarias(1));
         }
 
         private void ConstruirSubPanelesGraficos(Transform parent)
         {
-            // Sub-pestaña 1: Texturas, Iluminación, Switch Sombras + Nivel Sombras
+            // Sub-pestaña 1: Fila 1 (Texturas | Iluminación) + Fila 2 (Switch Sombras + Nivel Sombras | libre)
             _panelesGraficos[0] = CrearSubPanelVertical(parent, "Graf_Sub1_TexturasIluminacion");
-            _filaTexturas = CrearFilaSelector(_panelesGraficos[0].transform, "Calidad de Texturas",
+            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila1", out Transform g1R1Izq, out Transform g1R1Der);
+            _filaTexturas = CrearFilaSelector(g1R1Izq, "Calidad de Texturas",
                 () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, -1),
                 () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, 1));
-            _filaIluminacion = CrearFilaSelector(_panelesGraficos[0].transform, "Sistema de Iluminación",
+            _filaIluminacion = CrearFilaSelector(g1R1Der, "Sistema de Iluminación",
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, -1),
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, 1));
-            _switchSombras = CrearFilaSwitch(_panelesGraficos[0].transform, "Activar Sombras en el Juego", ToggleSombras);
-            _filaSombras = CrearFilaSelector(_panelesGraficos[0].transform, "Nivel de Sombras",
+
+            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila2", out Transform g1R2Izq, out _);
+            _switchSombras = CrearFilaSwitch(g1R2Izq, "Activar Sombras en el Juego", ToggleSombras);
+            _filaSombras = CrearFilaSelector(g1R2Izq, "Nivel de Sombras",
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, -1, 1),
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, 1, 1));
 
-            // Sub-pestaña 2: Física y Destrucción
+            // Sub-pestaña 2: Fila 1 (Motor de Física | Destrucción de Escenarios)
             _panelesGraficos[1] = CrearSubPanelVertical(parent, "Graf_Sub2_FisicaDestruccion");
-            _filaFisica = CrearFilaSelector(_panelesGraficos[1].transform, "Motor de Física",
+            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila1", out Transform g2R1Izq, out Transform g2R1Der);
+            _filaFisica = CrearFilaSelector(g2R1Izq, "Motor de Física",
                 () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, -1),
                 () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, 1));
-            _filaDestruccion = CrearFilaSelector(_panelesGraficos[1].transform, "Destrucción de Escenarios",
+            _filaDestruccion = CrearFilaSelector(g2R1Der, "Destrucción de Escenarios",
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, -1),
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, 1));
 
-            // Sub-pestaña 3: Switch Agua + Calidad Agua (específica), Reflejos y Clima
+            // Sub-pestaña 3: Columna Izquierda (Switch Agua + Comportamiento del Agua) | Columna Derecha (Reflejos + Clima)
             _panelesGraficos[2] = CrearSubPanelVertical(parent, "Graf_Sub3_AguaReflejosClima");
-            _switchAgua = CrearFilaSwitch(_panelesGraficos[2].transform, "Activar Simulación de Agua", ToggleAgua);
-            _filaAgua = CrearFilaSelector(_panelesGraficos[2].transform, "Comportamiento del Agua",
+            CrearFilaDosColumnas(_panelesGraficos[2].transform, "Fila_Graf3_Fila1", out Transform g3R1Izq, out Transform g3R1Der);
+            _switchAgua = CrearFilaSwitch(g3R1Izq, "Activar Simulación de Agua", ToggleAgua);
+            _filaAgua = CrearFilaSelector(g3R1Izq, "Comportamiento del Agua",
                 () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, -1, 1),
                 () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, 1, 1));
-            _filaReflejos = CrearFilaSelector(_panelesGraficos[2].transform, "Reflejos / Ray Tracing",
+            _filaReflejos = CrearFilaSelector(g3R1Der, "Reflejos / Ray Tracing",
                 () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, -1),
                 () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, 1));
-            _filaClima = CrearFilaSelector(_panelesGraficos[2].transform, "Clima Dinámico",
+            _filaClima = CrearFilaSelector(g3R1Der, "Clima Dinámico",
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, -1),
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, 1));
+        }
+
+        private static GameObject CrearFilaDosColumnas(Transform parent, string nombre, out Transform colIzq, out Transform colDer)
+        {
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            row.transform.SetParent(parent, false);
+
+            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.UpperCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = false;
+
+            colIzq = CrearColumnaVertical(row.transform, "ColumnaIzquierda");
+            colDer = CrearColumnaVertical(row.transform, "ColumnaDerecha");
+            return row;
+        }
+
+        private static Transform CrearColumnaVertical(Transform parent, string nombre)
+        {
+            GameObject col = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            col.transform.SetParent(parent, false);
+
+            LayoutElement le = col.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+
+            VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            return col.transform;
         }
 
         private static GameObject CrearSubPanelVertical(Transform parent, string nombre)
@@ -949,6 +934,15 @@ namespace GameStudioDeals.UI.Gameplay
 
             ActualizarFilaConLimite(_filaReflejos, FormatearNivelGrafico(g.reflejos), (int)g.reflejos, 0, (int)perfil.maxReflejos);
             ActualizarFilaConLimite(_filaClima, FormatearNivelGrafico(g.clima), (int)g.clima, 0, (int)perfil.maxClima);
+
+            if (_panelesGraficos[0] != null && _panelesGraficos[0].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesGraficos[0].GetComponent<RectTransform>());
+            }
+            if (_panelesGraficos[2] != null && _panelesGraficos[2].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesGraficos[2].GetComponent<RectTransform>());
+            }
 
             // Resumen Footer
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
