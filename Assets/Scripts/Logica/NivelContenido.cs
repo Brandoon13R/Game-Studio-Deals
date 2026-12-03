@@ -36,6 +36,20 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     /// <summary>
+    /// Resultado de la influencia y sinergia entre el Tono Narrativo elegido y la Clasificación por Edad.
+    /// </summary>
+    [Serializable]
+    public struct ResultadoSinergiaTono
+    {
+        public TonoNarrativo tono;
+        public ClasificacionEdad clasificacionBase;
+        public ClasificacionEdad clasificacionAjustada;
+        public string etiquetaSinergia;
+        public float multiplicadorCriticaTono;
+        public string mensajeSinergia;
+    }
+
+    /// <summary>
     /// Lógica pura (sin UI) para evaluar automáticamente la clasificación de edad sugerida
     /// (TP, +10, +13, +16, +18) a partir de un idTematica (TematicasJuegos.cs) y un idGenero (GenerosJuegos.cs)
     /// mediante una arquitectura de 3 capas:
@@ -238,6 +252,191 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Devuelve siempre el valor más alto entre la base de la temática y el piso del género
             return (int)baseTematica >= (int)pisoGenero ? baseTematica : pisoGenero;
+        }
+
+        /// <summary>
+        /// Evalúa la clasificación por edad integrando la influencia del Tono Narrativo
+        /// (Comedia, Aventura, Dramático, Oscuro) y calcula la sinergia resultante con la clasificación.
+        /// </summary>
+        public static ClasificacionEdad EvaluarClasificacionConTono(
+            string idTematica,
+            string idGenero,
+            TonoNarrativo tono,
+            out bool fueExcepcionExacta,
+            out ResultadoSinergiaTono sinergiaTono)
+        {
+            ClasificacionEdad clasifBase = EvaluarClasificacionDetallada(idTematica, idGenero, out fueExcepcionExacta);
+            int nivelBase = (int)clasifBase;
+            int nivelAjustado = nivelBase;
+
+            switch (tono)
+            {
+                case TonoNarrativo.Comedia:
+                    if (nivelBase >= (int)ClasificacionEdad.Mas13_Adolescentes)
+                    {
+                        nivelAjustado = nivelBase - 1;
+                    }
+                    break;
+
+                case TonoNarrativo.Aventura:
+                    if (nivelBase >= (int)ClasificacionEdad.Mas18_SoloAdultos)
+                    {
+                        nivelAjustado = (int)ClasificacionEdad.Mas16_JovenesAccion;
+                    }
+                    break;
+
+                case TonoNarrativo.Dramatico:
+                    if (nivelBase < (int)ClasificacionEdad.Mas16_JovenesAccion)
+                    {
+                        nivelAjustado = nivelBase + 1;
+                    }
+                    break;
+
+                case TonoNarrativo.Oscuro:
+                    nivelAjustado = Mathf.Max((int)ClasificacionEdad.Mas16_JovenesAccion, Mathf.Min((int)ClasificacionEdad.Mas18_SoloAdultos, nivelBase + 1));
+                    break;
+            }
+
+            ClasificacionEdad clasifAjustada = (ClasificacionEdad)Mathf.Clamp(nivelAjustado, 0, 4);
+            sinergiaTono = EvaluarSinergiaTonoYEdad(idTematica, idGenero, tono, clasifBase, clasifAjustada);
+            return clasifAjustada;
+        }
+
+        public static ResultadoSinergiaTono EvaluarSinergiaTonoYEdad(
+            string idTematica,
+            string idGenero,
+            TonoNarrativo tono,
+            ClasificacionEdad clasifBase,
+            ClasificacionEdad clasifAjustada)
+        {
+            string temNorm = NormalizarId(idTematica);
+            string genNorm = NormalizarId(idGenero);
+
+            bool esBaseOscura =
+                clasifBase >= ClasificacionEdad.Mas16_JovenesAccion ||
+                temNorm == "fantasia_oscura" || temNorm == "horror_cosmico" ||
+                temNorm == "terror_psicologico" || temNorm == "terror_espacial" ||
+                temNorm == "apocalipsis_zombi" || temNorm == "postapocaliptico" ||
+                genNorm == "soulslike" || genNorm == "survival_horror";
+
+            string etiqueta;
+            float mult;
+            string detalle;
+
+            switch (tono)
+            {
+                case TonoNarrativo.Comedia:
+                    if (clasifBase <= ClasificacionEdad.Mas10_InfantilFantasia)
+                    {
+                        etiqueta = "Sinergia Excelente (+10%)";
+                        mult = 1.10f;
+                        detalle = "El humor ligero potencia la accesibilidad para todo público.";
+                    }
+                    else if (clasifBase == ClasificacionEdad.Mas13_Adolescentes)
+                    {
+                        etiqueta = "Sinergia Buena (+4%)";
+                        mult = 1.04f;
+                        detalle = "El tono cómico suaviza la clasificación y amplía la audiencia.";
+                    }
+                    else if (clasifBase == ClasificacionEdad.Mas16_JovenesAccion)
+                    {
+                        etiqueta = "Sinergia Neutra (0%)";
+                        mult = 1.00f;
+                        detalle = "Humor ácido en una temática madura: suaviza la clasificación.";
+                    }
+                    else
+                    {
+                        etiqueta = "Contraste de Tono (-6%)";
+                        mult = 0.94f;
+                        detalle = "La comedia reduce el impacto de una temática originalmente +18.";
+                    }
+                    break;
+
+                case TonoNarrativo.Aventura:
+                    if (clasifBase == ClasificacionEdad.Mas10_InfantilFantasia || clasifBase == ClasificacionEdad.Mas13_Adolescentes)
+                    {
+                        etiqueta = "Sinergia Excelente (+10%)";
+                        mult = 1.10f;
+                        detalle = "El espíritu de aventura encaja a la perfección con esta clasificación.";
+                    }
+                    else if (clasifBase == ClasificacionEdad.TP_Todos || clasifBase == ClasificacionEdad.Mas16_JovenesAccion)
+                    {
+                        etiqueta = "Sinergia Buena (+4%)";
+                        mult = 1.04f;
+                        detalle = "Un enfoque aventurero equilibra acción y accesibilidad.";
+                    }
+                    else
+                    {
+                        etiqueta = "Sinergia Neutra (0%)";
+                        mult = 1.00f;
+                        detalle = "Suaviza ligeramente el enfoque +18 hacia una aventura +16.";
+                    }
+                    break;
+
+                case TonoNarrativo.Dramatico:
+                    if (clasifBase == ClasificacionEdad.Mas13_Adolescentes || clasifBase == ClasificacionEdad.Mas16_JovenesAccion)
+                    {
+                        etiqueta = "Sinergia Excelente (+10%)";
+                        mult = 1.10f;
+                        detalle = "El peso dramático eleva la profundidad narrativa y crítica.";
+                    }
+                    else if (clasifBase == ClasificacionEdad.Mas18_SoloAdultos)
+                    {
+                        etiqueta = "Sinergia Buena (+5%)";
+                        mult = 1.05f;
+                        detalle = "Aporta madurez emocional a una propuesta adulta.";
+                    }
+                    else if (clasifBase == ClasificacionEdad.Mas10_InfantilFantasia)
+                    {
+                        etiqueta = "Sinergia Neutra (0%)";
+                        mult = 1.00f;
+                        detalle = "El tono dramático eleva la clasificación hacia público juvenil.";
+                    }
+                    else
+                    {
+                        etiqueta = "Contraste de Tono (-5%)";
+                        mult = 0.95f;
+                        detalle = "Un tono dramático resulta denso para una temática base TP.";
+                    }
+                    break;
+
+                case TonoNarrativo.Oscuro:
+                    if (esBaseOscura)
+                    {
+                        etiqueta = "Sinergia Máxima (+12%)";
+                        mult = 1.12f;
+                        detalle = "Tono oscuro en sintonía total con temática/género maduro (+18).";
+                    }
+                    else if (clasifBase == ClasificacionEdad.Mas13_Adolescentes)
+                    {
+                        etiqueta = "Sinergia Buena (+5%)";
+                        mult = 1.05f;
+                        detalle = "Aporta un giro más crudo y eleva la clasificación a +16.";
+                    }
+                    else
+                    {
+                        etiqueta = "Contraste de Tono (-6%)";
+                        mult = 0.94f;
+                        detalle = "Un tono oscuro endurece la clasificación a +16 en una base ligera.";
+                    }
+                    break;
+
+                default:
+                    etiqueta = "Sinergia Neutra (0%)";
+                    mult = 1.00f;
+                    detalle = "Tono narrativo estándar.";
+                    break;
+            }
+
+            return new ResultadoSinergiaTono
+            {
+                tono = tono,
+                clasificacionBase = clasifBase,
+                clasificacionAjustada = clasifAjustada,
+                etiquetaSinergia = etiqueta,
+                multiplicadorCriticaTono = mult,
+                mensajeSinergia = detalle
+            };
         }
 
         /// <summary>

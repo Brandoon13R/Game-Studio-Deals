@@ -43,6 +43,7 @@ namespace GameStudioDeals.UI.Gameplay
             public string etiquetaClasificacionUI;
             public string subtituloClasificacion;
             public ResultadoEvaluacionContenido evaluacionContenidoEdad;
+            public ResultadoSinergiaTono sinergiaTonoEdad;
             public EscalaProduccion escalaProduccion;
             public string idEscalaProduccion;
             public string siglaEscalaProduccion;
@@ -339,10 +340,26 @@ namespace GameStudioDeals.UI.Gameplay
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
 
-            // 2. Asignar automáticamente la escala (Indie / AA / AAA) en ClasificacionesJuegos
+            // 2. Asignar automáticamente la escala (Indie / AA / AAA) y recalcular clasificación por edad según Tono Narrativo
+            ResultadoSinergiaTono sinergiaTono;
+            ClasificacionEdad clasifConTono;
             if (clasificacionesJuegos != null)
             {
                 clasificacionesJuegos.EvaluarYAsignarEscalaAutomatica(costoTotalUSD);
+                clasifConTono = clasificacionesJuegos.RecalcularClasificacionConTono(
+                    idTematicaActual,
+                    idGeneroActual,
+                    proyectoActualEnConfiguracion.historia.tonoNarrativo);
+                sinergiaTono = clasificacionesJuegos.SinergiaTonoActual;
+            }
+            else
+            {
+                clasifConTono = NivelContenido.EvaluarClasificacionConTono(
+                    idTematicaActual,
+                    idGeneroActual,
+                    proyectoActualEnConfiguracion.historia.tonoNarrativo,
+                    out _,
+                    out sinergiaTono);
             }
 
             ClasificacionesJuegos.DatosClasificacionEdad clasif = clasificacionesJuegos != null ? clasificacionesJuegos.DatosClasificacionActual : null;
@@ -375,17 +392,17 @@ namespace GameStudioDeals.UI.Gameplay
 
             proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
                 ? clasificacionesJuegos.ClasificacionRecomendada
-                : NivelContenido.EvaluarClasificacion(proyectoActualEnConfiguracion.idTematica, proyectoActualEnConfiguracion.idGenero);
+                : clasifConTono;
             proyectoActualEnConfiguracion.clasificacionEdad = clasif != null ? clasif.tipoClasificacion : proyectoActualEnConfiguracion.clasificacionEdadRecomendada;
             proyectoActualEnConfiguracion.idClasificacionEdad = clasif != null ? clasif.idClasificacion : "tp_todos";
-            proyectoActualEnConfiguracion.etiquetaClasificacionUI = clasif != null ? clasif.etiquetaUI : "TP (Todos)";
+            proyectoActualEnConfiguracion.etiquetaClasificacionUI = clasif != null ? clasif.etiquetaUI : FormatearEtiquetaClasificacionFallback(proyectoActualEnConfiguracion.clasificacionEdad);
             proyectoActualEnConfiguracion.subtituloClasificacion = clasif != null ? clasif.subtituloClaro : "Todo Público";
             proyectoActualEnConfiguracion.evaluacionContenidoEdad = clasificacionesJuegos != null
                 ? clasificacionesJuegos.EvaluacionContenidoActual
-                : NivelContenido.EvaluarAdecuacionSeleccion(
-                    proyectoActualEnConfiguracion.idTematica,
-                    proyectoActualEnConfiguracion.idGenero,
-                    proyectoActualEnConfiguracion.clasificacionEdad);
+                : NivelContenido.CompararConRecomendada(
+                    proyectoActualEnConfiguracion.clasificacionEdad,
+                    proyectoActualEnConfiguracion.clasificacionEdadRecomendada);
+            proyectoActualEnConfiguracion.sinergiaTonoEdad = sinergiaTono;
 
             proyectoActualEnConfiguracion.escalaProduccion = escala != null ? escala.tipoEscala : EscalaProduccion.Indie;
             proyectoActualEnConfiguracion.idEscalaProduccion = escala != null ? escala.idEscala : "indie";
@@ -432,6 +449,7 @@ namespace GameStudioDeals.UI.Gameplay
                 etiquetaClasificacionUI = proyectoActualEnConfiguracion.etiquetaClasificacionUI,
                 subtituloClasificacion = proyectoActualEnConfiguracion.subtituloClasificacion,
                 evaluacionContenidoEdad = proyectoActualEnConfiguracion.evaluacionContenidoEdad,
+                sinergiaTonoEdad = proyectoActualEnConfiguracion.sinergiaTonoEdad,
                 escalaProduccion = proyectoActualEnConfiguracion.escalaProduccion,
                 idEscalaProduccion = proyectoActualEnConfiguracion.idEscalaProduccion,
                 siglaEscalaProduccion = proyectoActualEnConfiguracion.siglaEscalaProduccion,
@@ -440,9 +458,14 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     sinopsis = proyectoActualEnConfiguracion.historia.sinopsis,
                     epoca = proyectoActualEnConfiguracion.historia.epoca,
+                    tonoNarrativo = proyectoActualEnConfiguracion.historia.tonoNarrativo,
                     personajes = proyectoActualEnConfiguracion.historia.personajes,
                     cantidadProtagonistas = proyectoActualEnConfiguracion.historia.cantidadProtagonistas,
                     cantidadVillanos = proyectoActualEnConfiguracion.historia.cantidadVillanos,
+                    sistemaDialogos = proyectoActualEnConfiguracion.historia.sistemaDialogos,
+                    activarCompanerosNPC = proyectoActualEnConfiguracion.historia.activarCompanerosNPC,
+                    tipoCompanerosNPC = proyectoActualEnConfiguracion.historia.tipoCompanerosNPC,
+                    cantidadAliados = proyectoActualEnConfiguracion.historia.cantidadAliados,
                     duracion = proyectoActualEnConfiguracion.historia.duracion,
                     cinematicas = proyectoActualEnConfiguracion.historia.cinematicas,
                     activarMultiplesFinales = proyectoActualEnConfiguracion.historia.activarMultiplesFinales,
@@ -508,5 +531,14 @@ namespace GameStudioDeals.UI.Gameplay
 
             return null;
         }
+
+        private static string FormatearEtiquetaClasificacionFallback(ClasificacionEdad tipo) => tipo switch
+        {
+            ClasificacionEdad.Mas10_InfantilFantasia => "+10",
+            ClasificacionEdad.Mas13_Adolescentes => "+13",
+            ClasificacionEdad.Mas16_JovenesAccion => "+16",
+            ClasificacionEdad.Mas18_SoloAdultos => "+18",
+            _ => "TP (Todos)"
+        };
     }
 }

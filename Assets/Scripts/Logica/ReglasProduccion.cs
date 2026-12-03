@@ -41,6 +41,27 @@ namespace GameStudioDeals.UI.Gameplay
         PreRenderizadasAAA = 4
     }
 
+    public enum TonoNarrativo
+    {
+        Comedia = 0,
+        Aventura = 1,
+        Dramatico = 2,
+        Oscuro = 3
+    }
+
+    public enum SistemaDialogos
+    {
+        GuionLineal = 0,
+        OpcionesSimples = 1,
+        ArbolConsecuencias = 2
+    }
+
+    public enum TipoCompanerosNPC
+    {
+        AliadosBasicos = 0,
+        EscuadronHistoriasPropias = 1
+    }
+
     public enum NivelCalidadGrafica
     {
         Desactivado = 0,
@@ -56,9 +77,14 @@ namespace GameStudioDeals.UI.Gameplay
         [TextArea(2, 4)]
         public string sinopsis = "";
         public EpocaHistoria epoca = EpocaHistoria.Contemporanea;
+        public TonoNarrativo tonoNarrativo = TonoNarrativo.Aventura;
         public NivelPersonajes personajes = NivelPersonajes.Basicos;
         [Range(1, 5)] public int cantidadProtagonistas = 1;
         [Range(0, 3)] public int cantidadVillanos = 1;
+        public SistemaDialogos sistemaDialogos = SistemaDialogos.GuionLineal;
+        public bool activarCompanerosNPC = false;
+        public TipoCompanerosNPC tipoCompanerosNPC = TipoCompanerosNPC.AliadosBasicos;
+        [Range(1, 4)] public int cantidadAliados = 1;
         public DuracionCampana duracion = DuracionCampana.Corta_2a5h;
         public NivelCinematicas cinematicas = NivelCinematicas.DialogosTexto;
         public bool activarMultiplesFinales = false;
@@ -156,6 +182,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 historia.cantidadProtagonistas = Mathf.Clamp(historia.cantidadProtagonistas, 1, 5);
                 historia.cantidadVillanos = Mathf.Clamp(historia.cantidadVillanos, 0, 3);
+                historia.cantidadAliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
                 historia.cantidadFinalesAlternos = Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4);
                 historia.cantidadMisionesSecundarias = Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30);
                 if (historia.personajes > perfil.maxPersonajes) historia.personajes = perfil.maxPersonajes;
@@ -195,6 +222,24 @@ namespace GameStudioDeals.UI.Gameplay
             total += Mathf.Max(0, historia.cantidadProtagonistas - 1) * 180_000f;
             total += Mathf.Max(0, historia.cantidadVillanos) * 150_000f;
 
+            // Sistema de diálogos
+            total += historia.sistemaDialogos switch
+            {
+                SistemaDialogos.OpcionesSimples => 220_000f,
+                SistemaDialogos.ArbolConsecuencias => 1_100_000f,
+                _ => 0f
+            };
+
+            // Compañeros / NPCs (si está desactivado, solo protagonista = $0 extra)
+            if (historia.activarCompanerosNPC)
+            {
+                int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
+                float costoPorAliado = historia.tipoCompanerosNPC == TipoCompanerosNPC.EscuadronHistoriasPropias
+                    ? 480_000f
+                    : 140_000f;
+                total += aliados * costoPorAliado;
+            }
+
             total += historia.duracion switch
             {
                 DuracionCampana.Corta_2a5h => 180_000f,
@@ -232,6 +277,19 @@ namespace GameStudioDeals.UI.Gameplay
             semanas += (int)historia.personajes * 2;
             semanas += Mathf.Max(0, historia.cantidadProtagonistas - 1);
             semanas += Mathf.Max(0, historia.cantidadVillanos);
+            semanas += historia.sistemaDialogos switch
+            {
+                SistemaDialogos.OpcionesSimples => 2,
+                SistemaDialogos.ArbolConsecuencias => 5,
+                _ => 0
+            };
+            if (historia.activarCompanerosNPC)
+            {
+                int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
+                semanas += historia.tipoCompanerosNPC == TipoCompanerosNPC.EscuadronHistoriasPropias
+                    ? aliados * 2
+                    : aliados;
+            }
             semanas += (int)historia.duracion * 4;
             semanas += (int)historia.cinematicas * 3;
             if (historia.activarMultiplesFinales)

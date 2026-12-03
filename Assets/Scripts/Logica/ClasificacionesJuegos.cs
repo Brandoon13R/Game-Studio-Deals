@@ -196,6 +196,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private ClasificacionEdad clasificacionSeleccionada = ClasificacionEdad.TP_Todos;
         [SerializeField] private EscalaProduccion escalaSeleccionada = EscalaProduccion.Indie;
         [SerializeField] private ResultadoEvaluacionContenido evaluacionContenidoActual;
+        [SerializeField] private ResultadoSinergiaTono sinergiaTonoActual;
 
         [Header("Referencias a Módulos de Lógica")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
@@ -224,6 +225,7 @@ namespace GameStudioDeals.UI.Gameplay
             _datosEscalaActual ?? ObtenerDatosEscala(escalaSeleccionada);
 
         public ResultadoEvaluacionContenido EvaluacionContenidoActual => evaluacionContenidoActual;
+        public ResultadoSinergiaTono SinergiaTonoActual => sinergiaTonoActual;
         public EstadoAdecuacionClasificacion EstadoAdecuacionActual => evaluacionContenidoActual.estadoAdecuacion;
         public bool EsClasificacionOptima => evaluacionContenidoActual.EsOptima;
         public bool TienePenalizacionPorCensura => evaluacionContenidoActual.EsMenorALaRecomendada;
@@ -396,6 +398,24 @@ namespace GameStudioDeals.UI.Gameplay
             _datosClasificacionRecomendada = ObtenerDatosClasificacion(clasificacionRecomendada);
 
             // Preseleccionar automáticamente la clasificación sugerida
+            SeleccionarClasificacionEdad(clasificacionRecomendada);
+            return clasificacionRecomendada;
+        }
+
+        /// <summary>
+        /// Recalcula la clasificación por edad integrando el Tono Narrativo elegido en Historia y Narrativa,
+        /// actualizando la clasificación sugerida, la seleccionada y la sinergia Tono/Edad.
+        /// </summary>
+        public ClasificacionEdad RecalcularClasificacionConTono(string idTematica, string idGenero, TonoNarrativo tono)
+        {
+            clasificacionRecomendada = NivelContenido.EvaluarClasificacionConTono(
+                idTematica,
+                idGenero,
+                tono,
+                out _fueExcepcionExactaRecomendada,
+                out sinergiaTonoActual);
+
+            _datosClasificacionRecomendada = ObtenerDatosClasificacion(clasificacionRecomendada);
             SeleccionarClasificacionEdad(clasificacionRecomendada);
             return clasificacionRecomendada;
         }

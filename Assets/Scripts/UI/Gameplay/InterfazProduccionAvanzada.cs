@@ -89,9 +89,17 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _placeholderSinopsis;
         private TextMeshProUGUI _etiquetaSinopsis;
         private FilaSelectorUI _filaEpoca;
+        private FilaSelectorUI _filaTonoNarrativo;
+        private Image _bgInfoTonoEdad;
+        private TextMeshProUGUI _txtInfoTonoEdad;
         private FilaSelectorUI _filaPersonajes;
         private FilaSelectorUI _filaProtagonistas;
         private FilaSelectorUI _filaVillanos;
+        private FilaSelectorUI _filaSistemaDialogos;
+        private FilaSwitchUI _switchCompanerosNPC;
+        private GameObject _filaOpcionesCompanerosObj;
+        private FilaSelectorUI _filaTipoCompaneros;
+        private FilaSelectorUI _filaCantidadAliados;
         private FilaSelectorUI _filaDuracion;
         private FilaSelectorUI _filaCinematicas;
         private FilaSwitchUI _switchMultiplesFinales;
@@ -519,11 +527,31 @@ namespace GameStudioDeals.UI.Gameplay
                     logicaVideoJuegos.ProyectoActualEnConfiguracion.historia.sinopsis = texto;
             });
 
-            CrearFilaDosColumnas(_panelesHistoria[0].transform, "Fila_Hist1_Epoca", out Transform h1Izq, out _);
+            CrearFilaDosColumnas(_panelesHistoria[0].transform, "Fila_Hist1_EpocaYTono", out Transform h1Izq, out Transform h1Der);
             _filaEpoca = CrearFilaSelector(h1Izq, "Época / Ambientación",
                 () => CambiarEpoca(-1), () => CambiarEpoca(1));
+            _filaTonoNarrativo = CrearFilaSelector(h1Der, "Tono Narrativo",
+                () => CambiarTonoNarrativo(-1), () => CambiarTonoNarrativo(1));
 
-            // Sub-pestaña 2: Personajes en 2 columnas (Fila 1: Profundidad | Protagonistas; Fila 2: Villanos | libre)
+            // Franja informativa en vivo: Clasificación por Edad y Sinergia del Tono Narrativo
+            GameObject infoTonoObj = new GameObject("InfoTonoYClasificacion", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            infoTonoObj.transform.SetParent(_panelesHistoria[0].transform, false);
+            LayoutElement infoTonoLe = infoTonoObj.GetComponent<LayoutElement>();
+            infoTonoLe.preferredHeight = 42f;
+            infoTonoLe.minHeight = 42f;
+            infoTonoLe.flexibleHeight = 0f;
+            _bgInfoTonoEdad = infoTonoObj.GetComponent<Image>();
+            _bgInfoTonoEdad.raycastTarget = false;
+
+            _txtInfoTonoEdad = CrearTexto(infoTonoObj.transform, "TxtInfoTonoEdad", "", 12f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            _txtInfoTonoEdad.textWrappingMode = TextWrappingModes.Normal;
+            RectTransform infoTxtRt = _txtInfoTonoEdad.rectTransform;
+            infoTxtRt.anchorMin = Vector2.zero;
+            infoTxtRt.anchorMax = Vector2.one;
+            infoTxtRt.offsetMin = new Vector2(14f, 4f);
+            infoTxtRt.offsetMax = new Vector2(-14f, -4f);
+
+            // Sub-pestaña 2: Personajes, Diálogos y Compañeros / NPCs en 2 columnas
             _panelesHistoria[1] = CrearSubPanelVertical(parent, "Hist_Sub2_Personajes");
             CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila1", out Transform h2R1Izq, out Transform h2R1Der);
             _filaPersonajes = CrearFilaSelector(h2R1Izq, "Profundidad de Personajes",
@@ -531,9 +559,20 @@ namespace GameStudioDeals.UI.Gameplay
             _filaProtagonistas = CrearFilaSelector(h2R1Der, "Cantidad de Protagonistas (1 - 5)",
                 () => CambiarProtagonistas(-1), () => CambiarProtagonistas(1));
 
-            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila2", out Transform h2R2Izq, out _);
+            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila2", out Transform h2R2Izq, out Transform h2R2Der);
             _filaVillanos = CrearFilaSelector(h2R2Izq, "Villanos Principales",
                 () => CambiarVillanos(-1), () => CambiarVillanos(1));
+            _filaSistemaDialogos = CrearFilaSelector(h2R2Der, "Sistema de Diálogos",
+                () => CambiarSistemaDialogos(-1), () => CambiarSistemaDialogos(1));
+
+            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila3", out Transform h2R3Izq, out _);
+            _switchCompanerosNPC = CrearFilaSwitch(h2R3Izq, "Compañeros / NPCs", ToggleCompanerosNPC);
+
+            _filaOpcionesCompanerosObj = CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_CompanerosDetalles", out Transform h2R4Izq, out Transform h2R4Der);
+            _filaTipoCompaneros = CrearFilaSelector(h2R4Izq, "Tipo de Compañeros",
+                () => CambiarTipoCompaneros(-1), () => CambiarTipoCompaneros(1));
+            _filaCantidadAliados = CrearFilaSelector(h2R4Der, "Cantidad de Aliados (1 - 4)",
+                () => CambiarCantidadAliados(-1), () => CambiarCantidadAliados(1));
 
             // Sub-pestaña 3: Fila 1 (Duración | Cinemáticas) + Fila 2 (Múltiples Finales + Finales Alternos | Misiones Secundarias)
             _panelesHistoria[2] = CrearSubPanelVertical(parent, "Hist_Sub3_CampanaCinematicas");
@@ -769,6 +808,15 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        private void CambiarTonoNarrativo(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            int count = Enum.GetValues(typeof(TonoNarrativo)).Length;
+            h.tonoNarrativo = (TonoNarrativo)(((int)h.tonoNarrativo + delta + count) % count);
+            RefrescarDatosYVisual();
+        }
+
         private void CambiarPersonajes(int delta)
         {
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
@@ -791,6 +839,41 @@ namespace GameStudioDeals.UI.Gameplay
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.cantidadVillanos = Mathf.Clamp(h.cantidadVillanos + delta, 0, 3);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarSistemaDialogos(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            int max = Enum.GetValues(typeof(SistemaDialogos)).Length - 1;
+            h.sistemaDialogos = (SistemaDialogos)Mathf.Clamp((int)h.sistemaDialogos + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleCompanerosNPC()
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            h.activarCompanerosNPC = !h.activarCompanerosNPC;
+            h.cantidadAliados = Mathf.Clamp(h.cantidadAliados, 1, 4);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarTipoCompaneros(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            int count = Enum.GetValues(typeof(TipoCompanerosNPC)).Length;
+            h.tipoCompanerosNPC = (TipoCompanerosNPC)(((int)h.tipoCompanerosNPC + delta + count) % count);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarCantidadAliados(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            h.cantidadAliados = Mathf.Clamp(h.cantidadAliados + delta, 1, 4);
             RefrescarDatosYVisual();
         }
 
@@ -893,15 +976,38 @@ namespace GameStudioDeals.UI.Gameplay
             var h = datos.historia;
             var g = datos.calidadGrafica;
 
-            _subtituloHeaderText.text = $"{datos.nombreVideojuego}  •  {datos.nombreTematica}  •  {datos.nombreGenero}  •  {datos.nombreDimension}";
+            _subtituloHeaderText.text = $"{datos.nombreVideojuego}  •  {datos.nombreTematica}  •  {datos.nombreGenero}  •  {datos.nombreDimension}  •  Clasif: {datos.etiquetaClasificacionUI}";
             RefrescarAvisoReglas();
 
             // Historia
             if (_inputSinopsis != null) _inputSinopsis.SetTextWithoutNotify(h.sinopsis ?? "");
             _filaEpoca.etiquetaValor.text = FormatearEpoca(h.epoca);
+            _filaTonoNarrativo.etiquetaValor.text = FormatearTonoNarrativo(h.tonoNarrativo);
+            if (_txtInfoTonoEdad != null)
+            {
+                var st = datos.sinergiaTonoEdad;
+                string etiquetaSin = string.IsNullOrEmpty(st.etiquetaSinergia) ? "Sinergia Neutra" : st.etiquetaSinergia;
+                string descSin = string.IsNullOrEmpty(st.mensajeSinergia) ? "" : $" — {st.mensajeSinergia}";
+                _txtInfoTonoEdad.text = $"<b>Clasificación por Edad: {datos.etiquetaClasificacionUI}</b>  •  {etiquetaSin}{descSin}";
+            }
+
             ActualizarFilaConLimite(_filaPersonajes, FormatearPersonajes(h.personajes), (int)h.personajes, 0, (int)perfil.maxPersonajes);
             ActualizarFilaConLimite(_filaProtagonistas, $"{h.cantidadProtagonistas} Protagonista{(h.cantidadProtagonistas > 1 ? "s" : "")}", h.cantidadProtagonistas, 1, 5);
             ActualizarFilaConLimite(_filaVillanos, FormatearVillanos(h.cantidadVillanos), h.cantidadVillanos, 0, 3);
+            ActualizarFilaConLimite(_filaSistemaDialogos, FormatearSistemaDialogos(h.sistemaDialogos), (int)h.sistemaDialogos, 0, 2);
+
+            _switchCompanerosNPC.estadoActivo = h.activarCompanerosNPC;
+            _switchCompanerosNPC.textoSwitch.text = h.activarCompanerosNPC ? "ACTIVADO" : "DESACTIVADO (SOLO PROTAGONISTA)";
+            if (_filaOpcionesCompanerosObj != null)
+            {
+                _filaOpcionesCompanerosObj.SetActive(h.activarCompanerosNPC);
+            }
+            _filaTipoCompaneros.etiquetaValor.text = FormatearTipoCompaneros(h.tipoCompanerosNPC);
+            ActualizarFilaConLimite(_filaCantidadAliados, FormatearCantidadAliados(h.cantidadAliados), h.cantidadAliados, 1, 4);
+            if (_panelesHistoria[1] != null && _panelesHistoria[1].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[1].GetComponent<RectTransform>());
+            }
             ActualizarFilaConLimite(_filaDuracion, FormatearDuracion(h.duracion), (int)h.duracion, 0, (int)perfil.maxDuracion);
             ActualizarFilaConLimite(_filaCinematicas, FormatearCinematicas(h.cinematicas), (int)h.cinematicas, 0, (int)perfil.maxCinematicas);
 
@@ -1008,11 +1114,21 @@ namespace GameStudioDeals.UI.Gameplay
                     activa ? p.paginationActiveText : p.cardUnlockedTitleText);
             }
 
-            // Sinopsis
+            // Sinopsis + Info Tono/Clasificación
             _etiquetaSinopsis.color = p.headerSubtitleColor;
             _bgInputSinopsis.color = p.isCoffeeCreamTheme ? new Color32(252, 244, 234, 255) : new Color32(15, 24, 40, 255);
             _txtInputSinopsis.color = p.cardUnlockedTitleText;
             _placeholderSinopsis.color = new Color(p.cardUnlockedDescText.r, p.cardUnlockedDescText.g, p.cardUnlockedDescText.b, 0.65f);
+            if (_bgInfoTonoEdad != null)
+            {
+                _bgInfoTonoEdad.color = p.isCoffeeCreamTheme
+                    ? new Color(0.22f, 0.14f, 0.09f, 0.09f)
+                    : new Color(0.03f, 0.06f, 0.12f, 0.55f);
+            }
+            if (_txtInfoTonoEdad != null)
+            {
+                _txtInfoTonoEdad.color = p.cardUnlockedTitleText;
+            }
 
             // Filas selectores
             for (int i = 0; i < _todasLasFilas.Count; i++)
@@ -1113,6 +1229,35 @@ namespace GameStudioDeals.UI.Gameplay
             EpocaHistoria.Futurista => "Futurista",
             _ => "Contemporánea"
         };
+
+        private static string FormatearTonoNarrativo(TonoNarrativo t) => t switch
+        {
+            TonoNarrativo.Comedia => "Comedia",
+            TonoNarrativo.Aventura => "Aventura",
+            TonoNarrativo.Dramatico => "Dramático",
+            TonoNarrativo.Oscuro => "Oscuro",
+            _ => "Aventura"
+        };
+
+        private static string FormatearSistemaDialogos(SistemaDialogos d) => d switch
+        {
+            SistemaDialogos.GuionLineal => "Guion Lineal",
+            SistemaDialogos.OpcionesSimples => "Opciones Simples (+$220K)",
+            SistemaDialogos.ArbolConsecuencias => "Árbol con Consecuencias (+$1.1M)",
+            _ => "Guion Lineal"
+        };
+
+        private static string FormatearTipoCompaneros(TipoCompanerosNPC tipo) => tipo switch
+        {
+            TipoCompanerosNPC.EscuadronHistoriasPropias => "Escuadrón con Historias Propias",
+            _ => "Aliados Básicos"
+        };
+
+        private static string FormatearCantidadAliados(int cantidad)
+        {
+            int clamped = Mathf.Clamp(cantidad, 1, 4);
+            return clamped == 1 ? "1 Aliado" : $"{clamped} Aliados";
+        }
 
         private static string FormatearPersonajes(NivelPersonajes n) => n switch
         {
