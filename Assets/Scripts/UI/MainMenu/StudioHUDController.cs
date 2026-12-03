@@ -207,6 +207,34 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
+        /// Suma puntos de investigación al estudio (ej. al firmar una exclusividad) y actualiza el HUD superior.
+        /// </summary>
+        public void SumarPuntosInvestigacion(int cantidadPuntos)
+        {
+            if (cantidadPuntos <= 0)
+            {
+                return;
+            }
+
+            _currentResearchPoints += cantidadPuntos;
+            RefreshTopBarMetrics();
+        }
+
+        /// <summary>
+        /// Suma fondos en USD al capital del estudio (ej. pago por contrato de exclusividad) y actualiza el HUD superior.
+        /// </summary>
+        public void SumarDinero(long cantidadUSD)
+        {
+            if (cantidadUSD <= 0)
+            {
+                return;
+            }
+
+            _currentMoneyMxn += cantidadUSD;
+            RefreshTopBarMetrics();
+        }
+
+        /// <summary>
         /// Sets the top-center project indicator to idle ("Sin proyecto", "0%" and empty progress bar).
         /// </summary>
         public void SetNoActiveProject()

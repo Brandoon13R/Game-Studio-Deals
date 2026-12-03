@@ -44,6 +44,9 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Personal & Contratación (Ojeadores)")]
         [SerializeField] private InterfazEmpleados interfazEmpleados;
 
+        [Header("Exclusividades & Contratos")]
+        [SerializeField] private InterfazExclusividades interfazExclusividades;
+
         [Header("Guardar Partida & Menú 3 Rayas")]
         [SerializeField] private GuardarPartida guardarPartida;
 
@@ -129,6 +132,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEmpleados == null)
             {
                 interfazEmpleados = GetComponent<InterfazEmpleados>() ?? FindAnyObjectByType<InterfazEmpleados>();
+            }
+            if (interfazExclusividades == null)
+            {
+                interfazExclusividades = GetComponent<InterfazExclusividades>() ?? FindAnyObjectByType<InterfazExclusividades>();
             }
             if (guardarPartida == null)
             {
@@ -539,8 +546,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (exclusivesActionButton != null)
             {
                 exclusivesActionButton.onClick.RemoveAllListeners();
-                exclusivesActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Exclusividades", "Negocia contratos de exclusividad temporal o total con fabricantes de consolas y distribuidoras globales (2000 - 2026)."));
+                exclusivesActionButton.onClick.AddListener(OnExclusivesActionButtonClicked);
             }
 
             if (statsActionButton != null)
@@ -580,6 +586,10 @@ namespace GameStudioDeals.UI.Gameplay
         public void OnStaffActionButtonClicked()
         {
             CloseFeatureModal();
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
+            }
             if (guardarPartida != null)
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
@@ -598,12 +608,41 @@ namespace GameStudioDeals.UI.Gameplay
             interfazEmpleados.AbrirInterfazEmpleados(fuente);
         }
 
+        public void OnExclusivesActionButtonClicked()
+        {
+            CloseFeatureModal();
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
+
+            if (interfazExclusividades == null)
+            {
+                interfazExclusividades = GetComponent<InterfazExclusividades>() ?? FindAnyObjectByType<InterfazExclusividades>();
+            }
+            if (interfazExclusividades == null)
+            {
+                interfazExclusividades = gameObject.AddComponent<InterfazExclusividades>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazExclusividades.AbrirInterfazExclusividades(fuente);
+        }
+
         public void OnNewGameActionButtonClicked()
         {
             CloseFeatureModal();
             if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
             }
             if (guardarPartida != null)
             {
@@ -629,6 +668,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
             }
             if (guardarPartida != null)
             {
@@ -689,6 +732,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (!isGameplayActive && interfazEmpleados != null && interfazEmpleados.EstaAbierto)
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (!isGameplayActive && interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
             }
             if (redundantBottomFooterBand != null)
             {

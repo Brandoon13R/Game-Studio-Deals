@@ -9623,43 +9623,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 159594815}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!84 &161138325
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: OfficeTurntable_TransparentRT
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 1024
-  m_Height: 700
-  m_AntiAliasing: 4
-  m_MipCount: -1
-  m_DepthStencilFormat: 94
-  m_ColorFormat: 4
-  m_MipMap: 0
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 1
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1 &163297942
 GameObject:
   m_ObjectHideFlags: 0
@@ -11537,7 +11500,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 4294967295
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 161138325}
+  m_TargetTexture: {fileID: 775153948}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 0
@@ -47114,6 +47077,43 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 774040118}
   m_CullTransparentMesh: 1
+--- !u!84 &775153948
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: OfficeTurntable_TransparentRT
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 700
+  m_AntiAliasing: 4
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 0
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1 &775505595
 GameObject:
   m_ObjectHideFlags: 0
@@ -107036,6 +107036,8 @@ GameObject:
   - component: {fileID: 1700195851}
   - component: {fileID: 1700195853}
   - component: {fileID: 1700195852}
+  - component: {fileID: 1700195855}
+  - component: {fileID: 1700195854}
   m_Layer: 0
   m_Name: MainMenuCanvas
   m_TagString: Untagged
@@ -107902,6 +107904,7 @@ MonoBehaviour:
   studioHudController: {fileID: 1700195841}
   tematicasJuegos: {fileID: 1700195845}
   interfazEmpleados: {fileID: 1700195852}
+  interfazExclusividades: {fileID: 1700195854}
   guardarPartida: {fileID: 0}
   topBarEvenBlockImages:
   - {fileID: 2093102269}
@@ -109377,6 +109380,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameStudioDeals.UI.Gameplay.Empleados
   candidatosDisponibles: []
   personalContratado: []
+--- !u!114 &1700195854
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700195831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a40ea0cb7844e14d911cbc74cea9987, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameStudioDeals.UI.Gameplay.InterfazExclusividades
+  logicaExclusividad: {fileID: 1700195855}
+  themeController: {fileID: 1700195839}
+  fuenteBold: {fileID: 11400000, guid: 8114a109de217494aa1c1f412d13218a, type: 2}
+  fuenteRegular: {fileID: 11400000, guid: 8dfcd037cc1a1f6438a1d2a5bd7cf829, type: 2}
+  spriteTarjetaRedondeada: {fileID: 21300000, guid: a8e39ea3aa1a05c4d9f390b33ee280e6, type: 3}
+--- !u!114 &1700195855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700195831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23af1295569224479d67f62f56b435a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameStudioDeals.UI.Gameplay.Exclusividad
+  exclusividadDisponibles: []
+  exclusividadFirmadas: []
+  conflictosAcumulados: 0
+  studioHudController: {fileID: 1700195841}
 --- !u!1 &1700279909
 GameObject:
   m_ObjectHideFlags: 0
@@ -122381,7 +122417,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 161138325}
+  m_Texture: {fileID: 775153948}
   m_UVRect:
     serializedVersion: 2
     x: 0
