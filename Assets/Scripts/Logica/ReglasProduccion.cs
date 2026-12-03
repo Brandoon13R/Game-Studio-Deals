@@ -59,7 +59,23 @@ namespace GameStudioDeals.UI.Gameplay
     public enum TipoCompanerosNPC
     {
         AliadosBasicos = 0,
-        EscuadronHistoriasPropias = 1
+        CompanerosConDialogo = 1,
+        EscuadronHistoriasPropias = 2,
+        SistemaAfinidadRelaciones = 3
+    }
+
+    public enum NivelAnimaciones
+    {
+        Basicas = 0,
+        HechasAMano = 1,
+        CapturaMovimiento = 2
+    }
+
+    public enum NivelExpresionesFaciales
+    {
+        Basicas = 0,
+        DetalladasAMano = 1,
+        CapturaFacial3D = 2
     }
 
     public enum NivelCalidadGrafica
@@ -99,8 +115,12 @@ namespace GameStudioDeals.UI.Gameplay
         public NivelCalidadGrafica iluminacion = NivelCalidadGrafica.Basico;
         public bool activarSombras = true;
         public NivelCalidadGrafica sombras = NivelCalidadGrafica.Basico;
+        public NivelCalidadGrafica efectosVisuales = NivelCalidadGrafica.Basico;
         public NivelCalidadGrafica fisica = NivelCalidadGrafica.Basico;
         public NivelCalidadGrafica destruccion = NivelCalidadGrafica.Desactivado;
+        public NivelAnimaciones animaciones = NivelAnimaciones.Basicas;
+        public bool activarExpresionesFaciales = false;
+        public NivelExpresionesFaciales expresionesFaciales = NivelExpresionesFaciales.Basicas;
         public bool activarAgua = false;
         public NivelCalidadGrafica agua = NivelCalidadGrafica.Basico;
         public NivelCalidadGrafica reflejos = NivelCalidadGrafica.Desactivado;
@@ -122,6 +142,7 @@ namespace GameStudioDeals.UI.Gameplay
         public NivelCalidadGrafica maxTexturas = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxIluminacion = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxSombras = NivelCalidadGrafica.Ultra;
+        public NivelCalidadGrafica maxEfectosVisuales = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxFisica = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxDestruccion = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxAgua = NivelCalidadGrafica.Ultra;
@@ -195,6 +216,8 @@ namespace GameStudioDeals.UI.Gameplay
                 if (graficos.texturas > perfil.maxTexturas) graficos.texturas = perfil.maxTexturas;
                 if (graficos.iluminacion > perfil.maxIluminacion) graficos.iluminacion = perfil.maxIluminacion;
                 if (graficos.sombras > perfil.maxSombras) graficos.sombras = perfil.maxSombras;
+                if (graficos.efectosVisuales < NivelCalidadGrafica.Basico) graficos.efectosVisuales = NivelCalidadGrafica.Basico;
+                if (graficos.efectosVisuales > perfil.maxEfectosVisuales) graficos.efectosVisuales = perfil.maxEfectosVisuales;
                 if (graficos.fisica > perfil.maxFisica) graficos.fisica = perfil.maxFisica;
                 if (graficos.destruccion > perfil.maxDestruccion) graficos.destruccion = perfil.maxDestruccion;
                 if (graficos.agua > perfil.maxAgua) graficos.agua = perfil.maxAgua;
@@ -234,9 +257,13 @@ namespace GameStudioDeals.UI.Gameplay
             if (historia.activarCompanerosNPC)
             {
                 int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
-                float costoPorAliado = historia.tipoCompanerosNPC == TipoCompanerosNPC.EscuadronHistoriasPropias
-                    ? 480_000f
-                    : 140_000f;
+                float costoPorAliado = historia.tipoCompanerosNPC switch
+                {
+                    TipoCompanerosNPC.CompanerosConDialogo => 280_000f,
+                    TipoCompanerosNPC.EscuadronHistoriasPropias => 520_000f,
+                    TipoCompanerosNPC.SistemaAfinidadRelaciones => 850_000f,
+                    _ => 140_000f
+                };
                 total += aliados * costoPorAliado;
             }
 
@@ -286,9 +313,13 @@ namespace GameStudioDeals.UI.Gameplay
             if (historia.activarCompanerosNPC)
             {
                 int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
-                semanas += historia.tipoCompanerosNPC == TipoCompanerosNPC.EscuadronHistoriasPropias
-                    ? aliados * 2
-                    : aliados;
+                semanas += historia.tipoCompanerosNPC switch
+                {
+                    TipoCompanerosNPC.CompanerosConDialogo => aliados + 1,
+                    TipoCompanerosNPC.EscuadronHistoriasPropias => aliados * 2,
+                    TipoCompanerosNPC.SistemaAfinidadRelaciones => aliados * 3,
+                    _ => aliados
+                };
             }
             semanas += (int)historia.duracion * 4;
             semanas += (int)historia.cinematicas * 3;
@@ -314,8 +345,24 @@ namespace GameStudioDeals.UI.Gameplay
             total += CostoNivelGrafico(graficos.texturas, 1.2f);
             total += CostoNivelGrafico(graficos.iluminacion, 1.0f);
             if (graficos.activarSombras) total += CostoNivelGrafico(graficos.sombras, 0.9f);
+            total += CostoNivelGrafico(graficos.efectosVisuales, 1.15f);
             total += CostoNivelGrafico(graficos.fisica, 1.3f);
             total += CostoNivelGrafico(graficos.destruccion, 1.5f);
+            total += graficos.animaciones switch
+            {
+                NivelAnimaciones.HechasAMano => 850_000f,
+                NivelAnimaciones.CapturaMovimiento => 4_200_000f,
+                _ => 120_000f
+            };
+            if (graficos.activarExpresionesFaciales)
+            {
+                total += graficos.expresionesFaciales switch
+                {
+                    NivelExpresionesFaciales.DetalladasAMano => 1_100_000f,
+                    NivelExpresionesFaciales.CapturaFacial3D => 4_800_000f,
+                    _ => 180_000f
+                };
+            }
             if (graficos.activarAgua) total += CostoNivelGrafico(graficos.agua, 1.1f);
             total += CostoNivelGrafico(graficos.reflejos, 1.4f);
             total += CostoNivelGrafico(graficos.clima, 0.8f);
@@ -330,13 +377,34 @@ namespace GameStudioDeals.UI.Gameplay
                 (int)graficos.texturas +
                 (int)graficos.iluminacion +
                 (graficos.activarSombras ? (int)graficos.sombras : 0) +
+                (int)graficos.efectosVisuales +
                 (int)graficos.fisica +
                 (int)graficos.destruccion +
                 (graficos.activarAgua ? (int)graficos.agua : 0) +
                 (int)graficos.reflejos +
                 (int)graficos.clima;
 
-            return Mathf.RoundToInt(sumaNiveles * 1.4f);
+            int semanasBase = Mathf.RoundToInt(sumaNiveles * 1.4f);
+
+            int semanasAnimaciones = graficos.animaciones switch
+            {
+                NivelAnimaciones.HechasAMano => 5,
+                NivelAnimaciones.CapturaMovimiento => 9,
+                _ => 2
+            };
+
+            int semanasFaciales = 0;
+            if (graficos.activarExpresionesFaciales)
+            {
+                semanasFaciales = graficos.expresionesFaciales switch
+                {
+                    NivelExpresionesFaciales.DetalladasAMano => 5,
+                    NivelExpresionesFaciales.CapturaFacial3D => 9,
+                    _ => 2
+                };
+            }
+
+            return semanasBase + semanasAnimaciones + semanasFaciales;
         }
 
         private static float CostoNivelGrafico(NivelCalidadGrafica nivel, float multiplicador)
