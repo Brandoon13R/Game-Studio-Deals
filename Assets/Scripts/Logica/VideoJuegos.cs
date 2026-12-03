@@ -444,7 +444,10 @@ namespace GameStudioDeals.UI.Gameplay
                     cantidadProtagonistas = proyectoActualEnConfiguracion.historia.cantidadProtagonistas,
                     cantidadVillanos = proyectoActualEnConfiguracion.historia.cantidadVillanos,
                     duracion = proyectoActualEnConfiguracion.historia.duracion,
-                    cinematicas = proyectoActualEnConfiguracion.historia.cinematicas
+                    cinematicas = proyectoActualEnConfiguracion.historia.cinematicas,
+                    activarMultiplesFinales = proyectoActualEnConfiguracion.historia.activarMultiplesFinales,
+                    cantidadFinalesAlternos = proyectoActualEnConfiguracion.historia.cantidadFinalesAlternos,
+                    cantidadMisionesSecundarias = proyectoActualEnConfiguracion.historia.cantidadMisionesSecundarias
                 },
                 calidadGrafica = new DatosCalidadGraficaProyecto
                 {

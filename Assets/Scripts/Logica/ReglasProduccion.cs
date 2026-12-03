@@ -61,6 +61,9 @@ namespace GameStudioDeals.UI.Gameplay
         [Range(0, 3)] public int cantidadVillanos = 1;
         public DuracionCampana duracion = DuracionCampana.Corta_2a5h;
         public NivelCinematicas cinematicas = NivelCinematicas.DialogosTexto;
+        public bool activarMultiplesFinales = false;
+        [Range(1, 4)] public int cantidadFinalesAlternos = 1;
+        [Range(0, 30)] public int cantidadMisionesSecundarias = 0;
     }
 
     [Serializable]
@@ -153,6 +156,8 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 historia.cantidadProtagonistas = Mathf.Clamp(historia.cantidadProtagonistas, 1, 5);
                 historia.cantidadVillanos = Mathf.Clamp(historia.cantidadVillanos, 0, 3);
+                historia.cantidadFinalesAlternos = Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4);
+                historia.cantidadMisionesSecundarias = Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30);
                 if (historia.personajes > perfil.maxPersonajes) historia.personajes = perfil.maxPersonajes;
                 if (historia.duracion > perfil.maxDuracion) historia.duracion = perfil.maxDuracion;
                 if (historia.cinematicas > perfil.maxCinematicas) historia.cinematicas = perfil.maxCinematicas;
@@ -208,6 +213,14 @@ namespace GameStudioDeals.UI.Gameplay
                 _ => 0f
             };
 
+            // Costo extra por múltiples finales y misiones secundarias
+            if (historia.activarMultiplesFinales)
+            {
+                total += Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 250_000f;
+            }
+
+            total += Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30) * 60_000f;
+
             return total;
         }
 
@@ -221,6 +234,17 @@ namespace GameStudioDeals.UI.Gameplay
             semanas += Mathf.Max(0, historia.cantidadVillanos);
             semanas += (int)historia.duracion * 4;
             semanas += (int)historia.cinematicas * 3;
+            if (historia.activarMultiplesFinales)
+            {
+                semanas += Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 2;
+            }
+
+            int misionesSecundarias = Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30);
+            if (misionesSecundarias > 0)
+            {
+                semanas += Mathf.CeilToInt(misionesSecundarias * 0.5f);
+            }
+
             return semanas;
         }
 

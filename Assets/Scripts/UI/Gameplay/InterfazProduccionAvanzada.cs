@@ -94,6 +94,9 @@ namespace GameStudioDeals.UI.Gameplay
         private FilaSelectorUI _filaVillanos;
         private FilaSelectorUI _filaDuracion;
         private FilaSelectorUI _filaCinematicas;
+        private FilaSwitchUI _switchMultiplesFinales;
+        private FilaSelectorUI _filaFinalesAlternos;
+        private FilaSelectorUI _filaMisionesSecundarias;
 
         // Controles Gráficos
         private FilaSelectorUI _filaTexturas;
@@ -553,12 +556,58 @@ namespace GameStudioDeals.UI.Gameplay
             _filaVillanos = CrearFilaSelector(_panelesHistoria[1].transform, "Villanos Principales",
                 () => CambiarVillanos(-1), () => CambiarVillanos(1));
 
-            // Sub-pestaña 3: Duración + Cinemáticas
+            // Sub-pestaña 3: Duración + Cinemáticas + Múltiples Finales / Misiones Secundarias
             _panelesHistoria[2] = CrearSubPanelVertical(parent, "Hist_Sub3_CampanaCinematicas");
             _filaDuracion = CrearFilaSelector(_panelesHistoria[2].transform, "Duración de la Campaña",
                 () => CambiarDuracion(-1), () => CambiarDuracion(1));
             _filaCinematicas = CrearFilaSelector(_panelesHistoria[2].transform, "Nivel de Cinemáticas",
                 () => CambiarCinematicas(-1), () => CambiarCinematicas(1));
+
+            // Contenedor horizontal de 2 columnas debajo de Nivel de Cinemáticas
+            GameObject contenedorDosColumnas = new GameObject("ContenedorFinalesYMisiones", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            contenedorDosColumnas.transform.SetParent(_panelesHistoria[2].transform, false);
+            HorizontalLayoutGroup colsHlg = contenedorDosColumnas.GetComponent<HorizontalLayoutGroup>();
+            colsHlg.spacing = 12f;
+            colsHlg.childAlignment = TextAnchor.UpperCenter;
+            colsHlg.childControlWidth = true;
+            colsHlg.childControlHeight = true;
+            colsHlg.childForceExpandWidth = true;
+            colsHlg.childForceExpandHeight = false;
+
+            // Columna Izquierda: Switch Múltiples Finales + Selector Finales Alternos (1 a 4)
+            GameObject colIzquierda = new GameObject("ColumnaMultiplesFinales", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            colIzquierda.transform.SetParent(contenedorDosColumnas.transform, false);
+            LayoutElement colIzqLe = colIzquierda.GetComponent<LayoutElement>();
+            colIzqLe.flexibleWidth = 1f;
+            colIzqLe.minWidth = 0f;
+            VerticalLayoutGroup colIzqVlg = colIzquierda.GetComponent<VerticalLayoutGroup>();
+            colIzqVlg.spacing = 10f;
+            colIzqVlg.childAlignment = TextAnchor.UpperCenter;
+            colIzqVlg.childControlWidth = true;
+            colIzqVlg.childControlHeight = true;
+            colIzqVlg.childForceExpandWidth = true;
+            colIzqVlg.childForceExpandHeight = false;
+
+            _switchMultiplesFinales = CrearFilaSwitch(colIzquierda.transform, "Múltiples Finales", ToggleMultiplesFinales);
+            _filaFinalesAlternos = CrearFilaSelector(colIzquierda.transform, "Finales Alternos",
+                () => CambiarFinalesAlternos(-1), () => CambiarFinalesAlternos(1));
+
+            // Columna Derecha: Selector Misiones Secundarias (0 a 30)
+            GameObject colDerecha = new GameObject("ColumnaMisionesSecundarias", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            colDerecha.transform.SetParent(contenedorDosColumnas.transform, false);
+            LayoutElement colDerLe = colDerecha.GetComponent<LayoutElement>();
+            colDerLe.flexibleWidth = 1f;
+            colDerLe.minWidth = 0f;
+            VerticalLayoutGroup colDerVlg = colDerecha.GetComponent<VerticalLayoutGroup>();
+            colDerVlg.spacing = 10f;
+            colDerVlg.childAlignment = TextAnchor.UpperCenter;
+            colDerVlg.childControlWidth = true;
+            colDerVlg.childControlHeight = true;
+            colDerVlg.childForceExpandWidth = true;
+            colDerVlg.childForceExpandHeight = false;
+
+            _filaMisionesSecundarias = CrearFilaSelector(colDerecha.transform, "Misiones Secundarias",
+                () => CambiarMisionesSecundarias(-1), () => CambiarMisionesSecundarias(1));
         }
 
         private void ConstruirSubPanelesGraficos(Transform parent)
@@ -778,6 +827,31 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        private void ToggleMultiplesFinales()
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            h.activarMultiplesFinales = !h.activarMultiplesFinales;
+            h.cantidadFinalesAlternos = Mathf.Clamp(h.cantidadFinalesAlternos, 1, 4);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarFinalesAlternos(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            h.cantidadFinalesAlternos = Mathf.Clamp(h.cantidadFinalesAlternos + delta, 1, 4);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarMisionesSecundarias(int delta)
+        {
+            var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
+            if (h == null) return;
+            h.cantidadMisionesSecundarias = Mathf.Clamp(h.cantidadMisionesSecundarias + delta, 0, 30);
+            RefrescarDatosYVisual();
+        }
+
         private void ToggleSombras()
         {
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
@@ -845,6 +919,16 @@ namespace GameStudioDeals.UI.Gameplay
             ActualizarFilaConLimite(_filaVillanos, FormatearVillanos(h.cantidadVillanos), h.cantidadVillanos, 0, 3);
             ActualizarFilaConLimite(_filaDuracion, FormatearDuracion(h.duracion), (int)h.duracion, 0, (int)perfil.maxDuracion);
             ActualizarFilaConLimite(_filaCinematicas, FormatearCinematicas(h.cinematicas), (int)h.cinematicas, 0, (int)perfil.maxCinematicas);
+
+            _switchMultiplesFinales.estadoActivo = h.activarMultiplesFinales;
+            _switchMultiplesFinales.textoSwitch.text = h.activarMultiplesFinales ? "ACTIVADO" : "DESACTIVADO";
+            _filaFinalesAlternos.rootObj.SetActive(h.activarMultiplesFinales);
+            ActualizarFilaConLimite(_filaFinalesAlternos, FormatearFinalesAlternos(h.cantidadFinalesAlternos), h.cantidadFinalesAlternos, 1, 4);
+            ActualizarFilaConLimite(_filaMisionesSecundarias, FormatearMisionesSecundarias(h.cantidadMisionesSecundarias), h.cantidadMisionesSecundarias, 0, 30);
+            if (_panelesHistoria[2] != null && _panelesHistoria[2].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[2].GetComponent<RectTransform>());
+            }
 
             // Gráficos
             ActualizarFilaConLimite(_filaTexturas, FormatearNivelGrafico(g.texturas), (int)g.texturas, 0, (int)perfil.maxTexturas);
@@ -1073,6 +1157,18 @@ namespace GameStudioDeals.UI.Gameplay
             NivelCinematicas.PreRenderizadasAAA => "Pre-Render AAA (+$9.5M)",
             _ => "Diálogos Texto"
         };
+
+        private static string FormatearFinalesAlternos(int cantidad)
+        {
+            int clamped = Mathf.Clamp(cantidad, 1, 4);
+            return clamped == 1 ? "1 Final Alterno" : $"{clamped} Finales Alternos";
+        }
+
+        private static string FormatearMisionesSecundarias(int cantidad)
+        {
+            int clamped = Mathf.Clamp(cantidad, 0, 30);
+            return clamped <= 0 ? "Sin Misiones" : $"{clamped} Misiones";
+        }
 
         private static string FormatearAgua(NivelCalidadGrafica n) => n switch
         {
