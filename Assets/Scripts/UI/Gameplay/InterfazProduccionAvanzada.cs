@@ -111,8 +111,12 @@ namespace GameStudioDeals.UI.Gameplay
         private FilaSelectorUI _filaIluminacion;
         private FilaSwitchUI _switchSombras;
         private FilaSelectorUI _filaSombras;
+        private FilaSelectorUI _filaEfectosVisuales;
         private FilaSelectorUI _filaFisica;
         private FilaSelectorUI _filaDestruccion;
+        private FilaSelectorUI _filaAnimaciones;
+        private FilaSwitchUI _switchExpresionesFaciales;
+        private FilaSelectorUI _filaExpresionesFaciales;
         private FilaSwitchUI _switchAgua;
         private FilaSelectorUI _filaAgua;
         private FilaSelectorUI _filaReflejos;
@@ -602,13 +606,16 @@ namespace GameStudioDeals.UI.Gameplay
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, -1),
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, 1));
 
-            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila2", out Transform g1R2Izq, out _);
+            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila2", out Transform g1R2Izq, out Transform g1R2Der);
             _switchSombras = CrearFilaSwitch(g1R2Izq, "Activar Sombras en el Juego", ToggleSombras);
             _filaSombras = CrearFilaSelector(g1R2Izq, "Nivel de Sombras",
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, -1, 1),
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, 1, 1));
+            _filaEfectosVisuales = CrearFilaSelector(g1R2Der, "Efectos Visuales (Partículas)",
+                () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, -1, 1),
+                () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, 1, 1));
 
-            // Sub-pestaña 2: Fila 1 (Motor de Física | Destrucción de Escenarios)
+            // Sub-pestaña 2: Fila 1 (Física | Destrucción) + Fila 2 (Animaciones | Switch + Nivel Expresiones Faciales)
             _panelesGraficos[1] = CrearSubPanelVertical(parent, "Graf_Sub2_FisicaDestruccion");
             CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila1", out Transform g2R1Izq, out Transform g2R1Der);
             _filaFisica = CrearFilaSelector(g2R1Izq, "Motor de Física",
@@ -617,6 +624,13 @@ namespace GameStudioDeals.UI.Gameplay
             _filaDestruccion = CrearFilaSelector(g2R1Der, "Destrucción de Escenarios",
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, -1),
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, 1));
+
+            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila2", out Transform g2R2Izq, out Transform g2R2Der);
+            _filaAnimaciones = CrearFilaSelector(g2R2Izq, "Animaciones",
+                () => CambiarAnimaciones(-1), () => CambiarAnimaciones(1));
+            _switchExpresionesFaciales = CrearFilaSwitch(g2R2Der, "Expresiones Faciales", ToggleExpresionesFaciales);
+            _filaExpresionesFaciales = CrearFilaSelector(g2R2Der, "Nivel de Expresiones Faciales",
+                () => CambiarExpresionesFaciales(-1), () => CambiarExpresionesFaciales(1));
 
             // Sub-pestaña 3: Columna Izquierda (Switch Agua + Comportamiento del Agua) | Columna Derecha (Reflejos + Clima)
             _panelesGraficos[2] = CrearSubPanelVertical(parent, "Graf_Sub3_AguaReflejosClima");
@@ -864,8 +878,8 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
-            int count = Enum.GetValues(typeof(TipoCompanerosNPC)).Length;
-            h.tipoCompanerosNPC = (TipoCompanerosNPC)(((int)h.tipoCompanerosNPC + delta + count) % count);
+            int max = Enum.GetValues(typeof(TipoCompanerosNPC)).Length - 1;
+            h.tipoCompanerosNPC = (TipoCompanerosNPC)Mathf.Clamp((int)h.tipoCompanerosNPC + delta, 0, max);
             RefrescarDatosYVisual();
         }
 
@@ -938,6 +952,32 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        private void CambiarAnimaciones(int delta)
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            if (g == null) return;
+            int max = Enum.GetValues(typeof(NivelAnimaciones)).Length - 1;
+            g.animaciones = (NivelAnimaciones)Mathf.Clamp((int)g.animaciones + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleExpresionesFaciales()
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            if (g == null) return;
+            g.activarExpresionesFaciales = !g.activarExpresionesFaciales;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarExpresionesFaciales(int delta)
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            if (g == null) return;
+            int max = Enum.GetValues(typeof(NivelExpresionesFaciales)).Length - 1;
+            g.expresionesFaciales = (NivelExpresionesFaciales)Mathf.Clamp((int)g.expresionesFaciales + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
         private void CambiarGrafico(
             Func<DatosCalidadGraficaProyecto, NivelCalidadGrafica> getter,
             Action<DatosCalidadGraficaProyecto, NivelCalidadGrafica> setter,
@@ -1002,7 +1042,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 _filaOpcionesCompanerosObj.SetActive(h.activarCompanerosNPC);
             }
-            _filaTipoCompaneros.etiquetaValor.text = FormatearTipoCompaneros(h.tipoCompanerosNPC);
+            ActualizarFilaConLimite(_filaTipoCompaneros, FormatearTipoCompaneros(h.tipoCompanerosNPC), (int)h.tipoCompanerosNPC, 0, 3);
             ActualizarFilaConLimite(_filaCantidadAliados, FormatearCantidadAliados(h.cantidadAliados), h.cantidadAliados, 1, 4);
             if (_panelesHistoria[1] != null && _panelesHistoria[1].activeInHierarchy)
             {
@@ -1029,9 +1069,16 @@ namespace GameStudioDeals.UI.Gameplay
             _switchSombras.textoSwitch.text = g.activarSombras ? "ACTIVADO" : "DESACTIVADO";
             _filaSombras.rootObj.SetActive(g.activarSombras);
             ActualizarFilaConLimite(_filaSombras, FormatearNivelGrafico(g.sombras), (int)g.sombras, 1, (int)perfil.maxSombras);
+            ActualizarFilaConLimite(_filaEfectosVisuales, FormatearNivelGrafico(g.efectosVisuales), (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales);
 
             ActualizarFilaConLimite(_filaFisica, FormatearNivelGrafico(g.fisica), (int)g.fisica, 0, (int)perfil.maxFisica);
             ActualizarFilaConLimite(_filaDestruccion, FormatearNivelGrafico(g.destruccion), (int)g.destruccion, 0, (int)perfil.maxDestruccion);
+            ActualizarFilaConLimite(_filaAnimaciones, FormatearAnimaciones(g.animaciones), (int)g.animaciones, 0, 2);
+
+            _switchExpresionesFaciales.estadoActivo = g.activarExpresionesFaciales;
+            _switchExpresionesFaciales.textoSwitch.text = g.activarExpresionesFaciales ? "ACTIVADO" : "DESACTIVADO";
+            _filaExpresionesFaciales.rootObj.SetActive(g.activarExpresionesFaciales);
+            ActualizarFilaConLimite(_filaExpresionesFaciales, FormatearExpresionesFaciales(g.expresionesFaciales), (int)g.expresionesFaciales, 0, 2);
 
             _switchAgua.estadoActivo = g.activarAgua;
             _switchAgua.textoSwitch.text = g.activarAgua ? "ACTIVADO" : "DESACTIVADO";
@@ -1044,6 +1091,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (_panelesGraficos[0] != null && _panelesGraficos[0].activeInHierarchy)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesGraficos[0].GetComponent<RectTransform>());
+            }
+            if (_panelesGraficos[1] != null && _panelesGraficos[1].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesGraficos[1].GetComponent<RectTransform>());
             }
             if (_panelesGraficos[2] != null && _panelesGraficos[2].activeInHierarchy)
             {
@@ -1249,8 +1300,24 @@ namespace GameStudioDeals.UI.Gameplay
 
         private static string FormatearTipoCompaneros(TipoCompanerosNPC tipo) => tipo switch
         {
+            TipoCompanerosNPC.CompanerosConDialogo => "Compañeros con Diálogo",
             TipoCompanerosNPC.EscuadronHistoriasPropias => "Escuadrón con Historias Propias",
+            TipoCompanerosNPC.SistemaAfinidadRelaciones => "Sistema de Afinidad y Relaciones",
             _ => "Aliados Básicos"
+        };
+
+        private static string FormatearAnimaciones(NivelAnimaciones a) => a switch
+        {
+            NivelAnimaciones.HechasAMano => "Hechas a Mano (+$850K)",
+            NivelAnimaciones.CapturaMovimiento => "Captura de Movimiento (+$4.2M)",
+            _ => "Básicas (+$120K)"
+        };
+
+        private static string FormatearExpresionesFaciales(NivelExpresionesFaciales e) => e switch
+        {
+            NivelExpresionesFaciales.DetalladasAMano => "Detalladas a Mano (+$1.1M)",
+            NivelExpresionesFaciales.CapturaFacial3D => "Captura Facial 3D (+$4.8M)",
+            _ => "Básicas (+$180K)"
         };
 
         private static string FormatearCantidadAliados(int cantidad)
