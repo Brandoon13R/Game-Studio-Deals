@@ -130,6 +130,7 @@ namespace GameStudioDeals.UI.Gameplay
     [Serializable]
     public class PerfilReglasProduccion
     {
+        public int anoActual = 2000;
         public bool es2D;
         public bool historiaEsOpcional;
         public string avisoHistoria = "";
@@ -145,6 +146,8 @@ namespace GameStudioDeals.UI.Gameplay
         public NivelCalidadGrafica maxEfectosVisuales = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxFisica = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxDestruccion = NivelCalidadGrafica.Ultra;
+        public NivelAnimaciones maxAnimaciones = NivelAnimaciones.CapturaMovimiento;
+        public NivelExpresionesFaciales maxExpresionesFaciales = NivelExpresionesFaciales.CapturaFacial3D;
         public NivelCalidadGrafica maxAgua = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxReflejos = NivelCalidadGrafica.Ultra;
         public NivelCalidadGrafica maxClima = NivelCalidadGrafica.Ultra;
@@ -152,24 +155,142 @@ namespace GameStudioDeals.UI.Gameplay
 
     public static class ReglasProduccion
     {
-        public static PerfilReglasProduccion EvaluarPerfil(string idGenero, TipoDimension dimension, string idTematica)
+        public static DatosEmpresaDoblaje[] EmpresasDoblaje => IdiomaDoblajeJuegos.EmpresasDoblaje;
+
+        public static DatosEmpresaDoblaje ObtenerEmpresaDoblaje(int indice)
+            => IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(indice);
+
+        public static void AplicarRestriccionesDoblaje(DatosIdiomasDoblajeProyecto doblaje)
+            => IdiomaDoblajeJuegos.AplicarRestricciones(doblaje);
+
+        public static float CalcularCostoDoblajeUSD(DatosIdiomasDoblajeProyecto doblaje)
+            => IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(doblaje);
+
+        public static int CalcularSemanasDoblaje(DatosIdiomasDoblajeProyecto doblaje)
+            => IdiomaDoblajeJuegos.CalcularSemanasDoblaje(doblaje);
+
+        // =====================================================================
+        // DESBLOQUEO HISTÓRICO POR AÑO (2000 - 2018+) EN CALIDAD GRÁFICA
+        // =====================================================================
+
+        // Sub-pestaña 1: Texturas, Iluminación, Sombras y Partículas
+        public static NivelCalidadGrafica ObtenerMaxTexturasPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2002, 2006, 2014);
+
+        public static NivelCalidadGrafica ObtenerMaxIluminacionPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2003, 2007, 2016);
+
+        public static NivelCalidadGrafica ObtenerMaxSombrasPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2004, 2008, 2015);
+
+        public static NivelCalidadGrafica ObtenerMaxEfectosVisualesPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2003, 2008, 2015);
+
+        // Sub-pestaña 2: Física, Destrucción, Animaciones y Expresiones Faciales
+        public static NivelCalidadGrafica ObtenerMaxFisicaPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2002, 2007, 2015);
+
+        public static NivelCalidadGrafica ObtenerMaxDestruccionPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2001, 2008, 2016);
+
+        public static NivelAnimaciones ObtenerMaxAnimacionesPorAno(int ano)
+            => ano >= 2005 ? NivelAnimaciones.CapturaMovimiento : NivelAnimaciones.HechasAMano;
+
+        public static NivelExpresionesFaciales ObtenerMaxExpresionesFacialesPorAno(int ano)
+        {
+            if (ano >= 2011) return NivelExpresionesFaciales.CapturaFacial3D;
+            if (ano >= 2004) return NivelExpresionesFaciales.DetalladasAMano;
+            return NivelExpresionesFaciales.Basicas;
+        }
+
+        // Sub-pestaña 3: Agua, Reflejos y Clima Dinámico
+        public static NivelCalidadGrafica ObtenerMaxAguaPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2002, 2006, 2014);
+
+        public static NivelCalidadGrafica ObtenerMaxReflejosPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2011, 2015, 2018);
+
+        public static NivelCalidadGrafica ObtenerMaxClimaPorAno(int ano)
+            => CalcularMaxNivelGraficoPorAnos(ano, 2000, 2004, 2013, 2018);
+
+        public static int ObtenerAnoSiguienteNivelGrafico(NivelCalidadGrafica nivelActual, int anoBasico, int anoMedio, int anoAlto, int anoUltra)
+        {
+            return nivelActual switch
+            {
+                NivelCalidadGrafica.Desactivado => anoBasico,
+                NivelCalidadGrafica.Basico => anoMedio,
+                NivelCalidadGrafica.Medio => anoAlto,
+                NivelCalidadGrafica.Alto => anoUltra,
+                _ => 0
+            };
+        }
+
+        public static int ObtenerAnoSiguienteAnimaciones(NivelAnimaciones nivelActual)
+            => nivelActual < NivelAnimaciones.CapturaMovimiento ? 2005 : 0;
+
+        public static int ObtenerAnoSiguienteExpresionesFaciales(NivelExpresionesFaciales nivelActual) => nivelActual switch
+        {
+            NivelExpresionesFaciales.Basicas => 2004,
+            NivelExpresionesFaciales.DetalladasAMano => 2011,
+            _ => 0
+        };
+
+        private static NivelCalidadGrafica CalcularMaxNivelGraficoPorAnos(int anoActual, int anoBasico, int anoMedio, int anoAlto, int anoUltra)
+        {
+            if (anoActual >= anoUltra) return NivelCalidadGrafica.Ultra;
+            if (anoActual >= anoAlto) return NivelCalidadGrafica.Alto;
+            if (anoActual >= anoMedio) return NivelCalidadGrafica.Medio;
+            if (anoActual >= anoBasico) return NivelCalidadGrafica.Basico;
+            return NivelCalidadGrafica.Desactivado;
+        }
+
+        private static NivelCalidadGrafica MinNivel(NivelCalidadGrafica a, NivelCalidadGrafica b)
+            => (NivelCalidadGrafica)Mathf.Min((int)a, (int)b);
+
+        public static PerfilReglasProduccion EvaluarPerfil(string idGenero, TipoDimension dimension, string idTematica, int anoActual = 2000)
         {
             string gen = (idGenero ?? string.Empty).ToLowerInvariant();
             bool es2D = dimension == TipoDimension.Dimension2D;
+            int ano = Mathf.Max(2000, anoActual);
 
-            PerfilReglasProduccion perfil = new PerfilReglasProduccion { es2D = es2D };
+            // 1. Aplicar techos históricos por año del estudio
+            PerfilReglasProduccion perfil = new PerfilReglasProduccion
+            {
+                anoActual = ano,
+                es2D = es2D,
+                maxTexturas = ObtenerMaxTexturasPorAno(ano),
+                maxIluminacion = ObtenerMaxIluminacionPorAno(ano),
+                maxSombras = ObtenerMaxSombrasPorAno(ano),
+                maxEfectosVisuales = ObtenerMaxEfectosVisualesPorAno(ano),
+                maxFisica = ObtenerMaxFisicaPorAno(ano),
+                maxDestruccion = ObtenerMaxDestruccionPorAno(ano),
+                maxAnimaciones = ObtenerMaxAnimacionesPorAno(ano),
+                maxExpresionesFaciales = ObtenerMaxExpresionesFacialesPorAno(ano),
+                maxAgua = ObtenerMaxAguaPorAno(ano),
+                maxReflejos = ObtenerMaxReflejosPorAno(ano),
+                maxClima = ObtenerMaxClimaPorAno(ano)
+            };
 
+            // 2. Combinar con restricciones técnicas de modo 2D (siempre tomando el límite menor)
             if (es2D)
             {
-                perfil.maxIluminacion = NivelCalidadGrafica.Alto;
-                perfil.maxSombras = NivelCalidadGrafica.Medio;
-                perfil.maxFisica = NivelCalidadGrafica.Alto;
-                perfil.maxDestruccion = NivelCalidadGrafica.Medio;
-                perfil.maxAgua = NivelCalidadGrafica.Medio;
+                perfil.maxIluminacion = MinNivel(perfil.maxIluminacion, NivelCalidadGrafica.Alto);
+                perfil.maxSombras = MinNivel(perfil.maxSombras, NivelCalidadGrafica.Medio);
+                perfil.maxFisica = MinNivel(perfil.maxFisica, NivelCalidadGrafica.Alto);
+                perfil.maxDestruccion = MinNivel(perfil.maxDestruccion, NivelCalidadGrafica.Medio);
+                perfil.maxAgua = MinNivel(perfil.maxAgua, NivelCalidadGrafica.Medio);
                 perfil.maxReflejos = NivelCalidadGrafica.Desactivado;
-                perfil.maxClima = NivelCalidadGrafica.Medio;
+                perfil.maxClima = MinNivel(perfil.maxClima, NivelCalidadGrafica.Medio);
                 perfil.maxCinematicas = NivelCinematicas.Ilustradas2D;
-                perfil.avisoGraficos = "Modo 2D activo: reflejos 3D, agua interactiva 3D y cinemáticas en tiempo real están limitados.";
+                perfil.avisoGraficos = $"Año {ano} (Modo 2D): tecnologías gráficas limitadas por época y dimensión 2D.";
+            }
+            else if (ano < 2018)
+            {
+                perfil.avisoGraficos = $"Año {ano}: las tecnologías gráficas avanzadas se desbloquean históricamente hasta 2018 (Ray Tracing / Clima Ultra).";
+            }
+            else
+            {
+                perfil.avisoGraficos = $"Año {ano}: todas las tecnologías gráficas de vanguardia (incluidos PBR 4K, MoCap, Captura Facial 3D y Ray Tracing) están desbloqueadas.";
             }
 
             bool esGeneroSinNarrativaPesada =
@@ -220,6 +341,8 @@ namespace GameStudioDeals.UI.Gameplay
                 if (graficos.efectosVisuales > perfil.maxEfectosVisuales) graficos.efectosVisuales = perfil.maxEfectosVisuales;
                 if (graficos.fisica > perfil.maxFisica) graficos.fisica = perfil.maxFisica;
                 if (graficos.destruccion > perfil.maxDestruccion) graficos.destruccion = perfil.maxDestruccion;
+                if (graficos.animaciones > perfil.maxAnimaciones) graficos.animaciones = perfil.maxAnimaciones;
+                if (graficos.expresionesFaciales > perfil.maxExpresionesFaciales) graficos.expresionesFaciales = perfil.maxExpresionesFaciales;
                 if (graficos.agua > perfil.maxAgua) graficos.agua = perfil.maxAgua;
                 if (graficos.reflejos > perfil.maxReflejos) graficos.reflejos = perfil.maxReflejos;
                 if (graficos.clima > perfil.maxClima) graficos.clima = perfil.maxClima;
