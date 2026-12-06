@@ -200,7 +200,7 @@ namespace GameStudioDeals.UI.MainMenu
                     // Right Top: Current Money (Dinero al momento)
                     if (binding.moneyText != null)
                     {
-                        long moneyVal = data.money > 0 ? data.money : StudioHUDController.StartingMoneyMxn;
+                        long moneyVal = data.money;
                         binding.moneyText.text = FormatCurrency(moneyVal);
                     }
 
@@ -208,7 +208,7 @@ namespace GameStudioDeals.UI.MainMenu
                     TextMeshProUGUI researchLabel = binding.researchPointsText != null ? binding.researchPointsText : binding.fansText;
                     if (researchLabel != null)
                     {
-                        int rpVal = data.researchPoints > 0 ? data.researchPoints : StudioHUDController.StartingResearchPoints;
+                        int rpVal = Mathf.Max(0, data.researchPoints);
                         researchLabel.text = $"Investigación: {rpVal:N0} PTS";
                     }
                 }

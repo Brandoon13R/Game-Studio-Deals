@@ -134,8 +134,8 @@ namespace GameStudioDeals.UI.MainMenu
 
             _ownerName = string.IsNullOrWhiteSpace(slot.ownerName) ? "Alex Mercer" : slot.ownerName;
             _companyName = string.IsNullOrWhiteSpace(slot.studioName) ? "NovaByte Studios" : slot.studioName;
-            _currentMoneyMxn = slot.money > 0 ? slot.money : StartingMoneyMxn;
-            _currentResearchPoints = slot.researchPoints > 0 ? slot.researchPoints : StartingResearchPoints;
+            _currentMoneyMxn = slot.money;
+            _currentResearchPoints = Math.Max(0, slot.researchPoints);
             _currentFans = Math.Max(0L, slot.fans);
 
             SetOffice3DVisible(true);
@@ -153,12 +153,19 @@ namespace GameStudioDeals.UI.MainMenu
             if (timeControlManager != null)
             {
                 int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
-                timeControlManager.InitializeCalendar(1, 1, year, TimeControlManager.TimeSpeedState.Speed1x);
+                int month = Mathf.Clamp(slot.currentMonth, 1, 12);
+                timeControlManager.InitializeCalendar(1, month, year, TimeControlManager.TimeSpeedState.Speed1x);
             }
             if (gameHudController != null)
             {
                 gameHudController.CloseFeatureModal();
                 gameHudController.ApplySavedThemeImmediate();
+            }
+
+            GuardarPartida gestorGuardado = FindAnyObjectByType<GuardarPartida>(FindObjectsInactive.Include);
+            if (gestorGuardado != null)
+            {
+                gestorGuardado.CargarDesbloqueosGuardados(slot.slotId);
             }
         }
 
@@ -232,6 +239,26 @@ namespace GameStudioDeals.UI.MainMenu
 
             _currentMoneyMxn += cantidadUSD;
             RefreshTopBarMetrics();
+        }
+
+        /// <summary>
+        /// Descuenta fondos en USD del capital del estudio (si alcanza) y actualiza el HUD superior.
+        /// </summary>
+        public bool TrySpendMoney(long amountUSD)
+        {
+            if (amountUSD <= 0)
+            {
+                return true;
+            }
+
+            if (_currentMoneyMxn < amountUSD)
+            {
+                return false;
+            }
+
+            _currentMoneyMxn -= amountUSD;
+            RefreshTopBarMetrics();
+            return true;
         }
 
         /// <summary>

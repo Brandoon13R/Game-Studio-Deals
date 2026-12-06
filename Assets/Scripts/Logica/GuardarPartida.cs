@@ -584,23 +584,23 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (studioHudController == null)
             {
-                studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>();
+                studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
             }
             if (timeControlManager == null)
             {
-                timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>();
+                timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>(FindObjectsInactive.Include);
             }
             if (saveSlotChecker == null)
             {
-                saveSlotChecker = GetComponent<SaveSlotChecker>() ?? FindAnyObjectByType<SaveSlotChecker>();
+                saveSlotChecker = GetComponent<SaveSlotChecker>() ?? FindAnyObjectByType<SaveSlotChecker>(FindObjectsInactive.Include);
             }
             if (themeController == null)
             {
-                themeController = GetComponent<MenuThemeController>() ?? FindAnyObjectByType<MenuThemeController>();
+                themeController = GetComponent<MenuThemeController>() ?? FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
             }
             if (mainMenuController == null)
             {
-                mainMenuController = GetComponent<MainMenuController>() ?? FindAnyObjectByType<MainMenuController>();
+                mainMenuController = GetComponent<MainMenuController>() ?? FindAnyObjectByType<MainMenuController>(FindObjectsInactive.Include);
             }
         }
 
@@ -808,8 +808,8 @@ namespace GameStudioDeals.UI.Gameplay
                     SaveSlotData data = _partidasCargadas[i];
                     string nombreEstudio = string.IsNullOrWhiteSpace(data.studioName) ? "Mi Empresa" : data.studioName;
                     string nombrePropietario = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
-                    long dinero = data.money > 0 ? data.money : StudioHUDController.StartingMoneyMxn;
-                    int puntosInv = data.researchPoints >= 0 ? data.researchPoints : StudioHUDController.StartingResearchPoints;
+                    long dinero = data.money;
+                    int puntosInv = Mathf.Max(0, data.researchPoints);
 
                     if (binding.studioNameText != null)
                     {

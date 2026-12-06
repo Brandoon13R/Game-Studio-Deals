@@ -825,15 +825,10 @@ namespace GameStudioDeals.UI.Gameplay
                 return false;
             }
 
-            if (costoUSD > 0)
+            if (costoUSD > 0 && !studioHudController.TrySpendMoney(costoUSD))
             {
-                FieldInfo campoDinero = typeof(StudioHUDController).GetField("_currentMoneyMxn", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (campoDinero != null)
-                {
-                    long saldoActual = (long)campoDinero.GetValue(studioHudController);
-                    campoDinero.SetValue(studioHudController, Math.Max(0L, saldoActual - costoUSD));
-                    studioHudController.RefreshTopBarMetrics();
-                }
+                mensajeError = $"No se pudieron descontar ${costoUSD:N0} USD.";
+                return false;
             }
 
             mensajeError = "";
