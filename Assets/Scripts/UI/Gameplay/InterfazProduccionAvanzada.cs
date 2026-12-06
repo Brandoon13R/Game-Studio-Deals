@@ -19,7 +19,9 @@ namespace GameStudioDeals.UI.Gameplay
         private enum PestanaPrincipal
         {
             Historia = 0,
-            CalidadGrafica = 1
+            CalidadGrafica = 1,
+            MusicaYAudio = 2,
+            IdiomasDoblaje = 3
         }
 
         private class FilaSelectorUI
@@ -70,16 +72,24 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnTabGraficos;
         private Image _bgTabGraficos;
         private TextMeshProUGUI _txtTabGraficos;
+        private Button _btnTabAudio;
+        private Image _bgTabAudio;
+        private TextMeshProUGUI _txtTabAudio;
+        private Button _btnTabDoblaje;
+        private Image _bgTabDoblaje;
+        private TextMeshProUGUI _txtTabDoblaje;
 
-        // Barra lateral (3 sub-pestañas)
+        // Barra lateral (hasta 3 sub-pestañas; Música/Audio e Idiomas/Doblaje usan 2)
         private Image _sidebarFondoImage;
         private readonly Button[] _btnsSubTab = new Button[3];
         private readonly Image[] _bgsSubTab = new Image[3];
         private readonly TextMeshProUGUI[] _txtsSubTab = new TextMeshProUGUI[3];
 
-        // Paneles de contenido (3 Historia + 3 Gráficos)
+        // Paneles de contenido (3 Historia + 3 Gráficos + 2 Música y Audio + 2 Idiomas y Doblaje)
         private readonly GameObject[] _panelesHistoria = new GameObject[3];
         private readonly GameObject[] _panelesGraficos = new GameObject[3];
+        private readonly GameObject[] _panelesAudio = new GameObject[2];
+        private readonly GameObject[] _panelesDoblaje = new GameObject[2];
         private TextMeshProUGUI _avisoReglasText;
 
         // Controles Historia
@@ -122,6 +132,47 @@ namespace GameStudioDeals.UI.Gameplay
         private FilaSelectorUI _filaReflejos;
         private FilaSelectorUI _filaClima;
 
+        // Controles Música y Audio
+        private FilaSelectorUI _filaComposicionMusical;
+        private Image _bgInfoComposicion;
+        private TextMeshProUGUI _txtInfoComposicion;
+        private FilaSwitchUI _switchMusicaDinamica;
+        private FilaSelectorUI _filaCantidadPistasOST;
+        private FilaSelectorUI _filaTecnologiaAudio;
+        private FilaSelectorUI _filaEfectosSFX;
+        private FilaSwitchUI _switchAcusticaDinamica;
+        private Image _bgInfoAudioSFX;
+        private TextMeshProUGUI _txtInfoAudioSFX;
+
+        // Controles Idiomas y Doblaje
+        private FilaSwitchUI _switchActivarDoblaje;
+        private FilaSelectorUI _filaEmpresaDoblaje;
+        private GameObject _tarjetaStatsDoblajeObj;
+        private Image _bgTarjetaStatsDoblaje;
+        private TextMeshProUGUI _tituloStatsDoblajeText;
+        private TextMeshProUGUI _lblCalidadVocesText;
+        private TextMeshProUGUI _valCalidadVocesText;
+        private Image _trackCalidadVocesImg;
+        private Image _fillCalidadVocesImg;
+        private RectTransform _fillCalidadVocesRect;
+        private TextMeshProUGUI _lblVariedadVocesText;
+        private TextMeshProUGUI _valVariedadVocesText;
+        private Image _trackVariedadVocesImg;
+        private Image _fillVariedadVocesImg;
+        private RectTransform _fillVariedadVocesRect;
+
+        private GameObject _mensajeDoblajeDesactivadoObj;
+        private Image _bgMensajeDoblajeDesactivado;
+        private TextMeshProUGUI _txtMensajeDoblajeDesactivado;
+        private GameObject _contenedorIdiomasObj;
+        private FilaSwitchUI _switchIdiomaIngles;
+        private FilaSwitchUI _switchIdiomaEspanol;
+        private FilaSwitchUI _switchIdiomaJapones;
+        private FilaSwitchUI _switchIdiomaChino;
+        private FilaSwitchUI _switchIdiomaFrances;
+        private FilaSwitchUI _switchIdiomaAleman;
+        private FilaSwitchUI _switchIdiomaPortugues;
+
         // Pie de página
         private Button _btnAtras;
         private Image _bgBtnAtras;
@@ -138,6 +189,8 @@ namespace GameStudioDeals.UI.Gameplay
         private PestanaPrincipal _pestanaActual = PestanaPrincipal.Historia;
         private int _subPestanaHistoria = 0;
         private int _subPestanaGraficos = 0;
+        private int _subPestanaAudio = 0;
+        private int _subPestanaDoblaje = 0;
         private TMP_FontAsset _fuenteUI;
         private bool _uiConstruida;
         private bool _estaAbierto;
@@ -220,6 +273,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             _subPestanaHistoria = 0;
             _subPestanaGraficos = 0;
+            _subPestanaAudio = 0;
+            _subPestanaDoblaje = 0;
             CambiarPestanaPrincipal(PestanaPrincipal.Historia);
             RefrescarDatosYVisual();
         }
@@ -268,8 +323,10 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void SeleccionarSubPestana(int indice)
         {
-            if (_pestanaActual == PestanaPrincipal.Historia) _subPestanaHistoria = indice;
-            else _subPestanaGraficos = indice;
+            if (_pestanaActual == PestanaPrincipal.Historia) _subPestanaHistoria = Mathf.Clamp(indice, 0, 2);
+            else if (_pestanaActual == PestanaPrincipal.CalidadGrafica) _subPestanaGraficos = Mathf.Clamp(indice, 0, 2);
+            else if (_pestanaActual == PestanaPrincipal.MusicaYAudio) _subPestanaAudio = Mathf.Clamp(indice, 0, 1);
+            else _subPestanaDoblaje = Mathf.Clamp(indice, 0, 1);
 
             ActualizarVisibilidadSubPaneles();
             AplicarTemaVisual();
@@ -278,14 +335,23 @@ namespace GameStudioDeals.UI.Gameplay
         private void ActualizarVisibilidadSubPaneles()
         {
             bool esHistoria = _pestanaActual == PestanaPrincipal.Historia;
-            int subActiva = esHistoria ? _subPestanaHistoria : _subPestanaGraficos;
-            string[] nombres = esHistoria ? NombresSubTabsHistoria : NombresSubTabsGraficos;
+            bool esGraficos = _pestanaActual == PestanaPrincipal.CalidadGrafica;
+            bool esAudio = _pestanaActual == PestanaPrincipal.MusicaYAudio;
+            bool esDoblaje = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
+
+            int totalSubTabs = (esAudio || esDoblaje) ? 2 : 3;
+            int subActiva = esHistoria ? _subPestanaHistoria
+                : (esGraficos ? _subPestanaGraficos
+                : (esAudio ? _subPestanaAudio : _subPestanaDoblaje));
 
             for (int i = 0; i < 3; i++)
             {
+                if (_btnsSubTab[i] != null) _btnsSubTab[i].gameObject.SetActive(i < totalSubTabs);
                 if (_txtsSubTab[i] != null) _txtsSubTab[i].text = (i + 1).ToString();
                 if (_panelesHistoria[i] != null) _panelesHistoria[i].SetActive(esHistoria && i == subActiva);
-                if (_panelesGraficos[i] != null) _panelesGraficos[i].SetActive(!esHistoria && i == subActiva);
+                if (_panelesGraficos[i] != null) _panelesGraficos[i].SetActive(esGraficos && i == subActiva);
+                if (i < _panelesAudio.Length && _panelesAudio[i] != null) _panelesAudio[i].SetActive(esAudio && i == subActiva);
+                if (i < _panelesDoblaje.Length && _panelesDoblaje[i] != null) _panelesDoblaje[i].SetActive(esDoblaje && i == subActiva);
             }
         }
 
@@ -357,7 +423,7 @@ namespace GameStudioDeals.UI.Gameplay
             headerVlg.childControlHeight = true;
 
             _migasPanText = CrearTexto(header.transform, "MigasPan", "PASO 5 • PRODUCCIÓN AVANZADA", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _tituloHeaderText = CrearTexto(header.transform, "Titulo", "Configura la Historia y Calidad Gráfica", 24f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _tituloHeaderText = CrearTexto(header.transform, "Titulo", "Configura Historia, Gráficos, Audio y Doblaje", 24f, FontStyles.Bold, TextAlignmentOptions.Left);
             _subtituloHeaderText = CrearTexto(header.transform, "Subtitulo", "", 13f, FontStyles.Normal, TextAlignmentOptions.Left);
 
             GameObject divider = new GameObject("LineaDivisoria", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
@@ -377,13 +443,21 @@ namespace GameStudioDeals.UI.Gameplay
             tabsHlg.childForceExpandWidth = true;
             tabsHlg.childForceExpandHeight = true;
 
-            CrearBoton(tabsBar.transform, "TabHistoria", "1. HISTORIA Y NARRATIVA", 14f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabHistoria", "1. HISTORIA Y NARRATIVA", 12.5f, FontStyles.Bold,
                 out _btnTabHistoria, out _bgTabHistoria, out _txtTabHistoria);
             _btnTabHistoria.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.Historia));
 
-            CrearBoton(tabsBar.transform, "TabGraficos", "2. CALIDAD GRÁFICA", 14f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabGraficos", "2. CALIDAD GRÁFICA", 12.5f, FontStyles.Bold,
                 out _btnTabGraficos, out _bgTabGraficos, out _txtTabGraficos);
             _btnTabGraficos.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.CalidadGrafica));
+
+            CrearBoton(tabsBar.transform, "TabAudio", "3. MÚSICA Y AUDIO", 12.5f, FontStyles.Bold,
+                out _btnTabAudio, out _bgTabAudio, out _txtTabAudio);
+            _btnTabAudio.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.MusicaYAudio));
+
+            CrearBoton(tabsBar.transform, "TabDoblaje", "4. IDIOMAS Y DOBLAJE", 12.5f, FontStyles.Bold,
+                out _btnTabDoblaje, out _bgTabDoblaje, out _txtTabDoblaje);
+            _btnTabDoblaje.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.IdiomasDoblaje));
 
             // Área Central dividida: Columna Izquierda (3 Sub-Pestañas) + Columna Derecha (Contenido)
             GameObject areaCentral = new GameObject("AreaCentralDividida", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -452,6 +526,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             ConstruirSubPanelesHistoria(contenedorSubPaneles.transform);
             ConstruirSubPanelesGraficos(contenedorSubPaneles.transform);
+            ConstruirSubPanelesAudio(contenedorSubPaneles.transform);
+            ConstruirSubPanelesDoblaje(contenedorSubPaneles.transform);
 
             // Barra Inferior (Footer)
             GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -480,7 +556,10 @@ namespace GameStudioDeals.UI.Gameplay
             resVlg.childControlHeight = true;
 
             _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD", 16f, FontStyles.Bold, TextAlignmentOptions.Center);
-            _resumenDesgloseText = CrearTexto(resumenCentro.transform, "Desglose", "", 12f, FontStyles.Normal, TextAlignmentOptions.Center);
+            _resumenDesgloseText = CrearTexto(resumenCentro.transform, "Desglose", "", 11f, FontStyles.Normal, TextAlignmentOptions.Center);
+            _resumenDesgloseText.enableAutoSizing = true;
+            _resumenDesgloseText.fontSizeMin = 9f;
+            _resumenDesgloseText.fontSizeMax = 11.5f;
 
             CrearBoton(footer.transform, "BtnIniciarDesarrollo", "INICIAR DESARROLLO  >", 14f, FontStyles.Bold,
                 out _btnIniciarDesarrollo, out _bgBtnIniciar, out _txtBtnIniciar);
@@ -645,6 +724,208 @@ namespace GameStudioDeals.UI.Gameplay
             _filaClima = CrearFilaSelector(g3R1Der, "Clima Dinámico",
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, -1),
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, 1));
+        }
+
+        private void ConstruirSubPanelesAudio(Transform parent)
+        {
+            // Sub-pestaña 1: Producción Musical (Col Izq: Composición 5 niveles + Detalle | Col Der: Switch Música Dinámica + Cantidad Pistas OST)
+            _panelesAudio[0] = CrearSubPanelVertical(parent, "Audio_Sub1_ProduccionMusical");
+            CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio1_Fila1", out Transform a1Izq, out Transform a1Der);
+
+            _filaComposicionMusical = CrearFilaSelector(a1Izq, "Composición Musical",
+                () => CambiarComposicionMusical(-1), () => CambiarComposicionMusical(1));
+            CrearTarjetaInformativa(a1Izq, "InfoComposicionMusical", 66f, out _bgInfoComposicion, out _txtInfoComposicion);
+
+            _switchMusicaDinamica = CrearFilaSwitch(a1Der, "Música Dinámica", ToggleMusicaDinamica);
+            _filaCantidadPistasOST = CrearFilaSelector(a1Der, "Cantidad de Pistas (OST)",
+                () => CambiarCantidadPistasOST(-1), () => CambiarCantidadPistasOST(1));
+
+            // Sub-pestaña 2: Audio y Efectos de Sonido (SFX)
+            // Fila 1: Tecnología de Audio (desbloqueo por año) | Efectos de Sonido (SFX)
+            // Fila 2: Acústica Dinámica (Switch) | Detalle de Audio y SFX
+            _panelesAudio[1] = CrearSubPanelVertical(parent, "Audio_Sub2_TecnologiaSFX");
+            CrearFilaDosColumnas(_panelesAudio[1].transform, "Fila_Audio2_Fila1", out Transform a2R1Izq, out Transform a2R1Der);
+            _filaTecnologiaAudio = CrearFilaSelector(a2R1Izq, "Tecnología de Audio",
+                () => CambiarTecnologiaAudio(-1), () => CambiarTecnologiaAudio(1));
+            _filaEfectosSFX = CrearFilaSelector(a2R1Der, "Efectos de Sonido (SFX)",
+                () => CambiarEfectosSFX(-1), () => CambiarEfectosSFX(1));
+
+            CrearFilaDosColumnas(_panelesAudio[1].transform, "Fila_Audio2_Fila2", out Transform a2R2Izq, out Transform a2R2Der);
+            _switchAcusticaDinamica = CrearFilaSwitch(a2R2Izq, "Acústica Dinámica", ToggleAcusticaDinamica);
+            CrearTarjetaInformativa(a2R2Der, "InfoAudioSFX", 66f, out _bgInfoAudioSFX, out _txtInfoAudioSFX);
+        }
+
+        private void ConstruirSubPanelesDoblaje(Transform parent)
+        {
+            // Sub-pestaña 1: Estudio de Doblaje (Col Izq: Switch + Selector Empresa | Col Der: Tarjeta Estadísticas con barras)
+            _panelesDoblaje[0] = CrearSubPanelVertical(parent, "Doblaje_Sub1_Estudio");
+            CrearFilaDosColumnas(_panelesDoblaje[0].transform, "Fila_Doblaje1_Estudio", out Transform d1Izq, out Transform d1Der);
+
+            _switchActivarDoblaje = CrearFilaSwitch(d1Izq, "Activar Doblaje", ToggleActivarDoblaje);
+            _filaEmpresaDoblaje = CrearFilaSelector(d1Izq, "Empresa de Doblaje",
+                () => CambiarEmpresaDoblaje(-1), () => CambiarEmpresaDoblaje(1));
+
+            ConstruirTarjetaEstadisticasDoblaje(d1Der);
+
+            // Sub-pestaña 2: Idiomas de Doblaje (Mensaje si está desactivado, o 7 switches en 2 columnas si está activado)
+            _panelesDoblaje[1] = CrearSubPanelVertical(parent, "Doblaje_Sub2_Idiomas");
+
+            _mensajeDoblajeDesactivadoObj = new GameObject("MensajeDoblajeDesactivado", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            _mensajeDoblajeDesactivadoObj.transform.SetParent(_panelesDoblaje[1].transform, false);
+            LayoutElement msgLe = _mensajeDoblajeDesactivadoObj.GetComponent<LayoutElement>();
+            msgLe.preferredHeight = 120f;
+            msgLe.minHeight = 120f;
+            msgLe.flexibleHeight = 0f;
+            _bgMensajeDoblajeDesactivado = _mensajeDoblajeDesactivadoObj.GetComponent<Image>();
+            _bgMensajeDoblajeDesactivado.raycastTarget = false;
+
+            _txtMensajeDoblajeDesactivado = CrearTexto(_mensajeDoblajeDesactivadoObj.transform, "TextoAvisoDoblaje",
+                "Activa el doblaje en la sub-pestaña 1 para seleccionar los idiomas.",
+                14f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _txtMensajeDoblajeDesactivado.textWrappingMode = TextWrappingModes.Normal;
+            RectTransform msgTxtRt = _txtMensajeDoblajeDesactivado.rectTransform;
+            msgTxtRt.anchorMin = Vector2.zero;
+            msgTxtRt.anchorMax = Vector2.one;
+            msgTxtRt.offsetMin = new Vector2(20f, 12f);
+            msgTxtRt.offsetMax = new Vector2(-20f, -12f);
+
+            _contenedorIdiomasObj = new GameObject("ContenedorIdiomasDoblaje", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            _contenedorIdiomasObj.transform.SetParent(_panelesDoblaje[1].transform, false);
+            VerticalLayoutGroup idiVlg = _contenedorIdiomasObj.GetComponent<VerticalLayoutGroup>();
+            idiVlg.spacing = 10f;
+            idiVlg.childAlignment = TextAnchor.UpperCenter;
+            idiVlg.childControlWidth = true;
+            idiVlg.childControlHeight = true;
+            idiVlg.childForceExpandWidth = true;
+            idiVlg.childForceExpandHeight = false;
+
+            CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_1", out Transform idR1Izq, out Transform idR1Der);
+            _switchIdiomaIngles = CrearFilaSwitch(idR1Izq, "Inglés", () => ToggleIdiomaDoblaje(d => d.ingles = !d.ingles));
+            _switchIdiomaEspanol = CrearFilaSwitch(idR1Der, "Español", () => ToggleIdiomaDoblaje(d => d.espanol = !d.espanol));
+
+            CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_2", out Transform idR2Izq, out Transform idR2Der);
+            _switchIdiomaJapones = CrearFilaSwitch(idR2Izq, "Japonés", () => ToggleIdiomaDoblaje(d => d.japones = !d.japones));
+            _switchIdiomaChino = CrearFilaSwitch(idR2Der, "Chino Mandarín", () => ToggleIdiomaDoblaje(d => d.chinoMandarin = !d.chinoMandarin));
+
+            CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_3", out Transform idR3Izq, out Transform idR3Der);
+            _switchIdiomaFrances = CrearFilaSwitch(idR3Izq, "Francés", () => ToggleIdiomaDoblaje(d => d.frances = !d.frances));
+            _switchIdiomaAleman = CrearFilaSwitch(idR3Der, "Alemán", () => ToggleIdiomaDoblaje(d => d.aleman = !d.aleman));
+
+            CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_4", out Transform idR4Izq, out _);
+            _switchIdiomaPortugues = CrearFilaSwitch(idR4Izq, "Portugués", () => ToggleIdiomaDoblaje(d => d.portugues = !d.portugues));
+        }
+
+        private void ConstruirTarjetaEstadisticasDoblaje(Transform parent)
+        {
+            _tarjetaStatsDoblajeObj = new GameObject("TarjetaEstadisticasDoblaje", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _tarjetaStatsDoblajeObj.transform.SetParent(parent, false);
+            LayoutElement cardLe = _tarjetaStatsDoblajeObj.GetComponent<LayoutElement>();
+            cardLe.preferredHeight = 142f;
+            cardLe.minHeight = 142f;
+            cardLe.flexibleHeight = 0f;
+
+            _bgTarjetaStatsDoblaje = _tarjetaStatsDoblajeObj.GetComponent<Image>();
+            _bgTarjetaStatsDoblaje.raycastTarget = false;
+
+            VerticalLayoutGroup vlg = _tarjetaStatsDoblajeObj.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(16, 16, 12, 12);
+            vlg.spacing = 10f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            _tituloStatsDoblajeText = CrearTexto(_tarjetaStatsDoblajeObj.transform, "TituloStats", "Estadísticas del Estudio", 14f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _tituloStatsDoblajeText.overflowMode = TextOverflowModes.Overflow;
+            LayoutElement titLe = _tituloStatsDoblajeText.gameObject.AddComponent<LayoutElement>();
+            titLe.preferredHeight = 20f;
+            titLe.minHeight = 20f;
+
+            CrearBarraEstadisticaDoblaje(_tarjetaStatsDoblajeObj.transform, "CalidadVoces", "Calidad de Voces",
+                out _lblCalidadVocesText, out _valCalidadVocesText, out _trackCalidadVocesImg, out _fillCalidadVocesImg, out _fillCalidadVocesRect);
+
+            CrearBarraEstadisticaDoblaje(_tarjetaStatsDoblajeObj.transform, "VariedadVoces", "Variedad de Voces",
+                out _lblVariedadVocesText, out _valVariedadVocesText, out _trackVariedadVocesImg, out _fillVariedadVocesImg, out _fillVariedadVocesRect);
+        }
+
+        private void CrearBarraEstadisticaDoblaje(
+            Transform parent,
+            string nombre,
+            string etiqueta,
+            out TextMeshProUGUI lblStat,
+            out TextMeshProUGUI valStat,
+            out Image trackImg,
+            out Image fillImg,
+            out RectTransform fillRect)
+        {
+            GameObject bloque = new GameObject($"Stat_{nombre}", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            bloque.transform.SetParent(parent, false);
+            LayoutElement bLe = bloque.GetComponent<LayoutElement>();
+            bLe.preferredHeight = 36f;
+            bLe.minHeight = 36f;
+
+            VerticalLayoutGroup bVlg = bloque.GetComponent<VerticalLayoutGroup>();
+            bVlg.spacing = 4f;
+            bVlg.childControlWidth = true;
+            bVlg.childControlHeight = true;
+            bVlg.childForceExpandWidth = true;
+            bVlg.childForceExpandHeight = false;
+
+            GameObject topRow = new GameObject("HeaderRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            topRow.transform.SetParent(bloque.transform, false);
+            topRow.GetComponent<LayoutElement>().preferredHeight = 18f;
+            HorizontalLayoutGroup hlg = topRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            lblStat = CrearTexto(topRow.transform, "Label", etiqueta, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblStat.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            valStat = CrearTexto(topRow.transform, "Valor", "0 / 100", 12.5f, FontStyles.Bold, TextAlignmentOptions.Right);
+            valStat.gameObject.AddComponent<LayoutElement>().preferredWidth = 80f;
+
+            GameObject trackObj = new GameObject("Track", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            trackObj.transform.SetParent(bloque.transform, false);
+            LayoutElement trackLe = trackObj.GetComponent<LayoutElement>();
+            trackLe.preferredHeight = 12f;
+            trackLe.minHeight = 12f;
+            trackImg = trackObj.GetComponent<Image>();
+            trackImg.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fillObj.transform.SetParent(trackObj.transform, false);
+            fillRect = fillObj.GetComponent<RectTransform>();
+            fillRect.anchorMin = new Vector2(0f, 0f);
+            fillRect.anchorMax = new Vector2(0.5f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            fillImg = fillObj.GetComponent<Image>();
+            fillImg.raycastTarget = false;
+        }
+
+        private void CrearTarjetaInformativa(Transform parent, string nombre, float altura, out Image bg, out TextMeshProUGUI txt)
+        {
+            GameObject card = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.preferredHeight = altura;
+            le.minHeight = altura;
+            le.flexibleHeight = 0f;
+
+            bg = card.GetComponent<Image>();
+            bg.raycastTarget = false;
+
+            txt = CrearTexto(card.transform, "Descripcion", "", 11.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            txt.textWrappingMode = TextWrappingModes.Normal;
+            txt.overflowMode = TextOverflowModes.Ellipsis;
+            RectTransform rt = txt.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(14f, 6f);
+            rt.offsetMax = new Vector2(-14f, -6f);
         }
 
         private static GameObject CrearFilaDosColumnas(Transform parent, string nombre, out Transform colIzq, out Transform colDer)
@@ -955,8 +1236,9 @@ namespace GameStudioDeals.UI.Gameplay
         private void CambiarAnimaciones(int delta)
         {
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
-            if (g == null) return;
-            int max = Enum.GetValues(typeof(NivelAnimaciones)).Length - 1;
+            var perfil = logicaVideoJuegos?.PerfilReglasActual;
+            if (g == null || perfil == null) return;
+            int max = (int)perfil.maxAnimaciones;
             g.animaciones = (NivelAnimaciones)Mathf.Clamp((int)g.animaciones + delta, 0, max);
             RefrescarDatosYVisual();
         }
@@ -972,9 +1254,88 @@ namespace GameStudioDeals.UI.Gameplay
         private void CambiarExpresionesFaciales(int delta)
         {
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
-            if (g == null) return;
-            int max = Enum.GetValues(typeof(NivelExpresionesFaciales)).Length - 1;
+            var perfil = logicaVideoJuegos?.PerfilReglasActual;
+            if (g == null || perfil == null) return;
+            int max = (int)perfil.maxExpresionesFaciales;
             g.expresionesFaciales = (NivelExpresionesFaciales)Mathf.Clamp((int)g.expresionesFaciales + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarComposicionMusical(int delta)
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            int max = Enum.GetValues(typeof(NivelComposicionMusical)).Length - 1;
+            a.composicionMusical = (NivelComposicionMusical)Mathf.Clamp((int)a.composicionMusical + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleMusicaDinamica()
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            a.activarMusicaDinamica = !a.activarMusicaDinamica;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarCantidadPistasOST(int delta)
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            a.cantidadPistasOST = Mathf.Clamp(a.cantidadPistasOST + delta, MusicaAudioJuego.MinPistasOST, MusicaAudioJuego.MaxPistasOST);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarTecnologiaAudio(int delta)
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            int anoActual = logicaVideoJuegos != null ? logicaVideoJuegos.AnoActualJuego : 2000;
+            int max = (int)MusicaAudioJuego.ObtenerMaximaTecnologiaDisponible(anoActual);
+            a.tecnologiaAudio = (TecnologiaAudio)Mathf.Clamp((int)a.tecnologiaAudio + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarEfectosSFX(int delta)
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            int max = Enum.GetValues(typeof(NivelEfectosSonidoSFX)).Length - 1;
+            a.efectosSonidoSFX = (NivelEfectosSonidoSFX)Mathf.Clamp((int)a.efectosSonidoSFX + delta, 0, max);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleAcusticaDinamica()
+        {
+            var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
+            if (a == null) return;
+            a.activarAcusticaDinamica = !a.activarAcusticaDinamica;
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleActivarDoblaje()
+        {
+            var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
+            if (dob == null) return;
+            dob.activarDoblaje = !dob.activarDoblaje;
+            IdiomaDoblajeJuegos.AplicarRestricciones(dob);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarEmpresaDoblaje(int delta)
+        {
+            var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
+            if (dob == null) return;
+            dob.indiceEmpresaDoblaje = Mathf.Clamp(dob.indiceEmpresaDoblaje + delta, 0, IdiomaDoblajeJuegos.EmpresasDoblaje.Length - 1);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleIdiomaDoblaje(Action<DatosIdiomasDoblajeProyecto> toggleAccion)
+        {
+            var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
+            if (dob == null) return;
+            toggleAccion?.Invoke(dob);
+            IdiomaDoblajeJuegos.AplicarRestricciones(dob);
             RefrescarDatosYVisual();
         }
 
@@ -1002,7 +1363,27 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (_avisoReglasText == null || logicaVideoJuegos?.PerfilReglasActual == null) return;
             var perfil = logicaVideoJuegos.PerfilReglasActual;
-            string aviso = _pestanaActual == PestanaPrincipal.Historia ? perfil.avisoHistoria : perfil.avisoGraficos;
+            string aviso;
+            if (_pestanaActual == PestanaPrincipal.Historia)
+            {
+                aviso = perfil.avisoHistoria;
+            }
+            else if (_pestanaActual == PestanaPrincipal.CalidadGrafica)
+            {
+                aviso = perfil.avisoGraficos;
+            }
+            else if (_pestanaActual == PestanaPrincipal.MusicaYAudio)
+            {
+                aviso = MusicaAudioJuego.ObtenerAvisoTecnologiaAudio(logicaVideoJuegos.AnoActualJuego);
+            }
+            else
+            {
+                var dob = logicaVideoJuegos.ProyectoActualEnConfiguracion?.idiomasDoblaje;
+                aviso = (dob != null && dob.activarDoblaje)
+                    ? "Primer idioma incluido en el costo base • Cada idioma adicional suma +35% del costo base y +1 semana."
+                    : "";
+            }
+
             _avisoReglasText.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
             _avisoReglasText.text = aviso ?? "";
         }
@@ -1061,32 +1442,72 @@ namespace GameStudioDeals.UI.Gameplay
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[2].GetComponent<RectTransform>());
             }
 
-            // Gráficos
-            ActualizarFilaConLimite(_filaTexturas, FormatearNivelGrafico(g.texturas), (int)g.texturas, 0, (int)perfil.maxTexturas);
-            ActualizarFilaConLimite(_filaIluminacion, FormatearNivelGrafico(g.iluminacion), (int)g.iluminacion, 0, (int)perfil.maxIluminacion);
+            // Gráficos (con techo histórico por año + límites de modo 2D)
+            ActualizarFilaConLimite(_filaTexturas,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.texturas), g.texturas, perfil.maxTexturas,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.texturas, 2000, 2002, 2006, 2014), perfil.anoActual),
+                (int)g.texturas, 0, (int)perfil.maxTexturas);
+
+            ActualizarFilaConLimite(_filaIluminacion,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.iluminacion), g.iluminacion, perfil.maxIluminacion,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.iluminacion, 2000, 2003, 2007, 2016), perfil.anoActual),
+                (int)g.iluminacion, 0, (int)perfil.maxIluminacion);
 
             _switchSombras.estadoActivo = g.activarSombras;
             _switchSombras.textoSwitch.text = g.activarSombras ? "ACTIVADO" : "DESACTIVADO";
             _filaSombras.rootObj.SetActive(g.activarSombras);
-            ActualizarFilaConLimite(_filaSombras, FormatearNivelGrafico(g.sombras), (int)g.sombras, 1, (int)perfil.maxSombras);
-            ActualizarFilaConLimite(_filaEfectosVisuales, FormatearNivelGrafico(g.efectosVisuales), (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales);
+            ActualizarFilaConLimite(_filaSombras,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.sombras), g.sombras, perfil.maxSombras,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.sombras, 2000, 2004, 2008, 2015), perfil.anoActual),
+                (int)g.sombras, 1, (int)perfil.maxSombras);
 
-            ActualizarFilaConLimite(_filaFisica, FormatearNivelGrafico(g.fisica), (int)g.fisica, 0, (int)perfil.maxFisica);
-            ActualizarFilaConLimite(_filaDestruccion, FormatearNivelGrafico(g.destruccion), (int)g.destruccion, 0, (int)perfil.maxDestruccion);
-            ActualizarFilaConLimite(_filaAnimaciones, FormatearAnimaciones(g.animaciones), (int)g.animaciones, 0, 2);
+            ActualizarFilaConLimite(_filaEfectosVisuales,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.efectosVisuales), g.efectosVisuales, perfil.maxEfectosVisuales,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.efectosVisuales, 2000, 2003, 2008, 2015), perfil.anoActual),
+                (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales);
+
+            ActualizarFilaConLimite(_filaFisica,
+                FormatearConSiguienteAno(FormatearFisica(g.fisica), g.fisica, perfil.maxFisica,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.fisica, 2000, 2002, 2007, 2015), perfil.anoActual),
+                (int)g.fisica, 0, (int)perfil.maxFisica);
+
+            ActualizarFilaConLimite(_filaDestruccion,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.destruccion), g.destruccion, perfil.maxDestruccion,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.destruccion, 2000, 2001, 2008, 2016), perfil.anoActual),
+                (int)g.destruccion, 0, (int)perfil.maxDestruccion);
+
+            int anoSigAnim = ReglasProduccion.ObtenerAnoSiguienteAnimaciones(g.animaciones);
+            string txtAnim = (g.animaciones == perfil.maxAnimaciones && anoSigAnim > perfil.anoActual)
+                ? $"{FormatearAnimaciones(g.animaciones)} • Sig: {anoSigAnim}"
+                : FormatearAnimaciones(g.animaciones);
+            ActualizarFilaConLimite(_filaAnimaciones, txtAnim, (int)g.animaciones, 0, (int)perfil.maxAnimaciones, bloquearSiMaximoCero: false);
 
             _switchExpresionesFaciales.estadoActivo = g.activarExpresionesFaciales;
             _switchExpresionesFaciales.textoSwitch.text = g.activarExpresionesFaciales ? "ACTIVADO" : "DESACTIVADO";
             _filaExpresionesFaciales.rootObj.SetActive(g.activarExpresionesFaciales);
-            ActualizarFilaConLimite(_filaExpresionesFaciales, FormatearExpresionesFaciales(g.expresionesFaciales), (int)g.expresionesFaciales, 0, 2);
+            int anoSigFacial = ReglasProduccion.ObtenerAnoSiguienteExpresionesFaciales(g.expresionesFaciales);
+            string txtFacial = (g.expresionesFaciales == perfil.maxExpresionesFaciales && anoSigFacial > perfil.anoActual)
+                ? $"{FormatearExpresionesFaciales(g.expresionesFaciales)} • Sig: {anoSigFacial}"
+                : FormatearExpresionesFaciales(g.expresionesFaciales);
+            ActualizarFilaConLimite(_filaExpresionesFaciales, txtFacial, (int)g.expresionesFaciales, 0, (int)perfil.maxExpresionesFaciales, bloquearSiMaximoCero: false);
 
             _switchAgua.estadoActivo = g.activarAgua;
             _switchAgua.textoSwitch.text = g.activarAgua ? "ACTIVADO" : "DESACTIVADO";
             _filaAgua.rootObj.SetActive(g.activarAgua);
-            ActualizarFilaConLimite(_filaAgua, FormatearAgua(g.agua), (int)g.agua, 1, (int)perfil.maxAgua);
+            ActualizarFilaConLimite(_filaAgua,
+                FormatearConSiguienteAno(FormatearAgua(g.agua), g.agua, perfil.maxAgua,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.agua, 2000, 2002, 2006, 2014), perfil.anoActual),
+                (int)g.agua, 1, (int)perfil.maxAgua);
 
-            ActualizarFilaConLimite(_filaReflejos, FormatearNivelGrafico(g.reflejos), (int)g.reflejos, 0, (int)perfil.maxReflejos);
-            ActualizarFilaConLimite(_filaClima, FormatearNivelGrafico(g.clima), (int)g.clima, 0, (int)perfil.maxClima);
+            ActualizarFilaConLimite(_filaReflejos,
+                FormatearConSiguienteAno(FormatearReflejos(g.reflejos), g.reflejos, perfil.maxReflejos,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.reflejos, 2000, 2011, 2015, 2018), perfil.anoActual),
+                (int)g.reflejos, 0, (int)perfil.maxReflejos);
+
+            ActualizarFilaConLimite(_filaClima,
+                FormatearConSiguienteAno(FormatearNivelGrafico(g.clima), g.clima, perfil.maxClima,
+                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.clima, 2000, 2004, 2013, 2018), perfil.anoActual),
+                (int)g.clima, 0, (int)perfil.maxClima);
 
             if (_panelesGraficos[0] != null && _panelesGraficos[0].activeInHierarchy)
             {
@@ -1101,18 +1522,125 @@ namespace GameStudioDeals.UI.Gameplay
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesGraficos[2].GetComponent<RectTransform>());
             }
 
+            // Música y Audio
+            var a = datos.musicaAudio ?? new DatosMusicaAudioProyecto();
+            int anoActual = logicaVideoJuegos.AnoActualJuego;
+            int maxTechAudio = (int)MusicaAudioJuego.ObtenerMaximaTecnologiaDisponible(anoActual);
+
+            ActualizarFilaConLimite(_filaComposicionMusical, MusicaAudioJuego.FormatearComposicion(a.composicionMusical), (int)a.composicionMusical, 0, 4);
+            if (_txtInfoComposicion != null)
+            {
+                _txtInfoComposicion.text = MusicaAudioJuego.ObtenerDescripcionComposicion(a.composicionMusical);
+            }
+
+            _switchMusicaDinamica.estadoActivo = a.activarMusicaDinamica;
+            _switchMusicaDinamica.textoSwitch.text = a.activarMusicaDinamica ? "ACTIVADO (+$350K)" : "DESACTIVADO";
+            ActualizarFilaConLimite(_filaCantidadPistasOST, $"{a.cantidadPistasOST} Pistas", a.cantidadPistasOST, MusicaAudioJuego.MinPistasOST, MusicaAudioJuego.MaxPistasOST);
+
+            ActualizarFilaConLimite(_filaTecnologiaAudio, MusicaAudioJuego.FormatearTecnologiaAudio(a.tecnologiaAudio), (int)a.tecnologiaAudio, 0, maxTechAudio, bloquearSiMaximoCero: false);
+            ActualizarFilaConLimite(_filaEfectosSFX, MusicaAudioJuego.FormatearSFX(a.efectosSonidoSFX), (int)a.efectosSonidoSFX, 0, 2);
+
+            _switchAcusticaDinamica.estadoActivo = a.activarAcusticaDinamica;
+            _switchAcusticaDinamica.textoSwitch.text = a.activarAcusticaDinamica ? "ACTIVADO (+$550K)" : "DESACTIVADO";
+            if (_txtInfoAudioSFX != null)
+            {
+                string descTech = MusicaAudioJuego.ObtenerDescripcionTecnologia(a.tecnologiaAudio);
+                string descSfx = MusicaAudioJuego.ObtenerDescripcionSFX(a.efectosSonidoSFX);
+                _txtInfoAudioSFX.text = $"<b>Audio:</b> {descTech}\n<b>SFX:</b> {descSfx}";
+            }
+
+            // Idiomas y Doblaje
+            var dob = datos.idiomasDoblaje ?? new DatosIdiomasDoblajeProyecto();
+            DatosEmpresaDoblaje empresaDob = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(dob.indiceEmpresaDoblaje);
+
+            _switchActivarDoblaje.estadoActivo = dob.activarDoblaje;
+            _switchActivarDoblaje.textoSwitch.text = dob.activarDoblaje ? "ACTIVADO" : "DESACTIVADO";
+
+            _filaEmpresaDoblaje.rootObj.SetActive(dob.activarDoblaje);
+            ActualizarFilaConLimite(
+                _filaEmpresaDoblaje,
+                IdiomaDoblajeJuegos.FormatearEmpresaConCosto(empresaDob),
+                dob.indiceEmpresaDoblaje,
+                0,
+                IdiomaDoblajeJuegos.EmpresasDoblaje.Length - 1,
+                bloquearSiMaximoCero: false);
+
+            if (_tarjetaStatsDoblajeObj != null)
+            {
+                _tarjetaStatsDoblajeObj.SetActive(dob.activarDoblaje);
+            }
+            if (_tituloStatsDoblajeText != null)
+            {
+                _tituloStatsDoblajeText.text = $"Estadísticas — {empresaDob.nombre}";
+            }
+            if (_valCalidadVocesText != null)
+            {
+                _valCalidadVocesText.text = $"{empresaDob.calidadVoces} / 100";
+            }
+            if (_fillCalidadVocesRect != null)
+            {
+                _fillCalidadVocesRect.anchorMax = new Vector2(Mathf.Clamp01(empresaDob.calidadVoces / 100f), 1f);
+            }
+            if (_valVariedadVocesText != null)
+            {
+                _valVariedadVocesText.text = $"{empresaDob.variedadVoces} / 100";
+            }
+            if (_fillVariedadVocesRect != null)
+            {
+                _fillVariedadVocesRect.anchorMax = new Vector2(Mathf.Clamp01(empresaDob.variedadVoces / 100f), 1f);
+            }
+
+            if (_mensajeDoblajeDesactivadoObj != null)
+            {
+                _mensajeDoblajeDesactivadoObj.SetActive(!dob.activarDoblaje);
+            }
+            if (_contenedorIdiomasObj != null)
+            {
+                _contenedorIdiomasObj.SetActive(dob.activarDoblaje);
+            }
+
+            ActualizarSwitchSimple(_switchIdiomaIngles, dob.ingles);
+            ActualizarSwitchSimple(_switchIdiomaEspanol, dob.espanol);
+            ActualizarSwitchSimple(_switchIdiomaJapones, dob.japones);
+            ActualizarSwitchSimple(_switchIdiomaChino, dob.chinoMandarin);
+            ActualizarSwitchSimple(_switchIdiomaFrances, dob.frances);
+            ActualizarSwitchSimple(_switchIdiomaAleman, dob.aleman);
+            ActualizarSwitchSimple(_switchIdiomaPortugues, dob.portugues);
+
+            if (_panelesDoblaje[0] != null && _panelesDoblaje[0].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesDoblaje[0].GetComponent<RectTransform>());
+            }
+            if (_panelesDoblaje[1] != null && _panelesDoblaje[1].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesDoblaje[1].GetComponent<RectTransform>());
+            }
+
             // Resumen Footer
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
             _resumenDesgloseText.text =
-                $"Historia: +${datos.costoHistoriaUSD:N0} USD   |   Gráficos: +${datos.costoCalidadGraficaUSD:N0} USD   |   Tiempo: {datos.semanasTotalesEstimadas} semanas";
+                $"Historia: +${datos.costoHistoriaUSD:N0} | Gráficos: +${datos.costoCalidadGraficaUSD:N0} | Audio: +${datos.costoMusicaAudioUSD:N0} | Doblaje: +${datos.costoDoblajeUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
 
             AplicarTemaVisual();
         }
 
-        private static void ActualizarFilaConLimite(FilaSelectorUI fila, string textoValor, int actual, int minimo, int maximo)
+        private static void ActualizarSwitchSimple(FilaSwitchUI sw, bool activo)
+        {
+            if (sw == null) return;
+            sw.estadoActivo = activo;
+            sw.textoSwitch.text = activo ? "ACTIVADO" : "DESACTIVADO";
+        }
+
+        private static void ActualizarFilaConLimite(
+            FilaSelectorUI fila,
+            string textoValor,
+            int actual,
+            int minimo,
+            int maximo,
+            bool bloquearSiMaximoCero = true)
         {
             if (fila == null) return;
-            bool bloqueadoTotal = maximo <= 0;
+            bool bloqueadoTotal = bloquearSiMaximoCero && maximo <= 0;
             fila.etiquetaValor.text = bloqueadoTotal ? "Bloqueado (2D)" : textoValor;
             fila.botonAnterior.interactable = !bloqueadoTotal && actual > minimo;
             fila.botonSiguiente.interactable = !bloqueadoTotal && actual < maximo;
@@ -1137,6 +1665,10 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Pestañas principales
             bool histActiva = _pestanaActual == PestanaPrincipal.Historia;
+            bool grafActiva = _pestanaActual == PestanaPrincipal.CalidadGrafica;
+            bool audioActiva = _pestanaActual == PestanaPrincipal.MusicaYAudio;
+            bool doblajeActiva = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
+
             EstiloBoton(_btnTabHistoria, _bgTabHistoria, _txtTabHistoria,
                 histActiva ? p.paginationActiveBg : p.paginationInactiveBg,
                 histActiva ? p.paginationActiveHover : p.paginationInactiveHover,
@@ -1144,17 +1676,31 @@ namespace GameStudioDeals.UI.Gameplay
                 histActiva ? p.paginationActiveText : p.paginationInactiveText);
 
             EstiloBoton(_btnTabGraficos, _bgTabGraficos, _txtTabGraficos,
-                !histActiva ? p.paginationActiveBg : p.paginationInactiveBg,
-                !histActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                grafActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                grafActiva ? p.paginationActiveHover : p.paginationInactiveHover,
                 p.cardUnlockedPressedBg,
-                !histActiva ? p.paginationActiveText : p.paginationInactiveText);
+                grafActiva ? p.paginationActiveText : p.paginationInactiveText);
+
+            EstiloBoton(_btnTabAudio, _bgTabAudio, _txtTabAudio,
+                audioActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                audioActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                p.cardUnlockedPressedBg,
+                audioActiva ? p.paginationActiveText : p.paginationInactiveText);
+
+            EstiloBoton(_btnTabDoblaje, _bgTabDoblaje, _txtTabDoblaje,
+                doblajeActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                doblajeActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                p.cardUnlockedPressedBg,
+                doblajeActiva ? p.paginationActiveText : p.paginationInactiveText);
 
             // Sidebar + Sub-pestañas
             _sidebarFondoImage.color = p.isCoffeeCreamTheme
                 ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
                 : new Color(0.03f, 0.05f, 0.10f, 0.35f);
 
-            int subActiva = histActiva ? _subPestanaHistoria : _subPestanaGraficos;
+            int subActiva = histActiva ? _subPestanaHistoria
+                : (grafActiva ? _subPestanaGraficos
+                : (audioActiva ? _subPestanaAudio : _subPestanaDoblaje));
             for (int i = 0; i < 3; i++)
             {
                 bool activa = i == subActiva;
@@ -1165,21 +1711,38 @@ namespace GameStudioDeals.UI.Gameplay
                     activa ? p.paginationActiveText : p.cardUnlockedTitleText);
             }
 
-            // Sinopsis + Info Tono/Clasificación
+            // Sinopsis + Tarjetas informativas (Tono/Edad, Música/Audio y Doblaje)
             _etiquetaSinopsis.color = p.headerSubtitleColor;
             _bgInputSinopsis.color = p.isCoffeeCreamTheme ? new Color32(252, 244, 234, 255) : new Color32(15, 24, 40, 255);
             _txtInputSinopsis.color = p.cardUnlockedTitleText;
             _placeholderSinopsis.color = new Color(p.cardUnlockedDescText.r, p.cardUnlockedDescText.g, p.cardUnlockedDescText.b, 0.65f);
-            if (_bgInfoTonoEdad != null)
-            {
-                _bgInfoTonoEdad.color = p.isCoffeeCreamTheme
-                    ? new Color(0.22f, 0.14f, 0.09f, 0.09f)
-                    : new Color(0.03f, 0.06f, 0.12f, 0.55f);
-            }
-            if (_txtInfoTonoEdad != null)
-            {
-                _txtInfoTonoEdad.color = p.cardUnlockedTitleText;
-            }
+            Color infoBgColor = p.isCoffeeCreamTheme
+                ? new Color(0.22f, 0.14f, 0.09f, 0.09f)
+                : new Color(0.03f, 0.06f, 0.12f, 0.55f);
+            if (_bgInfoTonoEdad != null) _bgInfoTonoEdad.color = infoBgColor;
+            if (_txtInfoTonoEdad != null) _txtInfoTonoEdad.color = p.cardUnlockedTitleText;
+            if (_bgInfoComposicion != null) _bgInfoComposicion.color = infoBgColor;
+            if (_txtInfoComposicion != null) _txtInfoComposicion.color = p.cardUnlockedDescText;
+            if (_bgInfoAudioSFX != null) _bgInfoAudioSFX.color = infoBgColor;
+            if (_txtInfoAudioSFX != null) _txtInfoAudioSFX.color = p.cardUnlockedDescText;
+
+            // Tarjeta de Estadísticas de Doblaje + Aviso Sub-pestaña 2
+            Color trackBarColor = p.isCoffeeCreamTheme
+                ? new Color(0.22f, 0.14f, 0.09f, 0.16f)
+                : new Color(0.04f, 0.07f, 0.14f, 0.72f);
+            if (_bgTarjetaStatsDoblaje != null) _bgTarjetaStatsDoblaje.color = p.cardUnlockedBg;
+            if (_tituloStatsDoblajeText != null) _tituloStatsDoblajeText.color = p.cardUnlockedTitleText;
+            if (_lblCalidadVocesText != null) _lblCalidadVocesText.color = p.cardUnlockedDescText;
+            if (_valCalidadVocesText != null) _valCalidadVocesText.color = p.topAccentStripColor;
+            if (_trackCalidadVocesImg != null) _trackCalidadVocesImg.color = trackBarColor;
+            if (_fillCalidadVocesImg != null) _fillCalidadVocesImg.color = p.topAccentStripColor;
+            if (_lblVariedadVocesText != null) _lblVariedadVocesText.color = p.cardUnlockedDescText;
+            if (_valVariedadVocesText != null) _valVariedadVocesText.color = p.topAccentStripColor;
+            if (_trackVariedadVocesImg != null) _trackVariedadVocesImg.color = trackBarColor;
+            if (_fillVariedadVocesImg != null) _fillVariedadVocesImg.color = p.topAccentStripColor;
+
+            if (_bgMensajeDoblajeDesactivado != null) _bgMensajeDoblajeDesactivado.color = infoBgColor;
+            if (_txtMensajeDoblajeDesactivado != null) _txtMensajeDoblajeDesactivado.color = p.cardUnlockedDescText;
 
             // Filas selectores
             for (int i = 0; i < _todasLasFilas.Count; i++)
@@ -1383,6 +1946,40 @@ namespace GameStudioDeals.UI.Gameplay
             NivelCalidadGrafica.Alto => "Oleaje Dinámico (Reacción básica)",
             NivelCalidadGrafica.Ultra => "Interactiva AAA (Ondas con disparos/objetos)",
             _ => "Estática"
+        };
+
+        private static string FormatearConSiguienteAno(
+            string textoBase,
+            NivelCalidadGrafica actual,
+            NivelCalidadGrafica maxPermitido,
+            int anoSiguiente,
+            int anoActual)
+        {
+            if (actual >= maxPermitido && anoSiguiente > anoActual && maxPermitido > NivelCalidadGrafica.Desactivado)
+            {
+                return $"{textoBase} • Sig: {anoSiguiente}";
+            }
+            return textoBase;
+        }
+
+        private static string FormatearFisica(NivelCalidadGrafica n) => n switch
+        {
+            NivelCalidadGrafica.Desactivado => "Desactivado",
+            NivelCalidadGrafica.Basico => "Básico",
+            NivelCalidadGrafica.Medio => "Medio (Ragdoll)",
+            NivelCalidadGrafica.Alto => "Alto",
+            NivelCalidadGrafica.Ultra => "Ultra (AAA)",
+            _ => "Básico"
+        };
+
+        private static string FormatearReflejos(NivelCalidadGrafica n) => n switch
+        {
+            NivelCalidadGrafica.Desactivado => "Desactivado",
+            NivelCalidadGrafica.Basico => "Básico (Cubemaps)",
+            NivelCalidadGrafica.Medio => "Medio (SSR)",
+            NivelCalidadGrafica.Alto => "Alto (Híbrido)",
+            NivelCalidadGrafica.Ultra => "Ultra (Ray Tracing)",
+            _ => "Desactivado"
         };
 
         private static string FormatearNivelGrafico(NivelCalidadGrafica n) => n switch

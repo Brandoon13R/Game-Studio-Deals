@@ -49,14 +49,19 @@ namespace GameStudioDeals.UI.Gameplay
             public string siglaEscalaProduccion;
             public string nombreEscalaProduccion;
 
-            [Header("5. Producción Avanzada (Historia y Calidad Gráfica)")]
+            [Header("5. Producción Avanzada (Historia, Calidad Gráfica, Música/Audio y Doblaje)")]
             public DatosHistoriaProyecto historia = new DatosHistoriaProyecto();
             public DatosCalidadGraficaProyecto calidadGrafica = new DatosCalidadGraficaProyecto();
+            public DatosMusicaAudioProyecto musicaAudio = new DatosMusicaAudioProyecto();
+            public DatosIdiomasDoblajeProyecto idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
 
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
             public float costoHistoriaUSD;
             public float costoCalidadGraficaUSD;
+            public float costoMusicaAudioUSD;
+            public float costoDoblajeUSD;
+            public float bonusHypeAudioPorcentaje;
             public float costoExtraClasificacionUSD;
             public float costoExtraEscalaUSD;
             public float costoTotalEstimadoUSD;
@@ -97,6 +102,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int TotalVideojuegosCreados => historialVideojuegosCreados != null ? historialVideojuegosCreados.Count : 0;
 
         public PerfilReglasProduccion PerfilReglasActual { get; private set; }
+        public int AnoActualJuego => timeControlManager != null ? timeControlManager.CurrentYear : 2000;
 
         public event Action<string> OnNombreVideojuegoCambiado;
         public event Action<string> OnNombreVideojuegoConfirmado;
@@ -253,16 +259,29 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.calidadGrafica = new DatosCalidadGraficaProyecto();
             }
+            if (proyectoActualEnConfiguracion.musicaAudio == null)
+            {
+                proyectoActualEnConfiguracion.musicaAudio = new DatosMusicaAudioProyecto();
+            }
+            if (proyectoActualEnConfiguracion.idiomasDoblaje == null)
+            {
+                proyectoActualEnConfiguracion.idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
+            }
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
             float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica);
+            float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio);
+            float costoDoblaje = IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(proyectoActualEnConfiguracion.idiomasDoblaje);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
             proyectoActualEnConfiguracion.costoHistoriaUSD = Mathf.Round(costoHistoria);
             proyectoActualEnConfiguracion.costoCalidadGraficaUSD = Mathf.Round(costoGraficos);
+            proyectoActualEnConfiguracion.costoMusicaAudioUSD = Mathf.Round(costoMusicaAudio);
+            proyectoActualEnConfiguracion.costoDoblajeUSD = Mathf.Round(costoDoblaje);
+            proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje = MusicaAudioJuego.CalcularBonusHypePorcentaje(proyectoActualEnConfiguracion.musicaAudio);
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos);
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -300,8 +319,14 @@ namespace GameStudioDeals.UI.Gameplay
             int semanasGraficos = proyectoActualEnConfiguracion != null
                 ? ReglasProduccion.CalcularSemanasGraficos(proyectoActualEnConfiguracion.calidadGrafica)
                 : 0;
+            int semanasMusicaAudio = proyectoActualEnConfiguracion != null
+                ? MusicaAudioJuego.CalcularSemanasMusicaAudio(proyectoActualEnConfiguracion.musicaAudio)
+                : 0;
+            int semanasDoblaje = proyectoActualEnConfiguracion != null
+                ? IdiomaDoblajeJuegos.CalcularSemanasDoblaje(proyectoActualEnConfiguracion.idiomasDoblaje)
+                : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos;
+            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -320,6 +345,14 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.calidadGrafica = new DatosCalidadGraficaProyecto();
             }
+            if (proyectoActualEnConfiguracion.musicaAudio == null)
+            {
+                proyectoActualEnConfiguracion.musicaAudio = new DatosMusicaAudioProyecto();
+            }
+            if (proyectoActualEnConfiguracion.idiomasDoblaje == null)
+            {
+                proyectoActualEnConfiguracion.idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
+            }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
@@ -329,13 +362,16 @@ namespace GameStudioDeals.UI.Gameplay
             string idTematicaActual = tematica != null ? tematica.idTematica : "accion_cyber";
             string idGeneroActual = genero != null ? genero.idGenero : "fps";
             TipoDimension dimActual = dim != null ? dim.tipoDimension : TipoDimension.Dimension2D;
+            int anoActual = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
 
-            // Evaluar y aplicar restricciones automáticas de ReglasProduccion
-            PerfilReglasActual = ReglasProduccion.EvaluarPerfil(idGeneroActual, dimActual, idTematicaActual);
+            // Evaluar y aplicar restricciones automáticas de ReglasProduccion, MusicaAudioJuego e IdiomaDoblajeJuegos
+            PerfilReglasActual = ReglasProduccion.EvaluarPerfil(idGeneroActual, dimActual, idTematicaActual, anoActual);
             ReglasProduccion.AplicarRestricciones(
                 PerfilReglasActual,
                 proyectoActualEnConfiguracion.historia,
                 proyectoActualEnConfiguracion.calidadGrafica);
+            MusicaAudioJuego.AplicarRestricciones(proyectoActualEnConfiguracion.musicaAudio, anoActual);
+            IdiomaDoblajeJuegos.AplicarRestricciones(proyectoActualEnConfiguracion.idiomasDoblaje);
 
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
@@ -489,9 +525,33 @@ namespace GameStudioDeals.UI.Gameplay
                     reflejos = proyectoActualEnConfiguracion.calidadGrafica.reflejos,
                     clima = proyectoActualEnConfiguracion.calidadGrafica.clima
                 },
+                musicaAudio = new DatosMusicaAudioProyecto
+                {
+                    composicionMusical = proyectoActualEnConfiguracion.musicaAudio.composicionMusical,
+                    activarMusicaDinamica = proyectoActualEnConfiguracion.musicaAudio.activarMusicaDinamica,
+                    cantidadPistasOST = proyectoActualEnConfiguracion.musicaAudio.cantidadPistasOST,
+                    tecnologiaAudio = proyectoActualEnConfiguracion.musicaAudio.tecnologiaAudio,
+                    efectosSonidoSFX = proyectoActualEnConfiguracion.musicaAudio.efectosSonidoSFX,
+                    activarAcusticaDinamica = proyectoActualEnConfiguracion.musicaAudio.activarAcusticaDinamica
+                },
+                idiomasDoblaje = new DatosIdiomasDoblajeProyecto
+                {
+                    activarDoblaje = proyectoActualEnConfiguracion.idiomasDoblaje.activarDoblaje,
+                    indiceEmpresaDoblaje = proyectoActualEnConfiguracion.idiomasDoblaje.indiceEmpresaDoblaje,
+                    ingles = proyectoActualEnConfiguracion.idiomasDoblaje.ingles,
+                    espanol = proyectoActualEnConfiguracion.idiomasDoblaje.espanol,
+                    japones = proyectoActualEnConfiguracion.idiomasDoblaje.japones,
+                    chinoMandarin = proyectoActualEnConfiguracion.idiomasDoblaje.chinoMandarin,
+                    frances = proyectoActualEnConfiguracion.idiomasDoblaje.frances,
+                    aleman = proyectoActualEnConfiguracion.idiomasDoblaje.aleman,
+                    portugues = proyectoActualEnConfiguracion.idiomasDoblaje.portugues
+                },
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
                 costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
                 costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
+                costoMusicaAudioUSD = proyectoActualEnConfiguracion.costoMusicaAudioUSD,
+                costoDoblajeUSD = proyectoActualEnConfiguracion.costoDoblajeUSD,
+                bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
                 costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
                 costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,
