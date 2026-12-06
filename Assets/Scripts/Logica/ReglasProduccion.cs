@@ -1,8 +1,27 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameStudioDeals.UI.Gameplay
 {
+    public enum EstadoDesbloqueoOpcion
+    {
+        BloqueadoPorAno = 0,
+        ListoParaInvestigar = 1,
+        Desbloqueado = 2
+    }
+
+    [Serializable]
+    public struct DatosDesbloqueoTecnologia
+    {
+        public string idTecnologia;
+        public string nombreVisible;
+        public int anoDesbloqueo;
+        public int costoPTS;
+        public long costoUSD;
+
+        public bool EsGratisInicial => costoPTS <= 0 && costoUSD <= 0;
+    }
     public enum EpocaHistoria
     {
         Atemporal = 0,
@@ -170,6 +189,239 @@ namespace GameStudioDeals.UI.Gameplay
             => IdiomaDoblajeJuegos.CalcularSemanasDoblaje(doblaje);
 
         // =====================================================================
+        // REGISTRO DE TECNOLOGÍAS GRÁFICAS DESBLOQUEADAS PERMANENTEMENTE
+        // =====================================================================
+
+        private static readonly HashSet<string> TecnologiasGraficasDesbloqueadas =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static bool EstaTecnologiaGraficaDesbloqueada(string idTecnologia)
+        {
+            if (string.IsNullOrWhiteSpace(idTecnologia)) return true;
+            return TecnologiasGraficasDesbloqueadas.Contains(idTecnologia);
+        }
+
+        public static void MarcarTecnologiaGraficaDesbloqueada(string idTecnologia)
+        {
+            if (string.IsNullOrWhiteSpace(idTecnologia)) return;
+            TecnologiasGraficasDesbloqueadas.Add(idTecnologia.Trim());
+        }
+
+        public static List<string> ObtenerIdsTecnologiasGraficasDesbloqueadas()
+        {
+            return new List<string>(TecnologiasGraficasDesbloqueadas);
+        }
+
+        public static void CargarTecnologiasGraficasDesbloqueadas(IEnumerable<string> ids)
+        {
+            TecnologiasGraficasDesbloqueadas.Clear();
+            if (ids == null) return;
+            foreach (string id in ids)
+            {
+                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("graf_", StringComparison.OrdinalIgnoreCase))
+                {
+                    TecnologiasGraficasDesbloqueadas.Add(id.Trim());
+                }
+            }
+        }
+
+        /// <summary>
+        /// Devuelve el año histórico y costo independiente de desbloqueo permanente (PTS + USD)
+        /// para cualquier opción y nivel de la pestaña de Calidad Gráfica.
+        /// </summary>
+        public static DatosDesbloqueoTecnologia ObtenerDatosDesbloqueoGrafico(string claveOpcion, int nivel)
+        {
+            switch (claveOpcion)
+            {
+                case "texturas":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_texturas_medio", "Calidad de Texturas (Medio)", 2002, 10, 25_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_texturas_alto", "Calidad de Texturas (Alto)", 2006, 14, 120_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_texturas_ultra", "Calidad de Texturas (Ultra)", 2014, 18, 450_000L),
+                        _ => CrearDatoTechGratis("Calidad de Texturas (Básico)")
+                    };
+
+                case "iluminacion":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_iluminacion_medio", "Sistema de Iluminación (Medio)", 2003, 10, 30_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_iluminacion_alto", "Sistema de Iluminación (Alto)", 2007, 15, 150_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_iluminacion_ultra", "Sistema de Iluminación (Ultra)", 2016, 20, 600_000L),
+                        _ => CrearDatoTechGratis("Sistema de Iluminación (Básico)")
+                    };
+
+                case "sombras":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_sombras_medio", "Nivel de Sombras (Medio)", 2004, 10, 20_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_sombras_alto", "Nivel de Sombras (Alto)", 2008, 13, 90_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_sombras_ultra", "Nivel de Sombras (Ultra)", 2015, 17, 350_000L),
+                        _ => CrearDatoTechGratis("Nivel de Sombras (Básico)")
+                    };
+
+                case "efectosVisuales":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_particulas_medio", "Efectos Visuales (Medio)", 2003, 10, 25_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_particulas_alto", "Efectos Visuales (Alto)", 2008, 14, 110_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_particulas_ultra", "Efectos Visuales (Ultra)", 2015, 18, 400_000L),
+                        _ => CrearDatoTechGratis("Efectos Visuales (Básico)")
+                    };
+
+                case "fisica":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_fisica_medio", "Motor de Física (Medio)", 2002, 12, 50_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_fisica_alto", "Motor de Física (Alto)", 2007, 16, 220_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_fisica_ultra", "Motor de Física (Ultra)", 2015, 20, 750_000L),
+                        _ => CrearDatoTechGratis("Motor de Física (Básico)")
+                    };
+
+                case "destruccion":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_destruccion_medio", "Destrucción de Escenarios (Medio)", 2001, 11, 40_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_destruccion_alto", "Destrucción de Escenarios (Alto)", 2008, 15, 180_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_destruccion_ultra", "Destrucción de Escenarios (Ultra)", 2016, 19, 650_000L),
+                        _ => CrearDatoTechGratis("Destrucción de Escenarios (Básico)")
+                    };
+
+                case "agua":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_agua_medio", "Comportamiento del Agua (Medio)", 2002, 10, 30_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_agua_alto", "Comportamiento del Agua (Alto)", 2006, 13, 100_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_agua_ultra", "Comportamiento del Agua (Ultra)", 2014, 16, 380_000L),
+                        _ => CrearDatoTechGratis("Comportamiento del Agua (Estática)")
+                    };
+
+                case "reflejos":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_reflejos_medio", "Reflejos (Medio SSR)", 2011, 12, 80_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_reflejos_alto", "Reflejos (Alto Híbrido)", 2015, 16, 250_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_reflejos_ultra", "Reflejos (Ray Tracing)", 2018, 20, 900_000L),
+                        _ => CrearDatoTechGratis("Reflejos (Básico)")
+                    };
+
+                case "clima":
+                    return nivel switch
+                    {
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_clima_medio", "Clima Dinámico (Medio)", 2004, 10, 25_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_clima_alto", "Clima Dinámico (Alto)", 2013, 14, 120_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_clima_ultra", "Clima Dinámico (Ultra)", 2018, 17, 420_000L),
+                        _ => CrearDatoTechGratis("Clima Dinámico (Básico)")
+                    };
+
+                case "animaciones":
+                    return nivel switch
+                    {
+                        (int)NivelAnimaciones.CapturaMovimiento => CrearDatoTech("graf_animaciones_mocap", "Animaciones (MoCap)", 2005, 18, 500_000L),
+                        _ => CrearDatoTechGratis("Animaciones (Básicas / Hechas a Mano)")
+                    };
+
+                case "expresionesFaciales":
+                    return nivel switch
+                    {
+                        (int)NivelExpresionesFaciales.DetalladasAMano => CrearDatoTech("graf_faciales_detalladas", "Expresiones Faciales (Detalladas)", 2004, 12, 60_000L),
+                        (int)NivelExpresionesFaciales.CapturaFacial3D => CrearDatoTech("graf_faciales_captura3d", "Expresiones Faciales (Captura AAA)", 2011, 20, 800_000L),
+                        _ => CrearDatoTechGratis("Expresiones Faciales (Básicas)")
+                    };
+
+                default:
+                    return CrearDatoTechGratis("Opción Gráfica");
+            }
+        }
+
+        public static EstadoDesbloqueoOpcion EvaluarEstadoGrafico(
+            string claveOpcion,
+            int nivel,
+            int anoActual,
+            out DatosDesbloqueoTecnologia info)
+        {
+            info = ObtenerDatosDesbloqueoGrafico(claveOpcion, nivel);
+            if (info.EsGratisInicial)
+            {
+                return EstadoDesbloqueoOpcion.Desbloqueado;
+            }
+
+            if (anoActual < info.anoDesbloqueo)
+            {
+                return EstadoDesbloqueoOpcion.BloqueadoPorAno;
+            }
+
+            if (EstaTecnologiaGraficaDesbloqueada(info.idTecnologia))
+            {
+                return EstadoDesbloqueoOpcion.Desbloqueado;
+            }
+
+            return EstadoDesbloqueoOpcion.ListoParaInvestigar;
+        }
+
+        public static bool EstaOpcionGraficaDisponibleParaProducir(string claveOpcion, int nivel, int anoActual)
+        {
+            return EvaluarEstadoGrafico(claveOpcion, nivel, anoActual, out _) == EstadoDesbloqueoOpcion.Desbloqueado;
+        }
+
+        public static List<string> ObtenerOpcionesGraficasPendientes(DatosCalidadGraficaProyecto graficos, int anoActual)
+        {
+            List<string> pendientes = new List<string>();
+            if (graficos == null) return pendientes;
+
+            VerificarPendiente(pendientes, "texturas", (int)graficos.texturas, anoActual);
+            VerificarPendiente(pendientes, "iluminacion", (int)graficos.iluminacion, anoActual);
+            if (graficos.activarSombras) VerificarPendiente(pendientes, "sombras", (int)graficos.sombras, anoActual);
+            VerificarPendiente(pendientes, "efectosVisuales", (int)graficos.efectosVisuales, anoActual);
+            VerificarPendiente(pendientes, "fisica", (int)graficos.fisica, anoActual);
+            VerificarPendiente(pendientes, "destruccion", (int)graficos.destruccion, anoActual);
+            VerificarPendiente(pendientes, "animaciones", (int)graficos.animaciones, anoActual);
+            if (graficos.activarExpresionesFaciales) VerificarPendiente(pendientes, "expresionesFaciales", (int)graficos.expresionesFaciales, anoActual);
+            if (graficos.activarAgua) VerificarPendiente(pendientes, "agua", (int)graficos.agua, anoActual);
+            VerificarPendiente(pendientes, "reflejos", (int)graficos.reflejos, anoActual);
+            VerificarPendiente(pendientes, "clima", (int)graficos.clima, anoActual);
+
+            return pendientes;
+        }
+
+        private static void VerificarPendiente(List<string> lista, string clave, int nivel, int anoActual)
+        {
+            EstadoDesbloqueoOpcion estado = EvaluarEstadoGrafico(clave, nivel, anoActual, out DatosDesbloqueoTecnologia info);
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                lista.Add($"{info.nombreVisible} (Disponible en {info.anoDesbloqueo})");
+            }
+            else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                lista.Add($"{info.nombreVisible} (Falta desbloquear)");
+            }
+        }
+
+        private static DatosDesbloqueoTecnologia CrearDatoTech(string id, string nombre, int ano, int pts, long usd)
+        {
+            return new DatosDesbloqueoTecnologia
+            {
+                idTecnologia = id,
+                nombreVisible = nombre,
+                anoDesbloqueo = ano,
+                costoPTS = pts,
+                costoUSD = usd
+            };
+        }
+
+        private static DatosDesbloqueoTecnologia CrearDatoTechGratis(string nombre)
+        {
+            return new DatosDesbloqueoTecnologia
+            {
+                idTecnologia = "",
+                nombreVisible = nombre,
+                anoDesbloqueo = 2000,
+                costoPTS = 0,
+                costoUSD = 0L
+            };
+        }
+
+        // =====================================================================
         // DESBLOQUEO HISTÓRICO POR AÑO (2000 - 2018+) EN CALIDAD GRÁFICA
         // =====================================================================
 
@@ -253,44 +505,28 @@ namespace GameStudioDeals.UI.Gameplay
             bool es2D = dimension == TipoDimension.Dimension2D;
             int ano = Mathf.Max(2000, anoActual);
 
-            // 1. Aplicar techos históricos por año del estudio
+            // Techos técnicos de navegación libre (el año y la investigación se evalúan en 3 estados por tarjeta)
             PerfilReglasProduccion perfil = new PerfilReglasProduccion
             {
                 anoActual = ano,
-                es2D = es2D,
-                maxTexturas = ObtenerMaxTexturasPorAno(ano),
-                maxIluminacion = ObtenerMaxIluminacionPorAno(ano),
-                maxSombras = ObtenerMaxSombrasPorAno(ano),
-                maxEfectosVisuales = ObtenerMaxEfectosVisualesPorAno(ano),
-                maxFisica = ObtenerMaxFisicaPorAno(ano),
-                maxDestruccion = ObtenerMaxDestruccionPorAno(ano),
-                maxAnimaciones = ObtenerMaxAnimacionesPorAno(ano),
-                maxExpresionesFaciales = ObtenerMaxExpresionesFacialesPorAno(ano),
-                maxAgua = ObtenerMaxAguaPorAno(ano),
-                maxReflejos = ObtenerMaxReflejosPorAno(ano),
-                maxClima = ObtenerMaxClimaPorAno(ano)
+                es2D = es2D
             };
 
-            // 2. Combinar con restricciones técnicas de modo 2D (siempre tomando el límite menor)
             if (es2D)
             {
-                perfil.maxIluminacion = MinNivel(perfil.maxIluminacion, NivelCalidadGrafica.Alto);
-                perfil.maxSombras = MinNivel(perfil.maxSombras, NivelCalidadGrafica.Medio);
-                perfil.maxFisica = MinNivel(perfil.maxFisica, NivelCalidadGrafica.Alto);
-                perfil.maxDestruccion = MinNivel(perfil.maxDestruccion, NivelCalidadGrafica.Medio);
-                perfil.maxAgua = MinNivel(perfil.maxAgua, NivelCalidadGrafica.Medio);
+                perfil.maxIluminacion = NivelCalidadGrafica.Alto;
+                perfil.maxSombras = NivelCalidadGrafica.Medio;
+                perfil.maxFisica = NivelCalidadGrafica.Alto;
+                perfil.maxDestruccion = NivelCalidadGrafica.Medio;
+                perfil.maxAgua = NivelCalidadGrafica.Medio;
                 perfil.maxReflejos = NivelCalidadGrafica.Desactivado;
-                perfil.maxClima = MinNivel(perfil.maxClima, NivelCalidadGrafica.Medio);
+                perfil.maxClima = NivelCalidadGrafica.Medio;
                 perfil.maxCinematicas = NivelCinematicas.Ilustradas2D;
-                perfil.avisoGraficos = $"Año {ano} (Modo 2D): tecnologías gráficas limitadas por época y dimensión 2D.";
-            }
-            else if (ano < 2018)
-            {
-                perfil.avisoGraficos = $"Año {ano}: las tecnologías gráficas avanzadas se desbloquean históricamente hasta 2018 (Ray Tracing / Clima Ultra).";
+                perfil.avisoGraficos = $"Año {ano} (Modo 2D): navega con < / > para ver fechas de desbloqueo o investigar tecnologías disponibles.";
             }
             else
             {
-                perfil.avisoGraficos = $"Año {ano}: todas las tecnologías gráficas de vanguardia (incluidos PBR 4K, MoCap, Captura Facial 3D y Ray Tracing) están desbloqueadas.";
+                perfil.avisoGraficos = $"Año {ano}: navega con < / > para explorar tecnologías por año y desbloquearlas con PTS + USD.";
             }
 
             bool esGeneroSinNarrativaPesada =
@@ -460,24 +696,34 @@ namespace GameStudioDeals.UI.Gameplay
             return semanas;
         }
 
-        public static float CalcularCostoGraficosUSD(DatosCalidadGraficaProyecto graficos)
+        public static float CalcularCostoGraficosUSD(DatosCalidadGraficaProyecto graficos, int anoActual = -1)
         {
             if (graficos == null) return 0f;
+            bool filtrarDesbloqueo = anoActual >= 2000;
 
             float total = 0f;
-            total += CostoNivelGrafico(graficos.texturas, 1.2f);
-            total += CostoNivelGrafico(graficos.iluminacion, 1.0f);
-            if (graficos.activarSombras) total += CostoNivelGrafico(graficos.sombras, 0.9f);
-            total += CostoNivelGrafico(graficos.efectosVisuales, 1.15f);
-            total += CostoNivelGrafico(graficos.fisica, 1.3f);
-            total += CostoNivelGrafico(graficos.destruccion, 1.5f);
-            total += graficos.animaciones switch
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("texturas", (int)graficos.texturas, anoActual))
+                total += CostoNivelGrafico(graficos.texturas, 1.2f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("iluminacion", (int)graficos.iluminacion, anoActual))
+                total += CostoNivelGrafico(graficos.iluminacion, 1.0f);
+            if (graficos.activarSombras && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("sombras", (int)graficos.sombras, anoActual)))
+                total += CostoNivelGrafico(graficos.sombras, 0.9f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("efectosVisuales", (int)graficos.efectosVisuales, anoActual))
+                total += CostoNivelGrafico(graficos.efectosVisuales, 1.15f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("fisica", (int)graficos.fisica, anoActual))
+                total += CostoNivelGrafico(graficos.fisica, 1.3f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("destruccion", (int)graficos.destruccion, anoActual))
+                total += CostoNivelGrafico(graficos.destruccion, 1.5f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("animaciones", (int)graficos.animaciones, anoActual))
             {
-                NivelAnimaciones.HechasAMano => 850_000f,
-                NivelAnimaciones.CapturaMovimiento => 4_200_000f,
-                _ => 120_000f
-            };
-            if (graficos.activarExpresionesFaciales)
+                total += graficos.animaciones switch
+                {
+                    NivelAnimaciones.HechasAMano => 850_000f,
+                    NivelAnimaciones.CapturaMovimiento => 4_200_000f,
+                    _ => 120_000f
+                };
+            }
+            if (graficos.activarExpresionesFaciales && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("expresionesFaciales", (int)graficos.expresionesFaciales, anoActual)))
             {
                 total += graficos.expresionesFaciales switch
                 {
@@ -486,38 +732,46 @@ namespace GameStudioDeals.UI.Gameplay
                     _ => 180_000f
                 };
             }
-            if (graficos.activarAgua) total += CostoNivelGrafico(graficos.agua, 1.1f);
-            total += CostoNivelGrafico(graficos.reflejos, 1.4f);
-            total += CostoNivelGrafico(graficos.clima, 0.8f);
+            if (graficos.activarAgua && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("agua", (int)graficos.agua, anoActual)))
+                total += CostoNivelGrafico(graficos.agua, 1.1f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("reflejos", (int)graficos.reflejos, anoActual))
+                total += CostoNivelGrafico(graficos.reflejos, 1.4f);
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("clima", (int)graficos.clima, anoActual))
+                total += CostoNivelGrafico(graficos.clima, 0.8f);
             return Mathf.Round(total);
         }
 
-        public static int CalcularSemanasGraficos(DatosCalidadGraficaProyecto graficos)
+        public static int CalcularSemanasGraficos(DatosCalidadGraficaProyecto graficos, int anoActual = -1)
         {
             if (graficos == null) return 0;
+            bool filtrarDesbloqueo = anoActual >= 2000;
 
             int sumaNiveles =
-                (int)graficos.texturas +
-                (int)graficos.iluminacion +
-                (graficos.activarSombras ? (int)graficos.sombras : 0) +
-                (int)graficos.efectosVisuales +
-                (int)graficos.fisica +
-                (int)graficos.destruccion +
-                (graficos.activarAgua ? (int)graficos.agua : 0) +
-                (int)graficos.reflejos +
-                (int)graficos.clima;
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("texturas", (int)graficos.texturas, anoActual)) ? (int)graficos.texturas : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("iluminacion", (int)graficos.iluminacion, anoActual)) ? (int)graficos.iluminacion : 0) +
+                ((graficos.activarSombras && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("sombras", (int)graficos.sombras, anoActual))) ? (int)graficos.sombras : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("efectosVisuales", (int)graficos.efectosVisuales, anoActual)) ? (int)graficos.efectosVisuales : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("fisica", (int)graficos.fisica, anoActual)) ? (int)graficos.fisica : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("destruccion", (int)graficos.destruccion, anoActual)) ? (int)graficos.destruccion : 0) +
+                ((graficos.activarAgua && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("agua", (int)graficos.agua, anoActual))) ? (int)graficos.agua : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("reflejos", (int)graficos.reflejos, anoActual)) ? (int)graficos.reflejos : 0) +
+                ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("clima", (int)graficos.clima, anoActual)) ? (int)graficos.clima : 0);
 
             int semanasBase = Mathf.RoundToInt(sumaNiveles * 1.4f);
 
-            int semanasAnimaciones = graficos.animaciones switch
+            int semanasAnimaciones = 0;
+            if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("animaciones", (int)graficos.animaciones, anoActual))
             {
-                NivelAnimaciones.HechasAMano => 5,
-                NivelAnimaciones.CapturaMovimiento => 9,
-                _ => 2
-            };
+                semanasAnimaciones = graficos.animaciones switch
+                {
+                    NivelAnimaciones.HechasAMano => 5,
+                    NivelAnimaciones.CapturaMovimiento => 9,
+                    _ => 2
+                };
+            }
 
             int semanasFaciales = 0;
-            if (graficos.activarExpresionesFaciales)
+            if (graficos.activarExpresionesFaciales && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("expresionesFaciales", (int)graficos.expresionesFaciales, anoActual)))
             {
                 semanasFaciales = graficos.expresionesFaciales switch
                 {

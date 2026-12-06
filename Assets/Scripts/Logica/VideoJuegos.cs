@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using GameStudioDeals.UI.MainMenu;
 using UnityEngine;
 
@@ -270,7 +271,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
-            float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica);
+            int anoActual = AnoActualJuego;
+            float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica, anoActual);
             float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio);
             float costoDoblaje = IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(proyectoActualEnConfiguracion.idiomasDoblaje);
 
@@ -317,7 +319,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ? ReglasProduccion.CalcularSemanasHistoria(proyectoActualEnConfiguracion.historia)
                 : 0;
             int semanasGraficos = proyectoActualEnConfiguracion != null
-                ? ReglasProduccion.CalcularSemanasGraficos(proyectoActualEnConfiguracion.calidadGrafica)
+                ? ReglasProduccion.CalcularSemanasGraficos(proyectoActualEnConfiguracion.calidadGrafica, AnoActualJuego)
                 : 0;
             int semanasMusicaAudio = proyectoActualEnConfiguracion != null
                 ? MusicaAudioJuego.CalcularSemanasMusicaAudio(proyectoActualEnConfiguracion.musicaAudio)
@@ -465,6 +467,12 @@ namespace GameStudioDeals.UI.Gameplay
 
             SincronizarDatosProyectoEnConfiguracion();
 
+            if (!ValidarOpcionesDesbloqueadasParaDesarrollo(out mensajeEstado))
+            {
+                proyectoRegistrado = null;
+                return false;
+            }
+
             proyectoRegistrado = new DatosProyectoVideojuego
             {
                 idProyecto = $"game_{DateTime.UtcNow.Ticks}",
@@ -576,6 +584,146 @@ namespace GameStudioDeals.UI.Gameplay
 
             OnVideojuegoRegistradoParaDesarrollo?.Invoke(proyectoRegistrado);
             Debug.Log($"[VideoJuegos] {mensajeEstado}");
+            return true;
+        }
+
+        // =====================================================================
+        // INVESTIGACIÓN Y DESBLOQUEO PERMANENTE (CALIDAD GRÁFICA Y DOBLAJE)
+        // =====================================================================
+
+        public bool TieneRecursosParaDesbloquear(int costoPTS, long costoUSD)
+        {
+            ResolverReferencias();
+            if (studioHudController == null) return false;
+            return studioHudController.CurrentResearchPoints >= costoPTS &&
+                   studioHudController.CurrentMoneyMxn >= costoUSD;
+        }
+
+        public bool IntentarDesbloquearTecnologiaGrafica(string claveOpcion, int nivel, out string mensaje)
+        {
+            ResolverReferencias();
+            int anoActual = AnoActualJuego;
+            EstadoDesbloqueoOpcion estado = ReglasProduccion.EvaluarEstadoGrafico(claveOpcion, nivel, anoActual, out DatosDesbloqueoTecnologia info);
+
+            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
+            {
+                mensaje = $"{info.nombreVisible} ya está desbloqueado.";
+                return true;
+            }
+
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                mensaje = $"{info.nombreVisible} estará disponible a partir del año {info.anoDesbloqueo}.";
+                return false;
+            }
+
+            if (!TryGastarRecursosInvestigacion(info.costoPTS, info.costoUSD, out mensaje))
+            {
+                return false;
+            }
+
+            ReglasProduccion.MarcarTecnologiaGraficaDesbloqueada(info.idTecnologia);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡{info.nombreVisible} desbloqueado permanentemente! (-{info.costoPTS} PTS, -${info.costoUSD:N0} USD)";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
+        public bool IntentarDesbloquearEstudioDoblaje(int indiceEstudio, out string mensaje)
+        {
+            ResolverReferencias();
+            DatosEmpresaDoblaje empresa = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(indiceEstudio);
+
+            if (IdiomaDoblajeJuegos.EstaEstudioDesbloqueado(indiceEstudio))
+            {
+                mensaje = $"{empresa.nombre} ya está desbloqueado.";
+                return true;
+            }
+
+            int costoPTS = IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS;
+            if (!TryGastarRecursosInvestigacion(costoPTS, IdiomaDoblajeJuegos.CostoDesbloqueoEstudioUSD, out mensaje))
+            {
+                return false;
+            }
+
+            IdiomaDoblajeJuegos.MarcarEstudioDesbloqueado(indiceEstudio);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡Estudio '{empresa.nombre}' desbloqueado permanentemente! (-{costoPTS} PTS)";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
+        public bool ValidarOpcionesDesbloqueadasParaDesarrollo(out string mensajeBloqueo)
+        {
+            List<string> pendientes = new List<string>();
+            if (proyectoActualEnConfiguracion != null)
+            {
+                pendientes.AddRange(ReglasProduccion.ObtenerOpcionesGraficasPendientes(
+                    proyectoActualEnConfiguracion.calidadGrafica,
+                    AnoActualJuego));
+
+                var dob = proyectoActualEnConfiguracion.idiomasDoblaje;
+                if (dob != null && dob.activarDoblaje && !IdiomaDoblajeJuegos.EstaEstudioDesbloqueado(dob.indiceEmpresaDoblaje))
+                {
+                    DatosEmpresaDoblaje emp = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(dob.indiceEmpresaDoblaje);
+                    pendientes.Add($"Estudio {emp.nombre} (Falta desbloquear: {IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS} PTS)");
+                }
+            }
+
+            if (pendientes.Count == 0)
+            {
+                mensajeBloqueo = "";
+                return true;
+            }
+
+            mensajeBloqueo = pendientes.Count == 1
+                ? $"No puedes iniciar desarrollo: {pendientes[0]}."
+                : $"No puedes iniciar desarrollo: {pendientes[0]} (+{pendientes.Count - 1} más sin desbloquear).";
+            return false;
+        }
+
+        private bool TryGastarRecursosInvestigacion(int costoPTS, long costoUSD, out string mensajeError)
+        {
+            if (studioHudController == null)
+            {
+                mensajeError = "No se encontró el HUD de economía del estudio.";
+                return false;
+            }
+
+            if (studioHudController.CurrentResearchPoints < costoPTS)
+            {
+                mensajeError = $"Puntos insuficientes: necesitas {costoPTS} PTS (tienes {studioHudController.CurrentResearchPoints} PTS).";
+                return false;
+            }
+
+            if (studioHudController.CurrentMoneyMxn < costoUSD)
+            {
+                mensajeError = $"Fondos insuficientes: necesitas ${costoUSD:N0} USD (tienes ${studioHudController.CurrentMoneyMxn:N0} USD).";
+                return false;
+            }
+
+            if (costoPTS > 0 && !studioHudController.TrySpendResearchPoints(costoPTS))
+            {
+                mensajeError = $"No se pudieron descontar {costoPTS} PTS.";
+                return false;
+            }
+
+            if (costoUSD > 0)
+            {
+                FieldInfo campoDinero = typeof(StudioHUDController).GetField("_currentMoneyMxn", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (campoDinero != null)
+                {
+                    long saldoActual = (long)campoDinero.GetValue(studioHudController);
+                    campoDinero.SetValue(studioHudController, Math.Max(0L, saldoActual - costoUSD));
+                    studioHudController.RefreshTopBarMetrics();
+                }
+            }
+
+            mensajeError = "";
             return true;
         }
 

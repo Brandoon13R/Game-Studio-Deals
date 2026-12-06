@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using GameStudioDeals.UI.MainMenu;
 using TMPro;
 using UnityEngine;
@@ -11,6 +12,13 @@ using UnityEngine.InputSystem;
 
 namespace GameStudioDeals.UI.Gameplay
 {
+    [Serializable]
+    public class DatosDesbloqueosGuardados
+    {
+        public string slotId = "";
+        public List<string> idsDesbloqueados = new List<string>();
+    }
+
     /// <summary>
     /// Controla el menú desplegable del botón circular inferior izquierdo de 3 rayas (≡)
     /// con sus dos opciones ("Guardar Partida" y "Volver al Menú"), así como la interfaz
@@ -19,6 +27,12 @@ namespace GameStudioDeals.UI.Gameplay
     public class GuardarPartida : MonoBehaviour
     {
         public const int MaxRanurasVisibles = 5;
+        private const string PrefsKeyDesbloqueosPermanentes = "GSD_DesbloqueosPermanentes_v1";
+        private const string UnlockFilePrefix = "gsd_unlocks_";
+        private const string UnlockFileExtension = ".unlocks";
+
+        [Header("Desbloqueos Permanentes (Tecnologías Gráficas y Estudios de Doblaje)")]
+        [SerializeField] private List<string> desbloqueosPermanentes = new List<string>();
 
         [Header("Botón Circular 3 Rayas y Menú Desplegable (Esquina Inferior Izquierda)")]
         [SerializeField] private Button botonMenuTresRayas;
@@ -69,6 +83,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void Awake()
         {
             ResolverReferencias();
+            CargarDesbloqueosGuardados();
             ConfigurarBotones();
             EstablecerMenuDesplegableAbierto(false);
             CerrarPanelGuardarPartida();
@@ -77,6 +92,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void OnEnable()
         {
             ResolverReferencias();
+            CargarDesbloqueosGuardados();
             if (themeController != null)
             {
                 themeController.OnThemeApplied += HandleThemeApplied;
@@ -856,6 +872,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             SaveSlotData datosActuales = ConstruirDatosPartidaActual(targetSlotId);
             string rutaGuardada = SaveSystemManager.WriteSaveSlot(datosActuales);
+            RegistrarYGuardarDesbloqueosActuales(targetSlotId);
 
             string accionTexto = esSobrescritura
                 ? $"¡SOBRESCRITO EN ESPACIO #{slotIndex + 1}!"
@@ -1101,6 +1118,160 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 label.color = textCol;
             }
+        }
+
+        // =====================================================================
+        // PERSISTENCIA DE DESBLOQUEOS PERMANENTES (CALIDAD GRÁFICA Y DOBLAJE)
+        // =====================================================================
+
+        public IReadOnlyList<string> DesbloqueosPermanentes => desbloqueosPermanentes;
+
+        public static List<string> RecopilarTodosLosDesbloqueosActuales()
+        {
+            HashSet<string> conjunto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            List<string> grafIds = ReglasProduccion.ObtenerIdsTecnologiasGraficasDesbloqueadas();
+            for (int i = 0; i < grafIds.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(grafIds[i])) conjunto.Add(grafIds[i]);
+            }
+
+            List<string> dobIds = IdiomaDoblajeJuegos.ObtenerIdsEstudiosDesbloqueados();
+            for (int i = 0; i < dobIds.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(dobIds[i])) conjunto.Add(dobIds[i]);
+            }
+
+            return new List<string>(conjunto);
+        }
+
+        public static void AplicarListaDesbloqueosASistemas(IEnumerable<string> ids)
+        {
+            List<string> lista = ids != null ? new List<string>(ids) : new List<string>();
+            ReglasProduccion.CargarTecnologiasGraficasDesbloqueadas(lista);
+            IdiomaDoblajeJuegos.CargarEstudiosDesbloqueados(lista);
+        }
+
+        /// <summary>
+        /// Sincroniza la lista serializable interna y persiste los desbloqueos permanentes
+        /// en PlayerPrefs y (cuando se guarda en ranura) en un archivo dedicado por slotId.
+        /// </summary>
+        public static void RegistrarYGuardarDesbloqueosActuales(string slotId = null)
+        {
+            List<string> actuales = RecopilarTodosLosDesbloqueosActuales();
+
+            GuardarPartida instancia = FindAnyObjectByType<GuardarPartida>(FindObjectsInactive.Include);
+            if (instancia != null)
+            {
+                instancia.desbloqueosPermanentes = new List<string>(actuales);
+            }
+
+            DatosDesbloqueosGuardados payload = new DatosDesbloqueosGuardados
+            {
+                slotId = slotId ?? "",
+                idsDesbloqueados = actuales
+            };
+
+            string json = JsonUtility.ToJson(payload, true);
+            PlayerPrefs.SetString(PrefsKeyDesbloqueosPermanentes, json);
+            PlayerPrefs.Save();
+
+            if (!string.IsNullOrWhiteSpace(slotId))
+            {
+                try
+                {
+                    string ruta = ObtenerRutaArchivoDesbloqueos(slotId);
+                    string dir = Path.GetDirectoryName(ruta);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+                    File.WriteAllText(ruta, json);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[GuardarPartida] No se pudo guardar archivo de desbloqueos para '{slotId}': {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Carga los desbloqueos permanentes desde la ranura indicada (si existe) o desde PlayerPrefs
+        /// y los sincroniza con ReglasProduccion e IdiomaDoblajeJuegos.
+        /// </summary>
+        public void CargarDesbloqueosGuardados(string slotId = null)
+        {
+            DatosDesbloqueosGuardados cargados = null;
+
+            string slotObjetivo = slotId;
+            if (string.IsNullOrWhiteSpace(slotObjetivo) && studioHudController != null && !string.IsNullOrWhiteSpace(studioHudController.CompanyName))
+            {
+                List<SaveSlotData> slots = SaveSystemManager.LoadAllSaveSlots();
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    if (string.Equals(slots[i].studioName, studioHudController.CompanyName, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(slots[i].ownerName, studioHudController.OwnerName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        slotObjetivo = slots[i].slotId;
+                        break;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(slotObjetivo))
+            {
+                string ruta = ObtenerRutaArchivoDesbloqueos(slotObjetivo);
+                if (File.Exists(ruta))
+                {
+                    try
+                    {
+                        string jsonArchivo = File.ReadAllText(ruta);
+                        if (!string.IsNullOrWhiteSpace(jsonArchivo))
+                        {
+                            cargados = JsonUtility.FromJson<DatosDesbloqueosGuardados>(jsonArchivo);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[GuardarPartida] Error al leer desbloqueos de '{ruta}': {ex.Message}");
+                    }
+                }
+            }
+
+            if (cargados == null && PlayerPrefs.HasKey(PrefsKeyDesbloqueosPermanentes))
+            {
+                try
+                {
+                    string jsonPrefs = PlayerPrefs.GetString(PrefsKeyDesbloqueosPermanentes, "");
+                    if (!string.IsNullOrWhiteSpace(jsonPrefs))
+                    {
+                        cargados = JsonUtility.FromJson<DatosDesbloqueosGuardados>(jsonPrefs);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[GuardarPartida] Error al leer desbloqueos de PlayerPrefs: {ex.Message}");
+                }
+            }
+
+            List<string> idsFinales = (cargados != null && cargados.idsDesbloqueados != null)
+                ? new List<string>(cargados.idsDesbloqueados)
+                : new List<string>();
+
+            // Mantener unión con cualquier desbloqueo que ya se haya hecho en la sesión activa
+            List<string> yaActivos = RecopilarTodosLosDesbloqueosActuales();
+            HashSet<string> union = new HashSet<string>(idsFinales, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < yaActivos.Count; i++) union.Add(yaActivos[i]);
+
+            desbloqueosPermanentes = new List<string>(union);
+            AplicarListaDesbloqueosASistemas(desbloqueosPermanentes);
+        }
+
+        private static string ObtenerRutaArchivoDesbloqueos(string slotId)
+        {
+            string safeId = string.IsNullOrWhiteSpace(slotId) ? "slot_1" : slotId.Trim();
+            string dir = SaveSystemManager.GetSaveDirectory();
+            return Path.Combine(dir, $"{UnlockFilePrefix}{safeId}{UnlockFileExtension}");
         }
     }
 }

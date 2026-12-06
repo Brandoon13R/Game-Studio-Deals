@@ -27,6 +27,7 @@ namespace GameStudioDeals.UI.Gameplay
         private class FilaSelectorUI
         {
             public GameObject rootObj;
+            public LayoutElement layoutFila;
             public Image fondoFila;
             public TextMeshProUGUI etiquetaTitulo;
             public TextMeshProUGUI etiquetaValor;
@@ -36,6 +37,12 @@ namespace GameStudioDeals.UI.Gameplay
             public Image fondoBtnSiguiente;
             public TextMeshProUGUI textoBtnAnterior;
             public TextMeshProUGUI textoBtnSiguiente;
+            public Button botonDesbloquear;
+            public Image fondoBtnDesbloquear;
+            public TextMeshProUGUI textoBtnDesbloquear;
+            public Action accionDesbloquearActual;
+            public EstadoDesbloqueoOpcion estadoDesbloqueo = EstadoDesbloqueoOpcion.Desbloqueado;
+            public bool botonDesbloquearAsequible = true;
         }
 
         private class FilaSwitchUI
@@ -192,6 +199,7 @@ namespace GameStudioDeals.UI.Gameplay
         private int _subPestanaAudio = 0;
         private int _subPestanaDoblaje = 0;
         private TMP_FontAsset _fuenteUI;
+        private string _mensajeFeedbackTemporal = "";
         private bool _uiConstruida;
         private bool _estaAbierto;
 
@@ -315,6 +323,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarPestanaPrincipal(PestanaPrincipal nueva)
         {
+            _mensajeFeedbackTemporal = "";
             _pestanaActual = nueva;
             ActualizarVisibilidadSubPaneles();
             RefrescarAvisoReglas();
@@ -323,12 +332,14 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void SeleccionarSubPestana(int indice)
         {
+            _mensajeFeedbackTemporal = "";
             if (_pestanaActual == PestanaPrincipal.Historia) _subPestanaHistoria = Mathf.Clamp(indice, 0, 2);
             else if (_pestanaActual == PestanaPrincipal.CalidadGrafica) _subPestanaGraficos = Mathf.Clamp(indice, 0, 2);
             else if (_pestanaActual == PestanaPrincipal.MusicaYAudio) _subPestanaAudio = Mathf.Clamp(indice, 0, 1);
             else _subPestanaDoblaje = Mathf.Clamp(indice, 0, 1);
 
             ActualizarVisibilidadSubPaneles();
+            RefrescarAvisoReglas();
             AplicarTemaVisual();
         }
 
@@ -1030,9 +1041,18 @@ namespace GameStudioDeals.UI.Gameplay
             btnNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 40f;
             btnNext.onClick.AddListener(() => onNext?.Invoke());
 
+            // Botón inline de desbloqueo permanente (oculto por defecto; visible solo en estado "Listo para investigar")
+            CrearBoton(row.transform, "BtnDesbloquear", "DESBLOQUEAR", 11.5f, FontStyles.Bold, out Button btnUnlock, out Image bgUnlock, out TextMeshProUGUI txtUnlock);
+            LayoutElement unlockLe = btnUnlock.gameObject.AddComponent<LayoutElement>();
+            unlockLe.preferredHeight = 28f;
+            unlockLe.minHeight = 28f;
+            unlockLe.flexibleHeight = 0f;
+            btnUnlock.gameObject.SetActive(false);
+
             FilaSelectorUI fila = new FilaSelectorUI
             {
                 rootObj = row,
+                layoutFila = rowLe,
                 fondoFila = row.GetComponent<Image>(),
                 etiquetaTitulo = lblTitulo,
                 etiquetaValor = lblValor,
@@ -1041,8 +1061,12 @@ namespace GameStudioDeals.UI.Gameplay
                 fondoBtnAnterior = bgPrev,
                 fondoBtnSiguiente = bgNext,
                 textoBtnAnterior = txtPrev,
-                textoBtnSiguiente = txtNext
+                textoBtnSiguiente = txtNext,
+                botonDesbloquear = btnUnlock,
+                fondoBtnDesbloquear = bgUnlock,
+                textoBtnDesbloquear = txtUnlock
             };
+            btnUnlock.onClick.AddListener(() => fila.accionDesbloquearActual?.Invoke());
             _todasLasFilas.Add(fila);
             return fila;
         }
@@ -1238,6 +1262,7 @@ namespace GameStudioDeals.UI.Gameplay
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
             var perfil = logicaVideoJuegos?.PerfilReglasActual;
             if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
             int max = (int)perfil.maxAnimaciones;
             g.animaciones = (NivelAnimaciones)Mathf.Clamp((int)g.animaciones + delta, 0, max);
             RefrescarDatosYVisual();
@@ -1247,6 +1272,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
             if (g == null) return;
+            _mensajeFeedbackTemporal = "";
             g.activarExpresionesFaciales = !g.activarExpresionesFaciales;
             RefrescarDatosYVisual();
         }
@@ -1256,6 +1282,7 @@ namespace GameStudioDeals.UI.Gameplay
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
             var perfil = logicaVideoJuegos?.PerfilReglasActual;
             if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
             int max = (int)perfil.maxExpresionesFaciales;
             g.expresionesFaciales = (NivelExpresionesFaciales)Mathf.Clamp((int)g.expresionesFaciales + delta, 0, max);
             RefrescarDatosYVisual();
@@ -1317,6 +1344,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
             if (dob == null) return;
+            _mensajeFeedbackTemporal = "";
             dob.activarDoblaje = !dob.activarDoblaje;
             IdiomaDoblajeJuegos.AplicarRestricciones(dob);
             RefrescarDatosYVisual();
@@ -1326,6 +1354,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
             if (dob == null) return;
+            _mensajeFeedbackTemporal = "";
             dob.indiceEmpresaDoblaje = Mathf.Clamp(dob.indiceEmpresaDoblaje + delta, 0, IdiomaDoblajeJuegos.EmpresasDoblaje.Length - 1);
             RefrescarDatosYVisual();
         }
@@ -1334,8 +1363,25 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
             if (dob == null) return;
+            _mensajeFeedbackTemporal = "";
             toggleAccion?.Invoke(dob);
             IdiomaDoblajeJuegos.AplicarRestricciones(dob);
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearTecnologiaGraficaClicked(string claveOpcion, int nivel)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearTecnologiaGrafica(claveOpcion, nivel, out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearEstudioDoblajeClicked(int indiceEstudio)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearEstudioDoblaje(indiceEstudio, out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
             RefrescarDatosYVisual();
         }
 
@@ -1349,6 +1395,7 @@ namespace GameStudioDeals.UI.Gameplay
             var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
             var perfil = logicaVideoJuegos?.PerfilReglasActual;
             if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
             int max = (int)maxGetter(perfil);
             int nuevo = Mathf.Clamp((int)getter(g) + delta, minValor, Mathf.Max(minValor, max));
             setter(g, (NivelCalidadGrafica)nuevo);
@@ -1362,6 +1409,21 @@ namespace GameStudioDeals.UI.Gameplay
         private void RefrescarAvisoReglas()
         {
             if (_avisoReglasText == null || logicaVideoJuegos?.PerfilReglasActual == null) return;
+
+            if (!string.IsNullOrEmpty(_mensajeFeedbackTemporal))
+            {
+                _avisoReglasText.gameObject.SetActive(true);
+                _avisoReglasText.text = _mensajeFeedbackTemporal;
+                return;
+            }
+
+            if (!logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out string avisoBloqueo))
+            {
+                _avisoReglasText.gameObject.SetActive(true);
+                _avisoReglasText.text = avisoBloqueo;
+                return;
+            }
+
             var perfil = logicaVideoJuegos.PerfilReglasActual;
             string aviso;
             if (_pestanaActual == PestanaPrincipal.Historia)
@@ -1442,72 +1504,34 @@ namespace GameStudioDeals.UI.Gameplay
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[2].GetComponent<RectTransform>());
             }
 
-            // Gráficos (con techo histórico por año + límites de modo 2D)
-            ActualizarFilaConLimite(_filaTexturas,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.texturas), g.texturas, perfil.maxTexturas,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.texturas, 2000, 2002, 2006, 2014), perfil.anoActual),
-                (int)g.texturas, 0, (int)perfil.maxTexturas);
+            // Gráficos (3 estados por tarjeta: Bloqueado por año | Listo para investigar | Desbloqueado)
+            int anoActualJuego = logicaVideoJuegos.AnoActualJuego;
 
-            ActualizarFilaConLimite(_filaIluminacion,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.iluminacion), g.iluminacion, perfil.maxIluminacion,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.iluminacion, 2000, 2003, 2007, 2016), perfil.anoActual),
-                (int)g.iluminacion, 0, (int)perfil.maxIluminacion);
+            ConfigurarFilaConDesbloqueoGrafico(_filaTexturas, "texturas", FormatearNivelGrafico(g.texturas), (int)g.texturas, 0, (int)perfil.maxTexturas, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaIluminacion, "iluminacion", FormatearNivelGrafico(g.iluminacion), (int)g.iluminacion, 0, (int)perfil.maxIluminacion, anoActualJuego);
 
             _switchSombras.estadoActivo = g.activarSombras;
             _switchSombras.textoSwitch.text = g.activarSombras ? "ACTIVADO" : "DESACTIVADO";
             _filaSombras.rootObj.SetActive(g.activarSombras);
-            ActualizarFilaConLimite(_filaSombras,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.sombras), g.sombras, perfil.maxSombras,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.sombras, 2000, 2004, 2008, 2015), perfil.anoActual),
-                (int)g.sombras, 1, (int)perfil.maxSombras);
+            ConfigurarFilaConDesbloqueoGrafico(_filaSombras, "sombras", FormatearNivelGrafico(g.sombras), (int)g.sombras, 1, (int)perfil.maxSombras, anoActualJuego);
 
-            ActualizarFilaConLimite(_filaEfectosVisuales,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.efectosVisuales), g.efectosVisuales, perfil.maxEfectosVisuales,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.efectosVisuales, 2000, 2003, 2008, 2015), perfil.anoActual),
-                (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales);
-
-            ActualizarFilaConLimite(_filaFisica,
-                FormatearConSiguienteAno(FormatearFisica(g.fisica), g.fisica, perfil.maxFisica,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.fisica, 2000, 2002, 2007, 2015), perfil.anoActual),
-                (int)g.fisica, 0, (int)perfil.maxFisica);
-
-            ActualizarFilaConLimite(_filaDestruccion,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.destruccion), g.destruccion, perfil.maxDestruccion,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.destruccion, 2000, 2001, 2008, 2016), perfil.anoActual),
-                (int)g.destruccion, 0, (int)perfil.maxDestruccion);
-
-            int anoSigAnim = ReglasProduccion.ObtenerAnoSiguienteAnimaciones(g.animaciones);
-            string txtAnim = (g.animaciones == perfil.maxAnimaciones && anoSigAnim > perfil.anoActual)
-                ? $"{FormatearAnimaciones(g.animaciones)} • Sig: {anoSigAnim}"
-                : FormatearAnimaciones(g.animaciones);
-            ActualizarFilaConLimite(_filaAnimaciones, txtAnim, (int)g.animaciones, 0, (int)perfil.maxAnimaciones, bloquearSiMaximoCero: false);
+            ConfigurarFilaConDesbloqueoGrafico(_filaEfectosVisuales, "efectosVisuales", FormatearNivelGrafico(g.efectosVisuales), (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaFisica, "fisica", FormatearFisica(g.fisica), (int)g.fisica, 0, (int)perfil.maxFisica, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaDestruccion, "destruccion", FormatearNivelGrafico(g.destruccion), (int)g.destruccion, 0, (int)perfil.maxDestruccion, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaAnimaciones, "animaciones", FormatearAnimaciones(g.animaciones), (int)g.animaciones, 0, (int)perfil.maxAnimaciones, anoActualJuego, bloquearSiMaximoCero: false);
 
             _switchExpresionesFaciales.estadoActivo = g.activarExpresionesFaciales;
             _switchExpresionesFaciales.textoSwitch.text = g.activarExpresionesFaciales ? "ACTIVADO" : "DESACTIVADO";
             _filaExpresionesFaciales.rootObj.SetActive(g.activarExpresionesFaciales);
-            int anoSigFacial = ReglasProduccion.ObtenerAnoSiguienteExpresionesFaciales(g.expresionesFaciales);
-            string txtFacial = (g.expresionesFaciales == perfil.maxExpresionesFaciales && anoSigFacial > perfil.anoActual)
-                ? $"{FormatearExpresionesFaciales(g.expresionesFaciales)} • Sig: {anoSigFacial}"
-                : FormatearExpresionesFaciales(g.expresionesFaciales);
-            ActualizarFilaConLimite(_filaExpresionesFaciales, txtFacial, (int)g.expresionesFaciales, 0, (int)perfil.maxExpresionesFaciales, bloquearSiMaximoCero: false);
+            ConfigurarFilaConDesbloqueoGrafico(_filaExpresionesFaciales, "expresionesFaciales", FormatearExpresionesFaciales(g.expresionesFaciales), (int)g.expresionesFaciales, 0, (int)perfil.maxExpresionesFaciales, anoActualJuego, bloquearSiMaximoCero: false);
 
             _switchAgua.estadoActivo = g.activarAgua;
             _switchAgua.textoSwitch.text = g.activarAgua ? "ACTIVADO" : "DESACTIVADO";
             _filaAgua.rootObj.SetActive(g.activarAgua);
-            ActualizarFilaConLimite(_filaAgua,
-                FormatearConSiguienteAno(FormatearAgua(g.agua), g.agua, perfil.maxAgua,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.agua, 2000, 2002, 2006, 2014), perfil.anoActual),
-                (int)g.agua, 1, (int)perfil.maxAgua);
+            ConfigurarFilaConDesbloqueoGrafico(_filaAgua, "agua", FormatearAgua(g.agua), (int)g.agua, 1, (int)perfil.maxAgua, anoActualJuego);
 
-            ActualizarFilaConLimite(_filaReflejos,
-                FormatearConSiguienteAno(FormatearReflejos(g.reflejos), g.reflejos, perfil.maxReflejos,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.reflejos, 2000, 2011, 2015, 2018), perfil.anoActual),
-                (int)g.reflejos, 0, (int)perfil.maxReflejos);
-
-            ActualizarFilaConLimite(_filaClima,
-                FormatearConSiguienteAno(FormatearNivelGrafico(g.clima), g.clima, perfil.maxClima,
-                    ReglasProduccion.ObtenerAnoSiguienteNivelGrafico(g.clima, 2000, 2004, 2013, 2018), perfil.anoActual),
-                (int)g.clima, 0, (int)perfil.maxClima);
+            ConfigurarFilaConDesbloqueoGrafico(_filaReflejos, "reflejos", FormatearReflejos(g.reflejos), (int)g.reflejos, 0, (int)perfil.maxReflejos, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaClima, "clima", FormatearNivelGrafico(g.clima), (int)g.clima, 0, (int)perfil.maxClima, anoActualJuego);
 
             if (_panelesGraficos[0] != null && _panelesGraficos[0].activeInHierarchy)
             {
@@ -1565,6 +1589,38 @@ namespace GameStudioDeals.UI.Gameplay
                 IdiomaDoblajeJuegos.EmpresasDoblaje.Length - 1,
                 bloquearSiMaximoCero: false);
 
+            EstadoDesbloqueoOpcion estadoEstudio = IdiomaDoblajeJuegos.EvaluarEstadoEstudio(dob.indiceEmpresaDoblaje);
+            _filaEmpresaDoblaje.estadoDesbloqueo = estadoEstudio;
+            bool mostrarUnlockEstudio = dob.activarDoblaje && estadoEstudio == EstadoDesbloqueoOpcion.ListoParaInvestigar;
+            if (_filaEmpresaDoblaje.botonDesbloquear != null)
+            {
+                _filaEmpresaDoblaje.botonDesbloquear.gameObject.SetActive(mostrarUnlockEstudio);
+                if (mostrarUnlockEstudio)
+                {
+                    int ptsEstudio = IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS;
+                    _filaEmpresaDoblaje.botonDesbloquearAsequible = logicaVideoJuegos.TieneRecursosParaDesbloquear(ptsEstudio, 0L);
+                    _filaEmpresaDoblaje.textoBtnDesbloquear.text = $"DESBLOQUEAR ({ptsEstudio} PTS)";
+                    int idxEstudio = dob.indiceEmpresaDoblaje;
+                    _filaEmpresaDoblaje.accionDesbloquearActual = () => OnDesbloquearEstudioDoblajeClicked(idxEstudio);
+                }
+            }
+            if (_filaEmpresaDoblaje.layoutFila != null)
+            {
+                float altoEmp = mostrarUnlockEstudio ? 98f : 66f;
+                _filaEmpresaDoblaje.layoutFila.preferredHeight = altoEmp;
+                _filaEmpresaDoblaje.layoutFila.minHeight = altoEmp;
+            }
+            if (_tarjetaStatsDoblajeObj != null)
+            {
+                LayoutElement statsLe = _tarjetaStatsDoblajeObj.GetComponent<LayoutElement>();
+                if (statsLe != null)
+                {
+                    float altoStats = mostrarUnlockEstudio ? 174f : 142f;
+                    statsLe.preferredHeight = altoStats;
+                    statsLe.minHeight = altoStats;
+                }
+            }
+
             if (_tarjetaStatsDoblajeObj != null)
             {
                 _tarjetaStatsDoblajeObj.SetActive(dob.activarDoblaje);
@@ -1616,12 +1672,91 @@ namespace GameStudioDeals.UI.Gameplay
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesDoblaje[1].GetComponent<RectTransform>());
             }
 
+            // Regla de seguridad: deshabilitar INICIAR DESARROLLO si hay alguna opción seleccionada sin desbloquear
+            bool puedeIniciarDesarrollo = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
+            if (_btnIniciarDesarrollo != null)
+            {
+                _btnIniciarDesarrollo.interactable = puedeIniciarDesarrollo;
+            }
+
             // Resumen Footer
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
             _resumenDesgloseText.text =
                 $"Historia: +${datos.costoHistoriaUSD:N0} | Gráficos: +${datos.costoCalidadGraficaUSD:N0} | Audio: +${datos.costoMusicaAudioUSD:N0} | Doblaje: +${datos.costoDoblajeUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
 
+            RefrescarAvisoReglas();
             AplicarTemaVisual();
+        }
+
+        private void ConfigurarFilaConDesbloqueoGrafico(
+            FilaSelectorUI fila,
+            string claveOpcion,
+            string textoNivel,
+            int actual,
+            int minimo,
+            int maximo,
+            int anoActual,
+            bool bloquearSiMaximoCero = true)
+        {
+            ActualizarFilaConLimite(fila, textoNivel, actual, minimo, maximo, bloquearSiMaximoCero);
+            if (fila == null) return;
+
+            bool bloqueado2D = bloquearSiMaximoCero && maximo <= 0;
+            if (bloqueado2D)
+            {
+                fila.estadoDesbloqueo = EstadoDesbloqueoOpcion.BloqueadoPorAno;
+                EstablecerBotonDesbloqueoFila(fila, false, "", true, null);
+                return;
+            }
+
+            EstadoDesbloqueoOpcion estado = ReglasProduccion.EvaluarEstadoGrafico(claveOpcion, actual, anoActual, out DatosDesbloqueoTecnologia info);
+            fila.estadoDesbloqueo = estado;
+
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                fila.etiquetaValor.text = $"{textoNivel} — Disponible en {info.anoDesbloqueo}";
+                EstablecerBotonDesbloqueoFila(fila, false, "", true, null);
+            }
+            else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                bool asequible = logicaVideoJuegos != null && logicaVideoJuegos.TieneRecursosParaDesbloquear(info.costoPTS, info.costoUSD);
+                string textoBtn = $"DESBLOQUEAR ({info.costoPTS} PTS • {IdiomaDoblajeJuegos.FormatearCostoCorto(info.costoUSD)})";
+                string claveCap = claveOpcion;
+                int nivelCap = actual;
+                EstablecerBotonDesbloqueoFila(fila, true, textoBtn, asequible, () => OnDesbloquearTecnologiaGraficaClicked(claveCap, nivelCap));
+            }
+            else
+            {
+                EstablecerBotonDesbloqueoFila(fila, false, "", true, null);
+            }
+        }
+
+        private static void EstablecerBotonDesbloqueoFila(
+            FilaSelectorUI fila,
+            bool visible,
+            string textoBoton,
+            bool asequible,
+            Action onClickUnlock)
+        {
+            if (fila == null) return;
+            fila.botonDesbloquearAsequible = asequible;
+            fila.accionDesbloquearActual = onClickUnlock;
+
+            if (fila.botonDesbloquear != null)
+            {
+                fila.botonDesbloquear.gameObject.SetActive(visible);
+                if (visible && fila.textoBtnDesbloquear != null)
+                {
+                    fila.textoBtnDesbloquear.text = textoBoton;
+                }
+            }
+
+            if (fila.layoutFila != null)
+            {
+                float alto = visible ? 98f : 66f;
+                fila.layoutFila.preferredHeight = alto;
+                fila.layoutFila.minHeight = alto;
+            }
         }
 
         private static void ActualizarSwitchSimple(FilaSwitchUI sw, bool activo)
@@ -1748,11 +1883,26 @@ namespace GameStudioDeals.UI.Gameplay
             for (int i = 0; i < _todasLasFilas.Count; i++)
             {
                 FilaSelectorUI f = _todasLasFilas[i];
-                f.fondoFila.color = p.cardUnlockedBg;
-                f.etiquetaTitulo.color = p.cardUnlockedTitleText;
-                f.etiquetaValor.color = p.topAccentStripColor;
+                bool bloqueadaPorAno = f.estadoDesbloqueo == EstadoDesbloqueoOpcion.BloqueadoPorAno;
+                f.fondoFila.color = bloqueadaPorAno ? p.cardLockedBg : p.cardUnlockedBg;
+                f.etiquetaTitulo.color = bloqueadaPorAno ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                f.etiquetaValor.color = bloqueadaPorAno ? p.cardUnlockedDescText : p.topAccentStripColor;
                 EstiloBoton(f.botonAnterior, f.fondoBtnAnterior, f.textoBtnAnterior, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
                 EstiloBoton(f.botonSiguiente, f.fondoBtnSiguiente, f.textoBtnSiguiente, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+                if (f.botonDesbloquear != null)
+                {
+                    if (f.botonDesbloquearAsequible)
+                    {
+                        EstiloBoton(f.botonDesbloquear, f.fondoBtnDesbloquear, f.textoBtnDesbloquear,
+                            p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+                    }
+                    else
+                    {
+                        EstiloBoton(f.botonDesbloquear, f.fondoBtnDesbloquear, f.textoBtnDesbloquear,
+                            p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                    }
+                }
             }
 
             // Switches

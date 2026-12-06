@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameStudioDeals.UI.Gameplay
@@ -57,6 +58,12 @@ namespace GameStudioDeals.UI.Gameplay
     public static class IdiomaDoblajeJuegos
     {
         public const float PorcentajeExtraPorIdioma = 0.35f;
+        public const int CostoDesbloqueoEstudioPTS = 10;
+        public const long CostoDesbloqueoEstudioUSD = 0L;
+        public const string PrefijoIdEstudio = "doblaje_estudio_";
+
+        private static readonly HashSet<string> EstudiosDesbloqueados =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public static readonly DatosEmpresaDoblaje[] EmpresasDoblaje =
         {
@@ -78,6 +85,51 @@ namespace GameStudioDeals.UI.Gameplay
             return EmpresasDoblaje[clamped];
         }
 
+        public static string ObtenerIdEstudio(int indice)
+        {
+            int clamped = Mathf.Clamp(indice, 0, EmpresasDoblaje.Length - 1);
+            return $"{PrefijoIdEstudio}{clamped}";
+        }
+
+        public static bool EstaEstudioDesbloqueado(int indice)
+        {
+            int clamped = Mathf.Clamp(indice, 0, EmpresasDoblaje.Length - 1);
+            if (clamped == 0) return true; // GarageMic Audio desbloqueado gratis desde el inicio
+            return EstudiosDesbloqueados.Contains(ObtenerIdEstudio(clamped));
+        }
+
+        public static EstadoDesbloqueoOpcion EvaluarEstadoEstudio(int indice)
+        {
+            return EstaEstudioDesbloqueado(indice)
+                ? EstadoDesbloqueoOpcion.Desbloqueado
+                : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+        }
+
+        public static void MarcarEstudioDesbloqueado(int indice)
+        {
+            int clamped = Mathf.Clamp(indice, 0, EmpresasDoblaje.Length - 1);
+            if (clamped <= 0) return;
+            EstudiosDesbloqueados.Add(ObtenerIdEstudio(clamped));
+        }
+
+        public static List<string> ObtenerIdsEstudiosDesbloqueados()
+        {
+            return new List<string>(EstudiosDesbloqueados);
+        }
+
+        public static void CargarEstudiosDesbloqueados(IEnumerable<string> ids)
+        {
+            EstudiosDesbloqueados.Clear();
+            if (ids == null) return;
+            foreach (string id in ids)
+            {
+                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith(PrefijoIdEstudio, StringComparison.OrdinalIgnoreCase))
+                {
+                    EstudiosDesbloqueados.Add(id.Trim());
+                }
+            }
+        }
+
         public static void AplicarRestricciones(DatosIdiomasDoblajeProyecto doblaje)
         {
             if (doblaje == null) return;
@@ -93,6 +145,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static float CalcularCostoDoblajeUSD(DatosIdiomasDoblajeProyecto doblaje)
         {
             if (doblaje == null || !doblaje.activarDoblaje) return 0f;
+            if (!EstaEstudioDesbloqueado(doblaje.indiceEmpresaDoblaje)) return 0f;
 
             DatosEmpresaDoblaje empresa = ObtenerEmpresaDoblaje(doblaje.indiceEmpresaDoblaje);
             int idiomasActivos = Mathf.Max(1, doblaje.ContarIdiomasActivos());
@@ -104,6 +157,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static int CalcularSemanasDoblaje(DatosIdiomasDoblajeProyecto doblaje)
         {
             if (doblaje == null || !doblaje.activarDoblaje) return 0;
+            if (!EstaEstudioDesbloqueado(doblaje.indiceEmpresaDoblaje)) return 0;
 
             int idx = Mathf.Clamp(doblaje.indiceEmpresaDoblaje, 0, EmpresasDoblaje.Length - 1);
             int semanasEmpresa = Mathf.RoundToInt(Mathf.Lerp(2f, 8f, idx / 9f));
