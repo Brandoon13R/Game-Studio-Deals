@@ -63,6 +63,7 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoMusicaAudioUSD;
             public float costoDoblajeUSD;
             public float bonusHypeAudioPorcentaje;
+            public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
             public float costoExtraEscalaUSD;
             public float costoTotalEstimadoUSD;
@@ -273,7 +274,7 @@ namespace GameStudioDeals.UI.Gameplay
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
             int anoActual = AnoActualJuego;
             float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica, anoActual);
-            float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio);
+            float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio, anoActual);
             float costoDoblaje = IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(proyectoActualEnConfiguracion.idiomasDoblaje);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
@@ -281,7 +282,18 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.costoCalidadGraficaUSD = Mathf.Round(costoGraficos);
             proyectoActualEnConfiguracion.costoMusicaAudioUSD = Mathf.Round(costoMusicaAudio);
             proyectoActualEnConfiguracion.costoDoblajeUSD = Mathf.Round(costoDoblaje);
-            proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje = MusicaAudioJuego.CalcularBonusHypePorcentaje(proyectoActualEnConfiguracion.musicaAudio);
+
+            ResultadoSinergiaMusica sinMusica = MusicaAudioJuego.EvaluarSinergiaMusica(
+                proyectoActualEnConfiguracion.musicaAudio.composicionMusical,
+                proyectoActualEnConfiguracion.idTematica,
+                proyectoActualEnConfiguracion.idGenero,
+                proyectoActualEnConfiguracion.dimension,
+                proyectoActualEnConfiguracion.historia.epoca);
+            proyectoActualEnConfiguracion.sinergiaMusica = sinMusica;
+            proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje =
+                MusicaAudioJuego.EstaComposicionDesbloqueada(proyectoActualEnConfiguracion.musicaAudio.composicionMusical)
+                    ? sinMusica.bonoHypePorcentaje
+                    : 0f;
 
             costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje);
 
@@ -322,7 +334,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ? ReglasProduccion.CalcularSemanasGraficos(proyectoActualEnConfiguracion.calidadGrafica, AnoActualJuego)
                 : 0;
             int semanasMusicaAudio = proyectoActualEnConfiguracion != null
-                ? MusicaAudioJuego.CalcularSemanasMusicaAudio(proyectoActualEnConfiguracion.musicaAudio)
+                ? MusicaAudioJuego.CalcularSemanasMusicaAudio(proyectoActualEnConfiguracion.musicaAudio, AnoActualJuego)
                 : 0;
             int semanasDoblaje = proyectoActualEnConfiguracion != null
                 ? IdiomaDoblajeJuegos.CalcularSemanasDoblaje(proyectoActualEnConfiguracion.idiomasDoblaje)
@@ -427,6 +439,19 @@ namespace GameStudioDeals.UI.Gameplay
 
             proyectoActualEnConfiguracion.idEstiloVisual = estilo != null ? estilo.idEstilo : "pixel_art";
             proyectoActualEnConfiguracion.nombreEstiloVisual = estilo != null ? estilo.nombreEstilo : "Pixel Art";
+
+            // Recalcular sinergia musical ya con Temática, Género, Dimensión y Época sincronizados
+            ResultadoSinergiaMusica sinMusicaActual = MusicaAudioJuego.EvaluarSinergiaMusica(
+                proyectoActualEnConfiguracion.musicaAudio.composicionMusical,
+                proyectoActualEnConfiguracion.idTematica,
+                proyectoActualEnConfiguracion.idGenero,
+                proyectoActualEnConfiguracion.dimension,
+                proyectoActualEnConfiguracion.historia.epoca);
+            proyectoActualEnConfiguracion.sinergiaMusica = sinMusicaActual;
+            proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje =
+                MusicaAudioJuego.EstaComposicionDesbloqueada(proyectoActualEnConfiguracion.musicaAudio.composicionMusical)
+                    ? sinMusicaActual.bonoHypePorcentaje
+                    : 0f;
 
             proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
                 ? clasificacionesJuegos.ClasificacionRecomendada
@@ -560,6 +585,7 @@ namespace GameStudioDeals.UI.Gameplay
                 costoMusicaAudioUSD = proyectoActualEnConfiguracion.costoMusicaAudioUSD,
                 costoDoblajeUSD = proyectoActualEnConfiguracion.costoDoblajeUSD,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
+                sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
                 costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
                 costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,
@@ -657,6 +683,89 @@ namespace GameStudioDeals.UI.Gameplay
             return true;
         }
 
+        public bool IntentarDesbloquearComposicionMusical(NivelComposicionMusical nivel, out string mensaje)
+        {
+            ResolverReferencias();
+            string nombre = MusicaAudioJuego.FormatearComposicion(nivel);
+
+            if (MusicaAudioJuego.EstaComposicionDesbloqueada(nivel))
+            {
+                mensaje = $"{nombre} ya está desbloqueado.";
+                return true;
+            }
+
+            int costoPTS = MusicaAudioJuego.CostoDesbloqueoComposicionPTS;
+            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
+            {
+                return false;
+            }
+
+            MusicaAudioJuego.MarcarComposicionDesbloqueada(nivel);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
+        public bool IntentarDesbloquearTecnologiaAudio(TecnologiaAudio tech, out string mensaje)
+        {
+            ResolverReferencias();
+            int anoActual = AnoActualJuego;
+            string nombre = MusicaAudioJuego.FormatearTecnologiaAudio(tech);
+            EstadoDesbloqueoOpcion estado = MusicaAudioJuego.EvaluarEstadoTecnologiaAudio(tech, anoActual);
+
+            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
+            {
+                mensaje = $"{nombre} ya está desbloqueado.";
+                return true;
+            }
+
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                mensaje = $"{nombre} estará disponible a partir del año {MusicaAudioJuego.ObtenerAnoDesbloqueoTecnologia(tech)}.";
+                return false;
+            }
+
+            int costoPTS = MusicaAudioJuego.CostoDesbloqueoTecnologiaPTS;
+            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
+            {
+                return false;
+            }
+
+            MusicaAudioJuego.MarcarTecnologiaAudioDesbloqueada(tech);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
+        public bool IntentarDesbloquearSiguienteTramoPistasOST(out string mensaje)
+        {
+            ResolverReferencias();
+            if (!MusicaAudioJuego.ObtenerSiguienteTramoPistas(out string idTramo, out int nuevoTope, out int pistasExtra, out int costoPTS))
+            {
+                mensaje = "Ya tienes las 40 pistas OST desbloqueadas.";
+                return true;
+            }
+
+            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
+            {
+                return false;
+            }
+
+            MusicaAudioJuego.MarcarTramoPistasDesbloqueado(idTramo);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡+{pistasExtra} pistas OST desbloqueadas! Ahora puedes usar hasta {nuevoTope} pistas (-{costoPTS} PTS).";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
         public bool ValidarOpcionesDesbloqueadasParaDesarrollo(out string mensajeBloqueo)
         {
             List<string> pendientes = new List<string>();
@@ -664,6 +773,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 pendientes.AddRange(ReglasProduccion.ObtenerOpcionesGraficasPendientes(
                     proyectoActualEnConfiguracion.calidadGrafica,
+                    AnoActualJuego));
+
+                pendientes.AddRange(MusicaAudioJuego.ObtenerOpcionesAudioPendientes(
+                    proyectoActualEnConfiguracion.musicaAudio,
                     AnoActualJuego));
 
                 var dob = proyectoActualEnConfiguracion.idiomasDoblaje;

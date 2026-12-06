@@ -739,20 +739,20 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirSubPanelesAudio(Transform parent)
         {
-            // Sub-pestaña 1: Producción Musical (Col Izq: Composición 5 niveles + Detalle | Col Der: Switch Música Dinámica + Cantidad Pistas OST)
+            // Sub-pestaña 1: Producción Musical (Col Izq: Composición 7 estilos + Sinergia | Col Der: Switch Música Dinámica + Cantidad Pistas OST)
             _panelesAudio[0] = CrearSubPanelVertical(parent, "Audio_Sub1_ProduccionMusical");
             CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio1_Fila1", out Transform a1Izq, out Transform a1Der);
 
             _filaComposicionMusical = CrearFilaSelector(a1Izq, "Composición Musical",
                 () => CambiarComposicionMusical(-1), () => CambiarComposicionMusical(1));
-            CrearTarjetaInformativa(a1Izq, "InfoComposicionMusical", 66f, out _bgInfoComposicion, out _txtInfoComposicion);
+            CrearTarjetaInformativa(a1Izq, "InfoComposicionMusical", 78f, out _bgInfoComposicion, out _txtInfoComposicion);
 
             _switchMusicaDinamica = CrearFilaSwitch(a1Der, "Música Dinámica", ToggleMusicaDinamica);
             _filaCantidadPistasOST = CrearFilaSelector(a1Der, "Cantidad de Pistas (OST)",
                 () => CambiarCantidadPistasOST(-1), () => CambiarCantidadPistasOST(1));
 
             // Sub-pestaña 2: Audio y Efectos de Sonido (SFX)
-            // Fila 1: Tecnología de Audio (desbloqueo por año) | Efectos de Sonido (SFX)
+            // Fila 1: Tecnología de Audio (3 estados históricos + 10 PTS) | Efectos de Sonido (SFX)
             // Fila 2: Acústica Dinámica (Switch) | Detalle de Audio y SFX
             _panelesAudio[1] = CrearSubPanelVertical(parent, "Audio_Sub2_TecnologiaSFX");
             CrearFilaDosColumnas(_panelesAudio[1].transform, "Fila_Audio2_Fila1", out Transform a2R1Izq, out Transform a2R1Der);
@@ -763,7 +763,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             CrearFilaDosColumnas(_panelesAudio[1].transform, "Fila_Audio2_Fila2", out Transform a2R2Izq, out Transform a2R2Der);
             _switchAcusticaDinamica = CrearFilaSwitch(a2R2Izq, "Acústica Dinámica", ToggleAcusticaDinamica);
-            CrearTarjetaInformativa(a2R2Der, "InfoAudioSFX", 66f, out _bgInfoAudioSFX, out _txtInfoAudioSFX);
+            CrearTarjetaInformativa(a2R2Der, "InfoAudioSFX", 78f, out _bgInfoAudioSFX, out _txtInfoAudioSFX);
         }
 
         private void ConstruirSubPanelesDoblaje(Transform parent)
@@ -1035,6 +1035,9 @@ namespace GameStudioDeals.UI.Gameplay
             btnPrev.onClick.AddListener(() => onPrev?.Invoke());
 
             TextMeshProUGUI lblValor = CrearTexto(selectorRow.transform, "Valor", "Básico", 13f, FontStyles.Bold, TextAlignmentOptions.Center);
+            lblValor.enableAutoSizing = true;
+            lblValor.fontSizeMin = 9.5f;
+            lblValor.fontSizeMax = 13f;
             lblValor.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             CrearBoton(selectorRow.transform, "BtnNext", ">", 14f, FontStyles.Bold, out Button btnNext, out Image bgNext, out TextMeshProUGUI txtNext);
@@ -1292,6 +1295,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
+            _mensajeFeedbackTemporal = "";
             int max = Enum.GetValues(typeof(NivelComposicionMusical)).Length - 1;
             a.composicionMusical = (NivelComposicionMusical)Mathf.Clamp((int)a.composicionMusical + delta, 0, max);
             RefrescarDatosYVisual();
@@ -1301,6 +1305,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
+            _mensajeFeedbackTemporal = "";
             a.activarMusicaDinamica = !a.activarMusicaDinamica;
             RefrescarDatosYVisual();
         }
@@ -1309,6 +1314,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
+            _mensajeFeedbackTemporal = "";
             a.cantidadPistasOST = Mathf.Clamp(a.cantidadPistasOST + delta, MusicaAudioJuego.MinPistasOST, MusicaAudioJuego.MaxPistasOST);
             RefrescarDatosYVisual();
         }
@@ -1317,8 +1323,8 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
-            int anoActual = logicaVideoJuegos != null ? logicaVideoJuegos.AnoActualJuego : 2000;
-            int max = (int)MusicaAudioJuego.ObtenerMaximaTecnologiaDisponible(anoActual);
+            _mensajeFeedbackTemporal = "";
+            int max = Enum.GetValues(typeof(TecnologiaAudio)).Length - 1;
             a.tecnologiaAudio = (TecnologiaAudio)Mathf.Clamp((int)a.tecnologiaAudio + delta, 0, max);
             RefrescarDatosYVisual();
         }
@@ -1327,6 +1333,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
+            _mensajeFeedbackTemporal = "";
             int max = Enum.GetValues(typeof(NivelEfectosSonidoSFX)).Length - 1;
             a.efectosSonidoSFX = (NivelEfectosSonidoSFX)Mathf.Clamp((int)a.efectosSonidoSFX + delta, 0, max);
             RefrescarDatosYVisual();
@@ -1336,7 +1343,32 @@ namespace GameStudioDeals.UI.Gameplay
         {
             var a = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.musicaAudio;
             if (a == null) return;
+            _mensajeFeedbackTemporal = "";
             a.activarAcusticaDinamica = !a.activarAcusticaDinamica;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearComposicionMusicalClicked(NivelComposicionMusical nivel)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearComposicionMusical(nivel, out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearTecnologiaAudioClicked(TecnologiaAudio tecnologia)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearTecnologiaAudio(tecnologia, out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearTramoPistasOSTClicked()
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearSiguienteTramoPistasOST(out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
             RefrescarDatosYVisual();
         }
 
@@ -1549,19 +1581,115 @@ namespace GameStudioDeals.UI.Gameplay
             // Música y Audio
             var a = datos.musicaAudio ?? new DatosMusicaAudioProyecto();
             int anoActual = logicaVideoJuegos.AnoActualJuego;
-            int maxTechAudio = (int)MusicaAudioJuego.ObtenerMaximaTecnologiaDisponible(anoActual);
+            int maxCompAudio = Enum.GetValues(typeof(NivelComposicionMusical)).Length - 1;
+            int maxTechAudio = Enum.GetValues(typeof(TecnologiaAudio)).Length - 1;
 
-            ActualizarFilaConLimite(_filaComposicionMusical, MusicaAudioJuego.FormatearComposicion(a.composicionMusical), (int)a.composicionMusical, 0, 4);
-            if (_txtInfoComposicion != null)
+            // 1. Composición Musical (7 estilos con desbloqueo 10 PTS y sinergias de Hype)
+            ActualizarFilaConLimite(
+                _filaComposicionMusical,
+                MusicaAudioJuego.FormatearComposicion(a.composicionMusical),
+                (int)a.composicionMusical,
+                0,
+                maxCompAudio,
+                bloquearSiMaximoCero: false);
+            EstadoDesbloqueoOpcion estadoComp = MusicaAudioJuego.EvaluarEstadoComposicion(a.composicionMusical);
+            _filaComposicionMusical.estadoDesbloqueo = estadoComp;
+            if (estadoComp == EstadoDesbloqueoOpcion.ListoParaInvestigar)
             {
-                _txtInfoComposicion.text = MusicaAudioJuego.ObtenerDescripcionComposicion(a.composicionMusical);
+                int costoPtsComp = MusicaAudioJuego.CostoDesbloqueoComposicionPTS;
+                bool asequibleComp = logicaVideoJuegos.TieneRecursosParaDesbloquear(costoPtsComp, 0L);
+                NivelComposicionMusical nivelCap = a.composicionMusical;
+                EstablecerBotonDesbloqueoFila(
+                    _filaComposicionMusical,
+                    true,
+                    $"DESBLOQUEAR ({costoPtsComp} PTS)",
+                    asequibleComp,
+                    () => OnDesbloquearComposicionMusicalClicked(nivelCap));
+            }
+            else
+            {
+                EstablecerBotonDesbloqueoFila(_filaComposicionMusical, false, "", true, null);
             }
 
+            if (_txtInfoComposicion != null)
+            {
+                ResultadoSinergiaMusica sin = datos.sinergiaMusica;
+                string etiquetaSin = string.IsNullOrEmpty(sin.etiquetaEstado)
+                    ? "Genérica (+0% Hype)"
+                    : sin.etiquetaEstado;
+                string mejoresSin = string.IsNullOrEmpty(sin.mejoresSinergias)
+                    ? MusicaAudioJuego.ObtenerMejoresSinergiasTexto(a.composicionMusical)
+                    : sin.mejoresSinergias;
+                _txtInfoComposicion.text = $"<b>{etiquetaSin}</b>\nSinergias: {mejoresSin}";
+            }
+
+            // 2. Música Dinámica y Cantidad de Pistas OST (tramos progresivos: 5 gratis -> 15 -> 25 -> 40 a 5 PTS c/u)
             _switchMusicaDinamica.estadoActivo = a.activarMusicaDinamica;
             _switchMusicaDinamica.textoSwitch.text = a.activarMusicaDinamica ? "ACTIVADO (+$350K)" : "DESACTIVADO";
-            ActualizarFilaConLimite(_filaCantidadPistasOST, $"{a.cantidadPistasOST} Pistas", a.cantidadPistasOST, MusicaAudioJuego.MinPistasOST, MusicaAudioJuego.MaxPistasOST);
 
-            ActualizarFilaConLimite(_filaTecnologiaAudio, MusicaAudioJuego.FormatearTecnologiaAudio(a.tecnologiaAudio), (int)a.tecnologiaAudio, 0, maxTechAudio, bloquearSiMaximoCero: false);
+            int maxPistasDesb = MusicaAudioJuego.ObtenerMaxPistasDesbloqueadas();
+            EstadoDesbloqueoOpcion estadoPistas = MusicaAudioJuego.EvaluarEstadoCantidadPistas(a.cantidadPistasOST);
+            string textoPistas = estadoPistas == EstadoDesbloqueoOpcion.Desbloqueado
+                ? $"{a.cantidadPistasOST} / {maxPistasDesb} Pistas"
+                : $"{a.cantidadPistasOST} Pistas (Máx. {maxPistasDesb})";
+            ActualizarFilaConLimite(
+                _filaCantidadPistasOST,
+                textoPistas,
+                a.cantidadPistasOST,
+                MusicaAudioJuego.MinPistasOST,
+                MusicaAudioJuego.MaxPistasOST,
+                bloquearSiMaximoCero: false);
+            _filaCantidadPistasOST.estadoDesbloqueo = estadoPistas;
+
+            if (estadoPistas == EstadoDesbloqueoOpcion.ListoParaInvestigar &&
+                MusicaAudioJuego.ObtenerSiguienteTramoPistas(out _, out int nuevoTopePistas, out int pistasExtra, out int costoPtsPistas))
+            {
+                bool asequiblePistas = logicaVideoJuegos.TieneRecursosParaDesbloquear(costoPtsPistas, 0L);
+                EstablecerBotonDesbloqueoFila(
+                    _filaCantidadPistasOST,
+                    true,
+                    $"DESBLOQUEAR +{pistasExtra} PISTAS (HASTA {nuevoTopePistas} • {costoPtsPistas} PTS)",
+                    asequiblePistas,
+                    OnDesbloquearTramoPistasOSTClicked);
+            }
+            else
+            {
+                EstablecerBotonDesbloqueoFila(_filaCantidadPistasOST, false, "", true, null);
+            }
+
+            // 3. Tecnología de Audio (3 estados históricos: Disponible en YYYY -> DESBLOQUEAR 10 PTS -> Desbloqueado)
+            string nombreTech = MusicaAudioJuego.FormatearTecnologiaAudio(a.tecnologiaAudio);
+            ActualizarFilaConLimite(
+                _filaTecnologiaAudio,
+                nombreTech,
+                (int)a.tecnologiaAudio,
+                0,
+                maxTechAudio,
+                bloquearSiMaximoCero: false);
+            EstadoDesbloqueoOpcion estadoTech = MusicaAudioJuego.EvaluarEstadoTecnologiaAudio(a.tecnologiaAudio, anoActual);
+            _filaTecnologiaAudio.estadoDesbloqueo = estadoTech;
+            if (estadoTech == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                _filaTecnologiaAudio.etiquetaValor.text = $"{nombreTech} — Disponible en {MusicaAudioJuego.ObtenerAnoDesbloqueoTecnologia(a.tecnologiaAudio)}";
+                EstablecerBotonDesbloqueoFila(_filaTecnologiaAudio, false, "", true, null);
+            }
+            else if (estadoTech == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                int costoPtsTech = MusicaAudioJuego.CostoDesbloqueoTecnologiaPTS;
+                bool asequibleTech = logicaVideoJuegos.TieneRecursosParaDesbloquear(costoPtsTech, 0L);
+                TecnologiaAudio techCap = a.tecnologiaAudio;
+                EstablecerBotonDesbloqueoFila(
+                    _filaTecnologiaAudio,
+                    true,
+                    $"DESBLOQUEAR ({costoPtsTech} PTS)",
+                    asequibleTech,
+                    () => OnDesbloquearTecnologiaAudioClicked(techCap));
+            }
+            else
+            {
+                EstablecerBotonDesbloqueoFila(_filaTecnologiaAudio, false, "", true, null);
+            }
+
             ActualizarFilaConLimite(_filaEfectosSFX, MusicaAudioJuego.FormatearSFX(a.efectosSonidoSFX), (int)a.efectosSonidoSFX, 0, 2);
 
             _switchAcusticaDinamica.estadoActivo = a.activarAcusticaDinamica;
@@ -1571,6 +1699,15 @@ namespace GameStudioDeals.UI.Gameplay
                 string descTech = MusicaAudioJuego.ObtenerDescripcionTecnologia(a.tecnologiaAudio);
                 string descSfx = MusicaAudioJuego.ObtenerDescripcionSFX(a.efectosSonidoSFX);
                 _txtInfoAudioSFX.text = $"<b>Audio:</b> {descTech}\n<b>SFX:</b> {descSfx}";
+            }
+
+            if (_panelesAudio[0] != null && _panelesAudio[0].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesAudio[0].GetComponent<RectTransform>());
+            }
+            if (_panelesAudio[1] != null && _panelesAudio[1].activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesAudio[1].GetComponent<RectTransform>());
             }
 
             // Idiomas y Doblaje
@@ -1857,7 +1994,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (_bgInfoTonoEdad != null) _bgInfoTonoEdad.color = infoBgColor;
             if (_txtInfoTonoEdad != null) _txtInfoTonoEdad.color = p.cardUnlockedTitleText;
             if (_bgInfoComposicion != null) _bgInfoComposicion.color = infoBgColor;
-            if (_txtInfoComposicion != null) _txtInfoComposicion.color = p.cardUnlockedDescText;
+            if (_txtInfoComposicion != null) _txtInfoComposicion.color = p.cardUnlockedTitleText;
             if (_bgInfoAudioSFX != null) _bgInfoAudioSFX.color = infoBgColor;
             if (_txtInfoAudioSFX != null) _txtInfoAudioSFX.color = p.cardUnlockedDescText;
 

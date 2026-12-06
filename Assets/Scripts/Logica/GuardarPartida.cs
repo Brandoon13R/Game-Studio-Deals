@@ -1142,6 +1142,12 @@ namespace GameStudioDeals.UI.Gameplay
                 if (!string.IsNullOrWhiteSpace(dobIds[i])) conjunto.Add(dobIds[i]);
             }
 
+            List<string> audioIds = MusicaAudioJuego.ObtenerIdsAudioDesbloqueados();
+            for (int i = 0; i < audioIds.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(audioIds[i])) conjunto.Add(audioIds[i]);
+            }
+
             return new List<string>(conjunto);
         }
 
@@ -1150,6 +1156,7 @@ namespace GameStudioDeals.UI.Gameplay
             List<string> lista = ids != null ? new List<string>(ids) : new List<string>();
             ReglasProduccion.CargarTecnologiasGraficasDesbloqueadas(lista);
             IdiomaDoblajeJuegos.CargarEstudiosDesbloqueados(lista);
+            MusicaAudioJuego.CargarAudioDesbloqueado(lista);
         }
 
         /// <summary>
