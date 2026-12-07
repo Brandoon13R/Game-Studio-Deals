@@ -50,11 +50,12 @@ namespace GameStudioDeals.UI.Gameplay
             public string siglaEscalaProduccion;
             public string nombreEscalaProduccion;
 
-            [Header("5. Producción Avanzada (Historia, Calidad Gráfica, Música/Audio y Doblaje)")]
+            [Header("5. Producción Avanzada (Historia, Calidad Gráfica, Música/Audio, Doblaje y Mecánicas)")]
             public DatosHistoriaProyecto historia = new DatosHistoriaProyecto();
             public DatosCalidadGraficaProyecto calidadGrafica = new DatosCalidadGraficaProyecto();
             public DatosMusicaAudioProyecto musicaAudio = new DatosMusicaAudioProyecto();
             public DatosIdiomasDoblajeProyecto idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
+            public DatosMecanicasSistemasProyecto mecanicasSistemas = new DatosMecanicasSistemasProyecto();
 
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
@@ -62,6 +63,7 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoCalidadGraficaUSD;
             public float costoMusicaAudioUSD;
             public float costoDoblajeUSD;
+            public float costoMecanicasUSD;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
@@ -269,6 +271,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
             }
+            if (proyectoActualEnConfiguracion.mecanicasSistemas == null)
+            {
+                proyectoActualEnConfiguracion.mecanicasSistemas = new DatosMecanicasSistemasProyecto();
+            }
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
@@ -276,12 +282,14 @@ namespace GameStudioDeals.UI.Gameplay
             float costoGraficos = ReglasProduccion.CalcularCostoGraficosUSD(proyectoActualEnConfiguracion.calidadGrafica, anoActual);
             float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio, anoActual);
             float costoDoblaje = IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(proyectoActualEnConfiguracion.idiomasDoblaje);
+            float costoMecanicas = MecanicasSistemasJuegos.CalcularCostoMecanicasUSD(proyectoActualEnConfiguracion.mecanicasSistemas);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
             proyectoActualEnConfiguracion.costoHistoriaUSD = Mathf.Round(costoHistoria);
             proyectoActualEnConfiguracion.costoCalidadGraficaUSD = Mathf.Round(costoGraficos);
             proyectoActualEnConfiguracion.costoMusicaAudioUSD = Mathf.Round(costoMusicaAudio);
             proyectoActualEnConfiguracion.costoDoblajeUSD = Mathf.Round(costoDoblaje);
+            proyectoActualEnConfiguracion.costoMecanicasUSD = Mathf.Round(costoMecanicas);
 
             ResultadoSinergiaMusica sinMusica = MusicaAudioJuego.EvaluarSinergiaMusica(
                 proyectoActualEnConfiguracion.musicaAudio.composicionMusical,
@@ -295,7 +303,7 @@ namespace GameStudioDeals.UI.Gameplay
                     ? sinMusica.bonoHypePorcentaje
                     : 0f;
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje);
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -339,8 +347,11 @@ namespace GameStudioDeals.UI.Gameplay
             int semanasDoblaje = proyectoActualEnConfiguracion != null
                 ? IdiomaDoblajeJuegos.CalcularSemanasDoblaje(proyectoActualEnConfiguracion.idiomasDoblaje)
                 : 0;
+            int semanasMecanicas = proyectoActualEnConfiguracion != null
+                ? MecanicasSistemasJuegos.CalcularSemanasMecanicas(proyectoActualEnConfiguracion.mecanicasSistemas)
+                : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje;
+            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -366,6 +377,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (proyectoActualEnConfiguracion.idiomasDoblaje == null)
             {
                 proyectoActualEnConfiguracion.idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
+            }
+            if (proyectoActualEnConfiguracion.mecanicasSistemas == null)
+            {
+                proyectoActualEnConfiguracion.mecanicasSistemas = new DatosMecanicasSistemasProyecto();
             }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
@@ -579,11 +594,15 @@ namespace GameStudioDeals.UI.Gameplay
                     aleman = proyectoActualEnConfiguracion.idiomasDoblaje.aleman,
                     portugues = proyectoActualEnConfiguracion.idiomasDoblaje.portugues
                 },
+                mecanicasSistemas = proyectoActualEnConfiguracion.mecanicasSistemas != null
+                    ? proyectoActualEnConfiguracion.mecanicasSistemas.Clonar()
+                    : new DatosMecanicasSistemasProyecto(),
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
                 costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
                 costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
                 costoMusicaAudioUSD = proyectoActualEnConfiguracion.costoMusicaAudioUSD,
                 costoDoblajeUSD = proyectoActualEnConfiguracion.costoDoblajeUSD,
+                costoMecanicasUSD = proyectoActualEnConfiguracion.costoMecanicasUSD,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
