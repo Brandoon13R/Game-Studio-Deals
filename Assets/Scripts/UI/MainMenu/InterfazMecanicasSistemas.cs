@@ -20,6 +20,11 @@ namespace GameStudioDeals.UI.MainMenu
             public Image fondoTarjeta;
             public TextMeshProUGUI textoTitulo;
             public TextMeshProUGUI textoCosto;
+            public GameObject badgeObj;
+            public LayoutElement badgeLayout;
+            public Image fondoBadge;
+            public TextMeshProUGUI textoBadge;
+            public EtiquetaRecomendacionMecanica etiquetaActual;
             public TextMeshProUGUI textoDescripcion;
             public Button botonSwitch;
             public Image fondoSwitch;
@@ -44,6 +49,11 @@ namespace GameStudioDeals.UI.MainMenu
             public Image fondoTarjeta;
             public TextMeshProUGUI textoTitulo;
             public TextMeshProUGUI textoMeta;
+            public GameObject badgeObj;
+            public LayoutElement badgeLayout;
+            public Image fondoBadge;
+            public TextMeshProUGUI textoBadge;
+            public EtiquetaRecomendacionMecanica etiquetaActual;
             public TextMeshProUGUI textoDescripcion;
             public Button botonSwitch;
             public Image fondoSwitch;
@@ -340,10 +350,12 @@ namespace GameStudioDeals.UI.MainMenu
             lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             string metaTxt = $"Año {def.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoImplementacionUSD)}";
-            TextMeshProUGUI lblMeta = CrearTexto(topRow.transform, "Meta", metaTxt, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
+            TextMeshProUGUI lblMeta = CrearTexto(topRow.transform, "Meta", metaTxt, 9.5f, FontStyles.Bold, TextAlignmentOptions.Right);
             LayoutElement metaLe = lblMeta.gameObject.AddComponent<LayoutElement>();
-            metaLe.preferredWidth = 116f;
-            metaLe.minWidth = 104f;
+            metaLe.preferredWidth = 96f;
+            metaLe.minWidth = 88f;
+
+            CrearBadgeRecomendacion(topRow.transform, out GameObject badgeObj, out LayoutElement badgeLe, out Image badgeBg, out TextMeshProUGUI badgeTxt);
 
             TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", def.descripcion, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblDesc.textWrappingMode = TextWrappingModes.Normal;
@@ -374,6 +386,11 @@ namespace GameStudioDeals.UI.MainMenu
                 fondoTarjeta = card.GetComponent<Image>(),
                 textoTitulo = lblTitulo,
                 textoMeta = lblMeta,
+                badgeObj = badgeObj,
+                badgeLayout = badgeLe,
+                fondoBadge = badgeBg,
+                textoBadge = badgeTxt,
+                etiquetaActual = EtiquetaRecomendacionMecanica.Ninguna,
                 textoDescripcion = lblDesc,
                 botonSwitch = btn,
                 fondoSwitch = btnBg,
@@ -508,10 +525,12 @@ namespace GameStudioDeals.UI.MainMenu
             lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             string costoTxt = $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoUSD)} • +{def.semanasExtra}s";
-            TextMeshProUGUI lblCosto = CrearTexto(topRow.transform, "Costo", costoTxt, 10.5f, FontStyles.Bold, TextAlignmentOptions.Right);
+            TextMeshProUGUI lblCosto = CrearTexto(topRow.transform, "Costo", costoTxt, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
             LayoutElement costLe = lblCosto.gameObject.AddComponent<LayoutElement>();
-            costLe.preferredWidth = 86f;
-            costLe.minWidth = 76f;
+            costLe.preferredWidth = 76f;
+            costLe.minWidth = 70f;
+
+            CrearBadgeRecomendacion(topRow.transform, out GameObject badgeObj, out LayoutElement badgeLe, out Image badgeBg, out TextMeshProUGUI badgeTxt);
 
             // Fila 2: Descripción breve
             TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", def.descripcion, 10.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
@@ -543,6 +562,11 @@ namespace GameStudioDeals.UI.MainMenu
                 fondoTarjeta = card.GetComponent<Image>(),
                 textoTitulo = lblTitulo,
                 textoCosto = lblCosto,
+                badgeObj = badgeObj,
+                badgeLayout = badgeLe,
+                fondoBadge = badgeBg,
+                textoBadge = badgeTxt,
+                etiquetaActual = EtiquetaRecomendacionMecanica.Ninguna,
                 textoDescripcion = lblDesc,
                 botonSwitch = btn,
                 fondoSwitch = btnBg,
@@ -551,7 +575,83 @@ namespace GameStudioDeals.UI.MainMenu
             });
         }
 
-        public void Refrescar(DatosMecanicasSistemasProyecto datos)
+        private void CrearBadgeRecomendacion(
+            Transform parent,
+            out GameObject badgeObj,
+            out LayoutElement badgeLe,
+            out Image badgeBg,
+            out TextMeshProUGUI badgeTxt)
+        {
+            badgeObj = new GameObject("EtiquetaRecomendacion", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            badgeObj.transform.SetParent(parent, false);
+            badgeLe = badgeObj.GetComponent<LayoutElement>();
+            badgeLe.preferredWidth = 74f;
+            badgeLe.minWidth = 66f;
+            badgeLe.preferredHeight = 17f;
+
+            badgeBg = badgeObj.GetComponent<Image>();
+            badgeBg.raycastTarget = false;
+
+            badgeTxt = CrearTexto(badgeObj.transform, "TextoBadge", "", 9f, FontStyles.Bold, TextAlignmentOptions.Center);
+            EstirarRect(badgeTxt.rectTransform, 4f, 1f, 4f, 1f);
+            badgeObj.SetActive(false);
+        }
+
+        private static void ActualizarBadgeRecomendacion(
+            GameObject badgeObj,
+            LayoutElement badgeLe,
+            TextMeshProUGUI badgeTxt,
+            EtiquetaRecomendacionMecanica etiqueta)
+        {
+            if (badgeObj == null) return;
+
+            if (etiqueta == EtiquetaRecomendacionMecanica.Esencial)
+            {
+                badgeObj.SetActive(true);
+                if (badgeTxt != null) badgeTxt.text = "ESENCIAL";
+                if (badgeLe != null) { badgeLe.preferredWidth = 64f; badgeLe.minWidth = 64f; }
+            }
+            else if (etiqueta == EtiquetaRecomendacionMecanica.Sinergia)
+            {
+                badgeObj.SetActive(true);
+                if (badgeTxt != null) badgeTxt.text = "+ SINERGIA";
+                if (badgeLe != null) { badgeLe.preferredWidth = 74f; badgeLe.minWidth = 74f; }
+            }
+            else
+            {
+                badgeObj.SetActive(false);
+            }
+        }
+
+        private static void EstilizarBadgeRecomendacion(
+            Image badgeBg,
+            TextMeshProUGUI badgeTxt,
+            EtiquetaRecomendacionMecanica etiqueta,
+            GameCreationModalPalette p)
+        {
+            if (badgeBg == null || badgeTxt == null || etiqueta == EtiquetaRecomendacionMecanica.Ninguna) return;
+
+            if (etiqueta == EtiquetaRecomendacionMecanica.Esencial)
+            {
+                badgeBg.color = p.isCoffeeCreamTheme
+                    ? new Color32(194, 65, 12, 255)   // Terracota intenso (alto contraste sobre crema)
+                    : new Color32(245, 158, 11, 255); // Ámbar dorado (destaca sobre azul noche)
+                badgeTxt.color = p.isCoffeeCreamTheme
+                    ? new Color32(255, 248, 240, 255)
+                    : new Color32(15, 23, 42, 255);
+            }
+            else
+            {
+                badgeBg.color = p.isCoffeeCreamTheme
+                    ? new Color32(21, 128, 61, 255)   // Verde bosque elegante
+                    : new Color32(16, 185, 129, 255); // Esmeralda vibrante
+                badgeTxt.color = p.isCoffeeCreamTheme
+                    ? new Color32(248, 255, 250, 255)
+                    : new Color32(6, 28, 20, 255);
+            }
+        }
+
+        public void Refrescar(DatosMecanicasSistemasProyecto datos, string idGenero = "", string idTematica = "")
         {
             DatosMecanicasSistemasProyecto actual = datos ?? new DatosMecanicasSistemasProyecto();
 
@@ -564,6 +664,9 @@ namespace GameStudioDeals.UI.MainMenu
                 {
                     t.textoSwitch.text = activa ? "ACTIVADO" : "DESACTIVADO";
                 }
+
+                t.etiquetaActual = MecanicasSistemasJuegos.EvaluarRecomendacionMecanica(t.tipo, idGenero, idTematica);
+                ActualizarBadgeRecomendacion(t.badgeObj, t.badgeLayout, t.textoBadge, t.etiquetaActual);
             }
 
             for (int i = 0; i < _cabecerasBloques.Count; i++)
@@ -582,7 +685,7 @@ namespace GameStudioDeals.UI.MainMenu
             }
         }
 
-        public void RefrescarSubPestana2(DatosJuegoComoServicioProyecto datos, int anoActual)
+        public void RefrescarSubPestana2(DatosJuegoComoServicioProyecto datos, int anoActual, string idGenero = "", string idTematica = "")
         {
             DatosJuegoComoServicioProyecto actual = datos ?? new DatosJuegoComoServicioProyecto();
             _servicioActivo = actual.activarJuegoComoServicio;
@@ -623,6 +726,9 @@ namespace GameStudioDeals.UI.MainMenu
                         t.textoSwitch.text = t.estadoActivo ? "ACTIVADO" : "DESACTIVADO";
                     }
                 }
+
+                t.etiquetaActual = JuegosDeServicio.EvaluarRecomendacionServicio(t.tipo, idGenero, idTematica);
+                ActualizarBadgeRecomendacion(t.badgeObj, t.badgeLayout, t.textoBadge, t.etiquetaActual);
             }
 
             if (_panelSub2Root != null && _panelSub2Root.activeInHierarchy)
@@ -669,6 +775,7 @@ namespace GameStudioDeals.UI.MainMenu
                 if (t.fondoTarjeta != null) t.fondoTarjeta.color = p.cardUnlockedBg;
                 if (t.textoTitulo != null) t.textoTitulo.color = p.cardUnlockedTitleText;
                 if (t.textoCosto != null) t.textoCosto.color = p.topAccentStripColor;
+                EstilizarBadgeRecomendacion(t.fondoBadge, t.textoBadge, t.etiquetaActual, p);
                 if (t.textoDescripcion != null) t.textoDescripcion.color = p.cardUnlockedDescText;
 
                 if (t.fondoSwitch != null) t.fondoSwitch.color = Color.white;
@@ -722,6 +829,7 @@ namespace GameStudioDeals.UI.MainMenu
                     if (t.fondoTarjeta != null) t.fondoTarjeta.color = t.bloqueadoPorAno ? p.cardLockedBg : p.cardUnlockedBg;
                     if (t.textoTitulo != null) t.textoTitulo.color = t.bloqueadoPorAno ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
                     if (t.textoMeta != null) t.textoMeta.color = t.bloqueadoPorAno ? p.cardUnlockedDescText : p.topAccentStripColor;
+                    EstilizarBadgeRecomendacion(t.fondoBadge, t.textoBadge, t.etiquetaActual, p);
                     if (t.textoDescripcion != null) t.textoDescripcion.color = p.cardUnlockedDescText;
 
                     if (t.fondoSwitch != null) t.fondoSwitch.color = Color.white;

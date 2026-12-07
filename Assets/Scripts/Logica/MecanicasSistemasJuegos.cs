@@ -11,6 +11,26 @@ namespace GameStudioDeals.UI.Gameplay
         ModosExtraYComunidad = 3
     }
 
+    public enum EtiquetaRecomendacionMecanica
+    {
+        Ninguna = 0,
+        Sinergia = 1,
+        Esencial = 2
+    }
+
+    [Serializable]
+    public struct ResumenEvaluacionMecanicas
+    {
+        public int esencialesTotales;
+        public int esencialesActivas;
+        public int esencialesFaltantes;
+        public int sinergiasActivas;
+        public float bonoCalidadResena;
+        public float penalizacionResenaFaltantes;
+        public float bonoHypePorcentaje;
+        public float bonoVentasPorcentaje;
+    }
+
     public enum TipoMecanicaSistema
     {
         // Bloque 1: Combate y Acción (9)
@@ -420,6 +440,419 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
             return semanas;
+        }
+
+        // =====================================================================
+        // SISTEMA DE ETIQUETAS AUTOMÁTICAS (ESENCIAL / + SINERGIA / LIBRE)
+        // =====================================================================
+
+        public static EtiquetaRecomendacionMecanica EvaluarRecomendacionMecanica(
+            TipoMecanicaSistema tipo,
+            string idGenero,
+            string idTematica)
+        {
+            string gen = (idGenero ?? string.Empty).Trim().ToLowerInvariant();
+            string tem = (idTematica ?? string.Empty).Trim().ToLowerInvariant();
+
+            bool esUrbanoCrimen = tem.Contains("pandillas") || tem.Contains("mafia") ||
+                                  tem.Contains("carreras_callejeras") || tem.Contains("espionaje") ||
+                                  tem.Contains("accion_cyber") || tem.Contains("guerra_moderna");
+            bool esFantasiaMagia = tem.Contains("fantasia") || tem.Contains("magia");
+            bool esSciFiSuper = tem.Contains("cyber") || tem.Contains("espacial") ||
+                                tem.Contains("mechas") || tem.Contains("superheroes");
+            bool esSigiloTem = tem.Contains("espionaje") || tem.Contains("ninjas");
+            bool esCarrerasTem = tem.Contains("carreras") || tem.Contains("automovilismo");
+
+            EtiquetaRecomendacionMecanica resultado = EtiquetaRecomendacionMecanica.Ninguna;
+
+            void Marcar(EtiquetaRecomendacionMecanica nivel)
+            {
+                if ((int)nivel > (int)resultado) resultado = nivel;
+            }
+
+            // 1. Soulslike (ej. Soulslike + Fantasía Oscura)
+            if (gen.Contains("soulslike"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.CombateCuerpoACuerpo:
+                    case TipoMecanicaSistema.SistemaEsquive:
+                    case TipoMecanicaSistema.SistemaParry:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaMagia:
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                    case TipoMecanicaSistema.CrafteoYFabricacion:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 2. Mundo Abierto / Sandbox (estilo GTA si es urbano/crimen)
+            if (gen.Contains("mundo_abierto"))
+            {
+                if (tipo == TipoMecanicaSistema.ExploracionMundoAbierto)
+                    Marcar(EtiquetaRecomendacionMecanica.Esencial);
+
+                if (esUrbanoCrimen)
+                {
+                    switch (tipo)
+                    {
+                        case TipoMecanicaSistema.ConduccionYRoboVehiculos:
+                        case TipoMecanicaSistema.DisparosYBalistica:
+                            Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                            break;
+                        case TipoMecanicaSistema.SistemaCobertura:
+                        case TipoMecanicaSistema.AtracosYRobos:
+                        case TipoMecanicaSistema.IAReactivaPoliciaNPC:
+                        case TipoMecanicaSistema.ModificacionVehiculosTuning:
+                        case TipoMecanicaSistema.EconomiaYTiendasInternas:
+                        case TipoMecanicaSistema.MinijuegosYActividades:
+                        case TipoMecanicaSistema.MultijugadorCooperativo:
+                            Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                            break;
+                    }
+                }
+                else
+                {
+                    switch (tipo)
+                    {
+                        case TipoMecanicaSistema.SistemaInventarioYLoot:
+                        case TipoMecanicaSistema.EconomiaYTiendasInternas:
+                        case TipoMecanicaSistema.MinijuegosYActividades:
+                        case TipoMecanicaSistema.IAReactivaPoliciaNPC:
+                        case TipoMecanicaSistema.ConduccionYRoboVehiculos:
+                        case TipoMecanicaSistema.SistemaCuracion:
+                            Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                            break;
+                    }
+                }
+            }
+
+            // 3. Battle Royale
+            if (gen.Contains("battle_royale"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.DisparosYBalistica:
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaCobertura:
+                    case TipoMecanicaSistema.ConduccionYRoboVehiculos:
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 4. Shooters (FPS, TPS, Extraction Shooter)
+            if (gen == "fps" || gen == "tps" || gen.Contains("extraction_shooter"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.DisparosYBalistica:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                        Marcar(gen.Contains("extraction_shooter")
+                            ? EtiquetaRecomendacionMecanica.Esencial
+                            : EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                    case TipoMecanicaSistema.SistemaCobertura:
+                    case TipoMecanicaSistema.ConduccionYRoboVehiculos:
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 5. Carreras / Conducción
+            if (gen.Contains("carreras") || esCarrerasTem)
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.ConduccionYRoboVehiculos:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.ModificacionVehiculosTuning:
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.MinijuegosYActividades:
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 6. RPG (ARPG / Por Turnos)
+            if (gen == "arpg" || gen.Contains("rpg_turnos"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.CombateCuerpoACuerpo:
+                        Marcar(gen == "arpg" ? EtiquetaRecomendacionMecanica.Esencial : EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                    case TipoMecanicaSistema.SistemaMagia:
+                    case TipoMecanicaSistema.CrafteoYFabricacion:
+                    case TipoMecanicaSistema.EconomiaYTiendasInternas:
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                    case TipoMecanicaSistema.SistemaEsquive:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 7. MMORPG
+            if (gen.Contains("mmorpg"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                    case TipoMecanicaSistema.EconomiaYTiendasInternas:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaMagia:
+                    case TipoMecanicaSistema.CrafteoYFabricacion:
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 8. MOBA
+            if (gen.Contains("moba"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.PoderesSobrenaturales:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 9. Sigilo / Infiltración
+            if (gen.Contains("sigilo"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.SistemaCobertura:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaCuracion:
+                    case TipoMecanicaSistema.IAReactivaPoliciaNPC:
+                    case TipoMecanicaSistema.AtracosYRobos:
+                    case TipoMecanicaSistema.DisparosYBalistica:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 10. Hack and Slash
+            if (gen.Contains("hack_and_slash"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.CombateCuerpoACuerpo:
+                    case TipoMecanicaSistema.SistemaEsquive:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaParry:
+                    case TipoMecanicaSistema.PoderesSobrenaturales:
+                    case TipoMecanicaSistema.SistemaMagia:
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 11. Acción y Aventura
+            if (gen.Contains("accion_aventura"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.CombateCuerpoACuerpo:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SistemaEsquive:
+                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.SistemaParry:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 12. Survival Horror & Survival Crafting
+            if (gen.Contains("survival_horror"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.DisparosYBalistica:
+                    case TipoMecanicaSistema.CrafteoYFabricacion:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+            if (gen.Contains("survival_crafting"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.CrafteoYFabricacion:
+                    case TipoMecanicaSistema.SistemaInventarioYLoot:
+                    case TipoMecanicaSistema.ConstruccionBasesAsentamientos:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.ExploracionMundoAbierto:
+                    case TipoMecanicaSistema.SistemaCuracion:
+                    case TipoMecanicaSistema.MultijugadorCooperativo:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 13. Lucha 1v1
+            if (gen.Contains("lucha"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.CombateCuerpoACuerpo:
+                    case TipoMecanicaSistema.SistemaParry:
+                    case TipoMecanicaSistema.SistemaEsquive:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.PoderesSobrenaturales:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+
+            // 14. Estrategia, Gestión y Simulación
+            if (gen == "rts" || gen.Contains("estrategia"))
+            {
+                switch (tipo)
+                {
+                    case TipoMecanicaSistema.ConstruccionBasesAsentamientos:
+                    case TipoMecanicaSistema.EconomiaYTiendasInternas:
+                        Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                        break;
+                    case TipoMecanicaSistema.MultijugadorCompetitivo:
+                    case TipoMecanicaSistema.ArbolHabilidadesYNiveles:
+                        Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+                        break;
+                }
+            }
+            if (gen.Contains("tycoon") || gen.Contains("simulador_vida"))
+            {
+                if (tipo == TipoMecanicaSistema.EconomiaYTiendasInternas)
+                    Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                if (gen.Contains("tycoon") && tipo == TipoMecanicaSistema.ConstruccionBasesAsentamientos)
+                    Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                if (tipo == TipoMecanicaSistema.MinijuegosYActividades || tipo == TipoMecanicaSistema.IAReactivaPoliciaNPC)
+                    Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            }
+
+            // 15. Deportes y Plataformas
+            if (gen.Contains("deport"))
+            {
+                if (tipo == TipoMecanicaSistema.MultijugadorCompetitivo) Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                if (tipo == TipoMecanicaSistema.MultijugadorCooperativo || tipo == TipoMecanicaSistema.MinijuegosYActividades || tipo == TipoMecanicaSistema.EconomiaYTiendasInternas)
+                    Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            }
+            if (gen.Contains("plataforma"))
+            {
+                if (tipo == TipoMecanicaSistema.SistemaEsquive) Marcar(EtiquetaRecomendacionMecanica.Esencial);
+                if (tipo == TipoMecanicaSistema.CombateCuerpoACuerpo || tipo == TipoMecanicaSistema.MinijuegosYActividades || tipo == TipoMecanicaSistema.PoderesSobrenaturales)
+                    Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            }
+
+            // Sinergias transversales por Temática
+            if (esFantasiaMagia && tipo == TipoMecanicaSistema.SistemaMagia)
+                Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            if (esSciFiSuper && tipo == TipoMecanicaSistema.PoderesSobrenaturales)
+                Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            if ((tem.Contains("pandillas") || tem.Contains("mafia")) &&
+                (tipo == TipoMecanicaSistema.AtracosYRobos || tipo == TipoMecanicaSistema.IAReactivaPoliciaNPC))
+                Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            if (esSigiloTem && tipo == TipoMecanicaSistema.SigiloYAsesinatos)
+                Marcar(EtiquetaRecomendacionMecanica.Sinergia);
+            if (tem.Contains("construccion_ciudades") && tipo == TipoMecanicaSistema.ConstruccionBasesAsentamientos)
+                Marcar(EtiquetaRecomendacionMecanica.Esencial);
+
+            return resultado;
+        }
+
+        public static ResumenEvaluacionMecanicas EvaluarProyectoMecanicas(
+            DatosMecanicasSistemasProyecto datos,
+            string idGenero,
+            string idTematica)
+        {
+            ResumenEvaluacionMecanicas res = new ResumenEvaluacionMecanicas();
+            DatosMecanicasSistemasProyecto actual = datos ?? new DatosMecanicasSistemasProyecto();
+
+            for (int i = 0; i < CatalogoMecanicas.Length; i++)
+            {
+                TipoMecanicaSistema tipo = CatalogoMecanicas[i].tipo;
+                EtiquetaRecomendacionMecanica etiqueta = EvaluarRecomendacionMecanica(tipo, idGenero, idTematica);
+                bool activa = actual.EstaActiva(tipo);
+
+                if (etiqueta == EtiquetaRecomendacionMecanica.Esencial)
+                {
+                    res.esencialesTotales++;
+                    if (activa)
+                    {
+                        res.esencialesActivas++;
+                        res.bonoCalidadResena += 3f;
+                        res.bonoVentasPorcentaje += 4f;
+                    }
+                    else
+                    {
+                        res.esencialesFaltantes++;
+                        res.penalizacionResenaFaltantes += 7f;
+                    }
+                }
+                else if (etiqueta == EtiquetaRecomendacionMecanica.Sinergia && activa)
+                {
+                    res.sinergiasActivas++;
+                    res.bonoCalidadResena += 1.5f;
+                    res.bonoHypePorcentaje += 3f;
+                }
+            }
+
+            return res;
         }
     }
 }

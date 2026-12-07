@@ -67,6 +67,7 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoMecanicasUSD;
             public float costoJuegoComoServicioUSD;
             public float costoMantenimientoMensualServicioUSD;
+            public ResumenEvaluacionMecanicas evaluacionMecanicas;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
@@ -486,6 +487,10 @@ namespace GameStudioDeals.UI.Gameplay
                 MusicaAudioJuego.EstaComposicionDesbloqueada(proyectoActualEnConfiguracion.musicaAudio.composicionMusical)
                     ? sinMusicaActual.bonoHypePorcentaje
                     : 0f;
+            proyectoActualEnConfiguracion.evaluacionMecanicas = MecanicasSistemasJuegos.EvaluarProyectoMecanicas(
+                proyectoActualEnConfiguracion.mecanicasSistemas,
+                proyectoActualEnConfiguracion.idGenero,
+                proyectoActualEnConfiguracion.idTematica);
 
             proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
                 ? clasificacionesJuegos.ClasificacionRecomendada
@@ -627,6 +632,7 @@ namespace GameStudioDeals.UI.Gameplay
                 costoMecanicasUSD = proyectoActualEnConfiguracion.costoMecanicasUSD,
                 costoJuegoComoServicioUSD = proyectoActualEnConfiguracion.costoJuegoComoServicioUSD,
                 costoMantenimientoMensualServicioUSD = proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD,
+                evaluacionMecanicas = proyectoActualEnConfiguracion.evaluacionMecanicas,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,

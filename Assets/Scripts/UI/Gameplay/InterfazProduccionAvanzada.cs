@@ -1603,9 +1603,21 @@ namespace GameStudioDeals.UI.Gameplay
                 }
                 else
                 {
-                    var mec = logicaVideoJuegos.ProyectoActualEnConfiguracion?.mecanicasSistemas;
+                    var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
+                    var mec = datosProy?.mecanicasSistemas;
                     int activas = mec != null ? mec.ContarMecanicasActivas() : 0;
-                    aviso = $"Mecánicas y sistemas activos: {activas} / {MecanicasSistemasJuegos.CatalogoMecanicas.Length} • Desliza para ver los 4 bloques de jugabilidad.";
+                    ResumenEvaluacionMecanicas ev = datosProy != null ? datosProy.evaluacionMecanicas : default;
+                    if (ev.esencialesTotales > 0)
+                    {
+                        string estadoEsenc = ev.esencialesFaltantes > 0
+                            ? $"Esenciales: {ev.esencialesActivas}/{ev.esencialesTotales} (faltan {ev.esencialesFaltantes}: -{ev.penalizacionResenaFaltantes:0} nota)"
+                            : $"¡Todas las Esenciales activas ({ev.esencialesActivas}/{ev.esencialesTotales})!";
+                        aviso = $"{estadoEsenc} • +Sinergia activas: {ev.sinergiasActivas} (+{ev.bonoHypePorcentaje:0}% Hype) • Total: {activas}/{MecanicasSistemasJuegos.CatalogoMecanicas.Length}";
+                    }
+                    else
+                    {
+                        aviso = $"Mecánicas activas: {activas} / {MecanicasSistemasJuegos.CatalogoMecanicas.Length} • +Sinergia activas: {ev.sinergiasActivas} (+{ev.bonoHypePorcentaje:0}% Hype)";
+                    }
                 }
             }
 
@@ -1960,8 +1972,8 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             // Mecánicas y Sistemas Generales (Pestaña 5 — Sub 1 y Sub 2: Juego como Servicio)
-            _interfazMecanicas?.Refrescar(datos.mecanicasSistemas);
-            _interfazMecanicas?.RefrescarSubPestana2(datos.juegoComoServicio, anoActualJuego);
+            _interfazMecanicas?.Refrescar(datos.mecanicasSistemas, datos.idGenero, datos.idTematica);
+            _interfazMecanicas?.RefrescarSubPestana2(datos.juegoComoServicio, anoActualJuego, datos.idGenero, datos.idTematica);
 
             // Regla de seguridad: deshabilitar INICIAR DESARROLLO si hay alguna opción seleccionada sin desbloquear
             bool puedeIniciarDesarrollo = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);

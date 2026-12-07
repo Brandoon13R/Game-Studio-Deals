@@ -271,5 +271,94 @@ namespace GameStudioDeals.UI.Gameplay
             }
             return Mathf.Round(mensual);
         }
+
+        /// <summary>
+        /// Evalúa si una opción de Juego como Servicio (Sub-pestaña 2) tiene etiqueta de
+        /// recomendación (+ SINERGIA / ESENCIAL) según el género y temática del proyecto.
+        /// </summary>
+        public static EtiquetaRecomendacionMecanica EvaluarRecomendacionServicio(
+            TipoOpcionServicio tipo,
+            string idGenero,
+            string idTematica)
+        {
+            string gen = (idGenero ?? string.Empty).Trim().ToLowerInvariant();
+            string tem = (idTematica ?? string.Empty).Trim().ToLowerInvariant();
+
+            // Battle Royale y Shooters: Pase de Batalla, Skins de Personajes/Armas y Eventos
+            if (gen.Contains("battle_royale") || gen == "fps" || gen == "tps" || gen.Contains("extraction_shooter"))
+            {
+                if (tipo == TipoOpcionServicio.PaseBatallaTemporadas ||
+                    tipo == TipoOpcionServicio.TiendaSkinsPersonajes ||
+                    tipo == TipoOpcionServicio.TiendaSkinsArmasVehiculos ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            // MMORPG: Suscripción Mensual, Skins de Personajes y Eventos
+            if (gen.Contains("mmorpg"))
+            {
+                if (tipo == TipoOpcionServicio.SuscripcionMensual ||
+                    tipo == TipoOpcionServicio.TiendaSkinsPersonajes ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados ||
+                    tipo == TipoOpcionServicio.PaseBatallaTemporadas)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            // MOBA: Skins de Personajes, Pase de Batalla y Eventos
+            if (gen.Contains("moba"))
+            {
+                if (tipo == TipoOpcionServicio.TiendaSkinsPersonajes ||
+                    tipo == TipoOpcionServicio.PaseBatallaTemporadas ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            // Carreras: Skins de Armas/Vehículos, Pase de Batalla y Eventos
+            if (gen.Contains("carreras") || tem.Contains("carreras") || tem.Contains("automovilismo"))
+            {
+                if (tipo == TipoOpcionServicio.TiendaSkinsArmasVehiculos ||
+                    tipo == TipoOpcionServicio.PaseBatallaTemporadas ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            // Deportes / ARPG / RPG con Gacha o Pase
+            if (gen.Contains("deport"))
+            {
+                if (tipo == TipoOpcionServicio.SistemaGacha ||
+                    tipo == TipoOpcionServicio.PaseBatallaTemporadas ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            if ((gen == "arpg" || gen.Contains("rpg_turnos")) &&
+                (tipo == TipoOpcionServicio.SistemaGacha || tipo == TipoOpcionServicio.TiendaSkinsPersonajes || tipo == TipoOpcionServicio.EventosTemporalesModosLimitados))
+            {
+                return EtiquetaRecomendacionMecanica.Sinergia;
+            }
+
+            // Mundo Abierto Urbano (estilo GTA Online)
+            if (gen.Contains("mundo_abierto") && (tem.Contains("pandillas") || tem.Contains("mafia") || tem.Contains("accion_cyber")))
+            {
+                if (tipo == TipoOpcionServicio.TiendaSkinsArmasVehiculos ||
+                    tipo == TipoOpcionServicio.TiendaSkinsPersonajes ||
+                    tipo == TipoOpcionServicio.EventosTemporalesModosLimitados)
+                {
+                    return EtiquetaRecomendacionMecanica.Sinergia;
+                }
+            }
+
+            return EtiquetaRecomendacionMecanica.Ninguna;
+        }
     }
 }
