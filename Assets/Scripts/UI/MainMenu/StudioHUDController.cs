@@ -66,6 +66,7 @@ namespace GameStudioDeals.UI.MainMenu
         public long CurrentMoneyMxn => _currentMoneyMxn;
         public int CurrentResearchPoints => _currentResearchPoints;
         public long CurrentFans => _currentFans;
+        public long FansTotalesEstudio => _currentFans;
         public bool HasActiveProject => _hasActiveProject;
         public string ActiveProjectTitle => _activeProjectTitle;
         public float ActiveProjectProgress01 => _activeProjectProgress01;
@@ -136,7 +137,8 @@ namespace GameStudioDeals.UI.MainMenu
             _companyName = string.IsNullOrWhiteSpace(slot.studioName) ? "NovaByte Studios" : slot.studioName;
             _currentMoneyMxn = slot.money;
             _currentResearchPoints = Math.Max(0, slot.researchPoints);
-            _currentFans = Math.Max(0L, slot.fans);
+            long fansGuardados = slot.fansTotalesEstudio > 0L ? slot.fansTotalesEstudio : slot.fans;
+            _currentFans = Math.Max(0L, fansGuardados);
 
             SetOffice3DVisible(true);
             RefreshTopBarMetrics();
@@ -259,6 +261,29 @@ namespace GameStudioDeals.UI.MainMenu
             _currentMoneyMxn -= amountUSD;
             RefreshTopBarMetrics();
             return true;
+        }
+
+        /// <summary>
+        /// Suma fans permanentes al estudio (fansTotalesEstudio) y actualiza el HUD superior.
+        /// </summary>
+        public void SumarFansEstudio(long cantidadFans)
+        {
+            if (cantidadFans == 0L)
+            {
+                return;
+            }
+
+            _currentFans = Math.Max(0L, _currentFans + cantidadFans);
+            RefreshTopBarMetrics();
+        }
+
+        /// <summary>
+        /// Establece directamente el total permanente de fans del estudio y actualiza el HUD superior.
+        /// </summary>
+        public void EstablecerFansEstudio(long totalFans)
+        {
+            _currentFans = Math.Max(0L, totalFans);
+            RefreshTopBarMetrics();
         }
 
         /// <summary>

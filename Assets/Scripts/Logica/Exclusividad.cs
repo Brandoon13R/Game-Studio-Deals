@@ -211,19 +211,32 @@ namespace GameStudioDeals.UI.Gameplay
 
         public float AyudaHype(long fansEsperando)
         {
-            return Mathf.Clamp((fansEsperando / (float)HypeMaximoFans) * 100f, 0f, 100f);
+            return AyudaHype(fansEsperando, EscalaProduccion.TripleA);
+        }
+
+        /// <summary>
+        /// Calcula el porcentaje de Hype (0–100%) ajustado al techo de fans según la escala del proyecto:
+        /// Indie = 500,000 | AA = 2,500,000 | AAA = 10,000,000.
+        /// </summary>
+        public float AyudaHype(long fansEsperando, EscalaProduccion escala)
+        {
+            return SistemaHype.CalcularPorcentajeHype(fansEsperando, escala);
         }
 
         /// <summary>
         /// Genera ofertas de exclusividad filtrando perfiles históricos por año de entrada, cooldown activo
-        /// y umbral de Hype o nota del último juego; escala recompensas por confianza y relación (0–100)
-        /// y asigna encargos específicos (60%) o contratos libres (40%) con metas de bono por nota.
+        /// y umbral de Hype (según la escala del proyecto) o nota del último juego; escala recompensas
+        /// por confianza y relación (0–100) y asigna encargos específicos (60%) o contratos libres (40%).
         /// </summary>
-        public void GenerarOfertasPorHype(long fansEsperando, int notaUltimoJuego = 80, int anoActual = 2001)
+        public void GenerarOfertasPorHype(
+            long fansEsperando,
+            int notaUltimoJuego = 80,
+            int anoActual = 2001,
+            EscalaProduccion escalaProyecto = EscalaProduccion.TripleA)
         {
             AsegurarPerfilesInicializados();
 
-            float porcentajeHype = AyudaHype(fansEsperando);
+            float porcentajeHype = AyudaHype(fansEsperando, escalaProyecto);
             _ultimoPorcentajeHype = porcentajeHype;
 
             exclusividadDisponibles.Clear();

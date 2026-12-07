@@ -162,6 +162,11 @@ namespace GameStudioDeals.UI.Gameplay
         private void OnNuevoJuegoSeleccionado()
         {
             ResolverReferencias();
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (vj != null)
+            {
+                vj.IniciarNuevoProyecto(TipoProyectoHype.NuevaIP);
+            }
             CerrarMenuProyectos();
 
             if (tematicasJuegos != null && tematicasJuegos.TienePanelAsignado)

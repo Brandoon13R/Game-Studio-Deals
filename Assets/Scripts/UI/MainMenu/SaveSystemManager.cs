@@ -16,6 +16,7 @@ namespace GameStudioDeals.UI.MainMenu
         public long money = 100_000_000L;
         public int researchPoints = 100;
         public long fans = 0;
+        public long fansTotalesEstudio = 0;
         public string activeProjectName = "";
         public float activeProjectProgress = 0f;
         public string activeDeal = "Oficina Inicial Independiente";

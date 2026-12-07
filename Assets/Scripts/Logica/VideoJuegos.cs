@@ -22,6 +22,7 @@ namespace GameStudioDeals.UI.Gameplay
             [Header("Identidad del Videojuego")]
             public string idProyecto;
             public string nombreVideojuego;
+            public TipoProyectoHype tipoProyecto = TipoProyectoHype.NuevaIP;
 
             [Header("1. Temática y 2. Género")]
             public string idTematica;
@@ -79,6 +80,13 @@ namespace GameStudioDeals.UI.Gameplay
             public ResumenLanzamientoProyecto resumenLanzamiento;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
+
+            [Header("Hype y Fans Esperando del Proyecto (Temporal)")]
+            public long fansPorMarketingManual;
+            public long fansEsperandoProyecto;
+            public float porcentajeHypeProyecto;
+            public DesgloseHypeProyecto desgloseHype;
+
             public float costoExtraClasificacionUSD;
             public float costoExtraEscalaUSD;
             public float costoTotalEstimadoUSD;
@@ -96,6 +104,7 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Nombre y Costo de Producción Total Acumulado (USD)")]
         [SerializeField] private string nombreVideojuegoActual = "Proyecto Sin Nombre";
         [SerializeField] private float costoTotalProduccionUSD;
+        [SerializeField] private long fansTotalesEstudioRespaldo = 0L;
 
         [Header("Almacenamiento de Proyectos del Estudio")]
         [SerializeField] private DatosProyectoVideojuego proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
@@ -116,6 +125,10 @@ namespace GameStudioDeals.UI.Gameplay
 
         public string NombreVideojuegoActual => nombreVideojuegoActual;
         public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
+        public long FansTotalesEstudio => studioHudController != null ? studioHudController.FansTotalesEstudio : fansTotalesEstudioRespaldo;
+        public long FansEsperandoProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.fansEsperandoProyecto : 0L;
+        public float PorcentajeHypeProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.porcentajeHypeProyecto : 0f;
+        public DesgloseHypeProyecto DesgloseHypeActual => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.desgloseHype : default;
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
         public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;
         public IReadOnlyList<DatosProyectoVideojuego> HistorialVideojuegosCreados => historialVideojuegosCreados;
@@ -127,6 +140,7 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<string> OnNombreVideojuegoCambiado;
         public event Action<string> OnNombreVideojuegoConfirmado;
         public event Action<float> OnCostoTotalProduccionActualizado;
+        public event Action<DesgloseHypeProyecto> OnHypeProyectoActualizado;
         public event Action<DatosProyectoVideojuego> OnDatosProyectoActualizados;
         public event Action<DatosProyectoVideojuego> OnVideojuegoRegistradoParaDesarrollo;
 
@@ -607,8 +621,136 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.semanasTotalesEstimadas = CalcularSemanasTotalesVideojuego();
             proyectoActualEnConfiguracion.anoInicioDesarrollo = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
 
+            // Recalcular en vivo Fans Esperando y % de Hype (ajustado a Indie/AA/AAA)
+            CalcularYActualizarHypeProyecto();
+
             OnDatosProyectoActualizados?.Invoke(proyectoActualEnConfiguracion);
             return proyectoActualEnConfiguracion;
+        }
+
+        // =====================================================================
+        // SISTEMA DINÁMICO DE HYPE Y FANS ESPERANDO
+        // =====================================================================
+
+        /// <summary>
+        /// Reinicia los contadores temporales de Hype al iniciar un nuevo proyecto (Nueva IP, Secuela o Remake)
+        /// y recalcula en vivo el Hype inicial.
+        /// </summary>
+        public void IniciarNuevoProyecto(TipoProyectoHype tipoProyecto = TipoProyectoHype.NuevaIP)
+        {
+            ResolverReferencias();
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            proyectoActualEnConfiguracion.tipoProyecto = tipoProyecto;
+            proyectoActualEnConfiguracion.fansPorMarketingManual = 0L;
+            proyectoActualEnConfiguracion.fansEsperandoProyecto = 0L;
+            proyectoActualEnConfiguracion.porcentajeHypeProyecto = 0f;
+            proyectoActualEnConfiguracion.desgloseHype = default;
+
+            CalcularYActualizarHypeProyecto();
+        }
+
+        public void EstablecerTipoProyectoActual(TipoProyectoHype tipoProyecto)
+        {
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            proyectoActualEnConfiguracion.tipoProyecto = tipoProyecto;
+            CalcularYActualizarHypeProyecto();
+        }
+
+        public void EstablecerFansPorMarketingExtra(long fansMarketing)
+        {
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            proyectoActualEnConfiguracion.fansPorMarketingManual = Math.Max(0L, fansMarketing);
+            CalcularYActualizarHypeProyecto();
+        }
+
+        /// <summary>
+        /// Calcula y actualiza en vivo fansEsperandoProyecto y porcentajeHypeProyecto
+        /// sumando las 4 fuentes (Base del Estudio, Producción, Marketing y Sinergias)
+        /// y aplicando el techo de fans de la escala actual (Indie 500K, AA 2.5M, AAA 10M).
+        /// </summary>
+        public DesgloseHypeProyecto CalcularYActualizarHypeProyecto(long fansMarketingExtra = 0L)
+        {
+            ResolverReferencias();
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            DesgloseHypeProyecto desglose = SistemaHype.CalcularHypeProyecto(
+                FansTotalesEstudio,
+                proyectoActualEnConfiguracion,
+                AnoActualJuego,
+                fansMarketingExtra);
+
+            proyectoActualEnConfiguracion.fansEsperandoProyecto = desglose.fansEsperandoFinal;
+            proyectoActualEnConfiguracion.porcentajeHypeProyecto = desglose.porcentajeHype;
+            proyectoActualEnConfiguracion.desgloseHype = desglose;
+
+            OnHypeProyectoActualizado?.Invoke(desglose);
+            return desglose;
+        }
+
+        /// <summary>
+        /// Genera ofertas de exclusividad usando el Hype y la escala real del proyecto actual.
+        /// </summary>
+        public void GenerarOfertasExclusividadParaProyectoActual(int notaUltimoJuego = 80)
+        {
+            ResolverReferencias();
+            if (exclusividadManager == null || proyectoActualEnConfiguracion == null)
+            {
+                return;
+            }
+
+            CalcularYActualizarHypeProyecto();
+            exclusividadManager.GenerarOfertasPorHype(
+                proyectoActualEnConfiguracion.fansEsperandoProyecto,
+                notaUltimoJuego,
+                AnoActualJuego,
+                proyectoActualEnConfiguracion.escalaProduccion);
+        }
+
+        /// <summary>
+        /// Al lanzar un juego bien valorado, convierte parte de los fans esperando en fans permanentes del estudio
+        /// y los sincroniza con StudioHUDController (y por tanto con GuardarPartida).
+        /// </summary>
+        public long RegistrarCrecimientoFansAlLanzar(DatosProyectoVideojuego proyectoLanzado, float calificacionFinal0a100)
+        {
+            ResolverReferencias();
+            if (proyectoLanzado == null)
+            {
+                return 0L;
+            }
+
+            long nuevosFans = SistemaHype.CalcularNuevosFansEstudioAlLanzar(
+                proyectoLanzado.fansEsperandoProyecto,
+                calificacionFinal0a100,
+                proyectoLanzado.escalaProduccion);
+
+            if (nuevosFans > 0L)
+            {
+                if (studioHudController != null)
+                {
+                    studioHudController.SumarFansEstudio(nuevosFans);
+                }
+                else
+                {
+                    fansTotalesEstudioRespaldo += nuevosFans;
+                }
+            }
+
+            return nuevosFans;
         }
 
         public bool RegistrarProyectoParaDesarrollo(out DatosProyectoVideojuego proyectoRegistrado, out string mensajeEstado)
@@ -631,6 +773,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 idProyecto = $"game_{DateTime.UtcNow.Ticks}",
                 nombreVideojuego = proyectoActualEnConfiguracion.nombreVideojuego,
+                tipoProyecto = proyectoActualEnConfiguracion.tipoProyecto,
                 idTematica = proyectoActualEnConfiguracion.idTematica,
                 nombreTematica = proyectoActualEnConfiguracion.nombreTematica,
                 idGenero = proyectoActualEnConfiguracion.idGenero,
@@ -740,6 +883,10 @@ namespace GameStudioDeals.UI.Gameplay
                 resumenLanzamiento = proyectoActualEnConfiguracion.resumenLanzamiento,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
+                fansPorMarketingManual = proyectoActualEnConfiguracion.fansPorMarketingManual,
+                fansEsperandoProyecto = proyectoActualEnConfiguracion.fansEsperandoProyecto,
+                porcentajeHypeProyecto = proyectoActualEnConfiguracion.porcentajeHypeProyecto,
+                desgloseHype = proyectoActualEnConfiguracion.desgloseHype,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
                 costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
                 costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,

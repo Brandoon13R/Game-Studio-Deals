@@ -907,8 +907,8 @@ namespace GameStudioDeals.UI.Gameplay
                 ? studioHudController.CurrentResearchPoints
                 : StudioHUDController.StartingResearchPoints;
 
-            long fans = studioHudController != null
-                ? studioHudController.CurrentFans
+            long fansTotalesEstudio = studioHudController != null
+                ? studioHudController.FansTotalesEstudio
                 : 0L;
 
             string activeProj = (studioHudController != null && studioHudController.HasActiveProject)
@@ -931,7 +931,8 @@ namespace GameStudioDeals.UI.Gameplay
                 currentMonth = month,
                 money = money,
                 researchPoints = research,
-                fans = fans,
+                fans = fansTotalesEstudio,
+                fansTotalesEstudio = fansTotalesEstudio,
                 activeProjectName = activeProj,
                 activeProjectProgress = activeProg,
                 activeDeal = "Oficina Independiente",
