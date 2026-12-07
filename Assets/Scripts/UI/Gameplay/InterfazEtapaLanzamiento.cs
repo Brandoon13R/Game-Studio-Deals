@@ -1,0 +1,1112 @@
+using System;
+using System.Collections.Generic;
+using GameStudioDeals.UI.MainMenu;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace GameStudioDeals.UI.Gameplay
+{
+    /// <summary>
+    /// Paso 6: Etapa de Lanzamiento.
+    /// Interfaz con 3 pestañas individuales conectadas a LanzamientosJuegos.cs y Exclusividad.cs:
+    /// 1. Modelo de Venta y Formato
+    /// 2. Marketing Inicial
+    /// 3. Plataforma de Lanzamiento
+    /// </summary>
+    public class InterfazEtapaLanzamiento : MonoBehaviour
+    {
+        public enum SubPestanaLanzamiento
+        {
+            ModeloVentaYFormato = 0,
+            MarketingInicial = 1,
+            PlataformaLanzamiento = 2
+        }
+
+        private class SelectorUI
+        {
+            public Image fondo;
+            public TextMeshProUGUI titulo;
+            public TextMeshProUGUI subtexto;
+            public TextMeshProUGUI valor;
+            public Button btnPrev;
+            public Image bgPrev;
+            public TextMeshProUGUI txtPrev;
+            public Button btnNext;
+            public Image bgNext;
+            public TextMeshProUGUI txtNext;
+            public bool atenuado;
+        }
+
+        private class SwitchUI
+        {
+            public Image fondo;
+            public TextMeshProUGUI titulo;
+            public TextMeshProUGUI meta;
+            public TextMeshProUGUI descripcion;
+            public Button boton;
+            public Image bgBoton;
+            public TextMeshProUGUI txtBoton;
+            public bool bloqueado;
+            public bool activo;
+        }
+
+        [Header("Referencias del Sistema")]
+        [SerializeField] private VideoJuegos logicaVideoJuegos;
+        [SerializeField] private InterfazProduccionAvanzada interfazProduccionAvanzada;
+        [SerializeField] private Exclusividad exclusividadManager;
+        [SerializeField] private MenuThemeController themeController;
+
+        private GameObject _modalRoot;
+        private CanvasGroup _modalCanvasGroup;
+        private Image _veloFondoImage;
+        private Image _panelPrincipalImage;
+        private Image _franjaSuperiorImage;
+        private Image _lineaDivisoriaHeader;
+
+        private TextMeshProUGUI _migasPanText;
+        private TextMeshProUGUI _tituloHeaderText;
+        private TextMeshProUGUI _subtituloHeaderText;
+
+        // 3 pestañas individuales superiores
+        private readonly Button[] _btnsTabSuperior = new Button[3];
+        private readonly Image[] _bgsTabSuperior = new Image[3];
+        private readonly TextMeshProUGUI[] _txtsTabSuperior = new TextMeshProUGUI[3];
+
+        private TextMeshProUGUI _avisoSeccionText;
+        private readonly GameObject[] _panelesTab = new GameObject[3];
+
+        // Pestaña 1: Modelo de Venta y Formato
+        private SelectorUI _selModeloPrecio;
+        private SelectorUI _selPrecioUSD;
+        private SelectorUI _selFormato;
+        private SwitchUI _swColeccionista;
+        private GameObject _panelExtrasColeccionista;
+        private SwitchUI _swArtbook;
+        private SwitchUI _swBandaSonoraCD;
+        private SwitchUI _swSteelbook;
+        private SwitchUI _swFigura;
+
+        // Pestaña 2: Marketing Inicial (7 campañas)
+        private readonly Dictionary<TipoCampanaMarketing, SwitchUI> _switchesMarketing = new Dictionary<TipoCampanaMarketing, SwitchUI>();
+
+        // Pestaña 3: Plataformas de Lanzamiento (7 ecosistemas)
+        private readonly Dictionary<PlataformaLanzamiento, SwitchUI> _switchesPlataformas = new Dictionary<PlataformaLanzamiento, SwitchUI>();
+
+        private readonly List<SelectorUI> _todosSelectores = new List<SelectorUI>();
+        private readonly List<SwitchUI> _todosSwitches = new List<SwitchUI>();
+
+        // Footer
+        private Button _btnAtras;
+        private Image _bgBtnAtras;
+        private TextMeshProUGUI _txtBtnAtras;
+        private TextMeshProUGUI _resumenCostoEscalaText;
+        private TextMeshProUGUI _resumenDesgloseText;
+        private Button _btnIniciarDesarrollo;
+        private Image _bgBtnIniciar;
+        private TextMeshProUGUI _txtBtnIniciar;
+
+        private SubPestanaLanzamiento _tabActual = SubPestanaLanzamiento.ModeloVentaYFormato;
+        private string _mensajeFeedback = "";
+        private TMP_FontAsset _fuenteUI;
+        private bool _uiConstruida;
+        private bool _estaAbierto;
+
+        private static readonly string[] TitulosTabs =
+        {
+            "1. MODELO DE VENTA Y FORMATO",
+            "2. MARKETING INICIAL",
+            "3. PLATAFORMA DE LANZAMIENTO"
+        };
+
+        public bool EstaAbierto => _estaAbierto;
+        public SubPestanaLanzamiento SubPestanaActual => _tabActual;
+
+        private void Awake() => ResolverReferencias();
+
+        private void OnEnable()
+        {
+            ResolverReferencias();
+            if (themeController != null) themeController.OnThemeApplied += HandleThemeApplied;
+        }
+
+        private void OnDisable()
+        {
+            if (themeController != null) themeController.OnThemeApplied -= HandleThemeApplied;
+        }
+
+        private void Update()
+        {
+            if (!_estaAbierto) return;
+
+            bool escapePressed = false;
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) escapePressed = true;
+#else
+            if (Input.GetKeyDown(KeyCode.Escape)) escapePressed = true;
+#endif
+            if (escapePressed) VolverAProduccionAvanzada();
+        }
+
+        private void ResolverReferencias()
+        {
+            if (logicaVideoJuegos == null) logicaVideoJuegos = GetComponent<VideoJuegos>() ?? FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (interfazProduccionAvanzada == null) interfazProduccionAvanzada = GetComponent<InterfazProduccionAvanzada>() ?? FindAnyObjectByType<InterfazProduccionAvanzada>(FindObjectsInactive.Include);
+            if (exclusividadManager == null) exclusividadManager = GetComponent<Exclusividad>() ?? FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
+            if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
+        }
+
+        public void AbrirEtapaLanzamiento(TMP_FontAsset fuenteReferencia = null)
+        {
+            ResolverReferencias();
+
+            if (fuenteReferencia != null) _fuenteUI = fuenteReferencia;
+            else if (_fuenteUI == null)
+            {
+                TextMeshProUGUI cualquierTmp = FindAnyObjectByType<TextMeshProUGUI>();
+                if (cualquierTmp != null) _fuenteUI = cualquierTmp.font;
+            }
+
+            if (!_uiConstruida)
+            {
+                ConstruirInterfazCompleta();
+                _uiConstruida = true;
+            }
+
+            _mensajeFeedback = "";
+            _estaAbierto = true;
+            _modalRoot.SetActive(true);
+            _modalRoot.transform.SetAsLastSibling();
+
+            _modalCanvasGroup.alpha = 1f;
+            _modalCanvasGroup.interactable = true;
+            _modalCanvasGroup.blocksRaycasts = true;
+
+            SeleccionarSubPestana((int)_tabActual);
+            RefrescarDatosYVisual();
+        }
+
+        public void CerrarEtapaLanzamiento()
+        {
+            _estaAbierto = false;
+            if (_modalCanvasGroup != null)
+            {
+                _modalCanvasGroup.alpha = 0f;
+                _modalCanvasGroup.interactable = false;
+                _modalCanvasGroup.blocksRaycasts = false;
+            }
+            if (_modalRoot != null) _modalRoot.SetActive(false);
+        }
+
+        private void VolverAProduccionAvanzada()
+        {
+            CerrarEtapaLanzamiento();
+            ResolverReferencias();
+            if (interfazProduccionAvanzada != null)
+            {
+                interfazProduccionAvanzada.AbrirProduccionAvanzada(_fuenteUI);
+            }
+        }
+
+        private void ConfirmarEIniciarDesarrollo()
+        {
+            ResolverReferencias();
+            if (logicaVideoJuegos == null)
+            {
+                CerrarEtapaLanzamiento();
+                return;
+            }
+
+            if (logicaVideoJuegos.RegistrarProyectoParaDesarrollo(out _, out string mensaje))
+            {
+                Debug.Log($"[InterfazEtapaLanzamiento] {mensaje}");
+                CerrarEtapaLanzamiento();
+            }
+        }
+
+        public void SeleccionarSubPestana(int indice)
+        {
+            _mensajeFeedback = "";
+            _tabActual = (SubPestanaLanzamiento)Mathf.Clamp(indice, 0, 2);
+            int activa = (int)_tabActual;
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (_panelesTab[i] != null) _panelesTab[i].SetActive(i == activa);
+            }
+
+            RefrescarDatosYVisual();
+        }
+
+        private void HandleThemeApplied(MenuColorTheme theme, int index)
+        {
+            if (_uiConstruida) AplicarTemaVisual();
+        }
+
+        // =====================================================================
+        // ACCIONES DE USUARIO
+        // =====================================================================
+
+        private void CambiarModeloPrecio(int delta)
+        {
+            var proy = logicaVideoJuegos?.ProyectoActualEnConfiguracion;
+            if (proy?.lanzamiento == null) return;
+
+            int nuevo = Mathf.Clamp((int)proy.lanzamiento.modeloPrecio + delta, 0, 1);
+            if ((ModeloPrecioJuego)nuevo == ModeloPrecioJuego.FreeToPlay &&
+                !LanzamientosJuegos.PermiteFreeToPlay(proy.juegoComoServicio))
+            {
+                _mensajeFeedback = "Free-to-Play solo se habilita si activaste 'Juego como Servicio' en la Pestaña 5.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedback = "";
+            proy.lanzamiento.modeloPrecio = (ModeloPrecioJuego)nuevo;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarPrecioVenta(int delta)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || l.modeloPrecio == ModeloPrecioJuego.FreeToPlay) return;
+            _mensajeFeedback = "";
+            int maxPrecio = LanzamientosJuegos.ObtenerPrecioMaximoPorAno(logicaVideoJuegos.AnoActualJuego);
+            l.precioVentaUSD = Mathf.Clamp(l.precioVentaUSD + (delta * LanzamientosJuegos.PasoPrecioUSD), LanzamientosJuegos.PrecioMinimoUSD, maxPrecio);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarFormatoDistribucion(int delta)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || logicaVideoJuegos == null) return;
+
+            int nuevo = Mathf.Clamp((int)l.formatoDistribucion + delta, 0, 2);
+            FormatoDistribucionJuego fmt = (FormatoDistribucionJuego)nuevo;
+            if (!LanzamientosJuegos.EstaDisponibleFormato(fmt, logicaVideoJuegos.AnoActualJuego))
+            {
+                _mensajeFeedback = $"El formato digital se desbloquea en el año {LanzamientosJuegos.AnoFormatoDigital} (Xbox Live Arcade / Steam).";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedback = "";
+            l.formatoDistribucion = fmt;
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleColeccionista()
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null) return;
+            _mensajeFeedback = "";
+            l.activarEdicionColeccionista = !l.activarEdicionColeccionista;
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleExtraColeccionista(Action<DatosLanzamientoProyecto> accion)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || !l.activarEdicionColeccionista) return;
+            _mensajeFeedback = "";
+            accion?.Invoke(l);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleCampanaMarketing(TipoCampanaMarketing tipo)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || logicaVideoJuegos == null) return;
+
+            if (!LanzamientosJuegos.EstaDisponibleCampana(tipo, logicaVideoJuegos.AnoActualJuego))
+            {
+                var def = LanzamientosJuegos.ObtenerDefinicionMarketing(tipo);
+                _mensajeFeedback = $"{def.nombre} estará disponible en el año {def.anoDesbloqueo}.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedback = "";
+            l.EstablecerCampanaActiva(tipo, !l.EstaCampanaActiva(tipo));
+            RefrescarDatosYVisual();
+        }
+
+        private void TogglePlataforma(PlataformaLanzamiento plat)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || logicaVideoJuegos == null) return;
+
+            if (LanzamientosJuegos.ObtenerPlataformaExclusivaActiva(exclusividadManager, out PlataformaLanzamiento platExcl, out string emp))
+            {
+                _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en {LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(platExcl, logicaVideoJuegos.AnoActualJuego)}.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            if (!LanzamientosJuegos.EstaDisponiblePlataforma(plat, logicaVideoJuegos.AnoActualJuego))
+            {
+                var def = LanzamientosJuegos.ObtenerDefinicionPlataforma(plat);
+                _mensajeFeedback = $"{def.nombreBase} se desbloquea en el año {def.anoDesbloqueo}.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            bool estabaActiva = l.EstaPlataformaActiva(plat);
+            if (estabaActiva && l.ContarPlataformasActivas() <= 1)
+            {
+                _mensajeFeedback = "Debes mantener al menos 1 plataforma de lanzamiento activa.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedback = "";
+            l.EstablecerPlataformaActiva(plat, !estabaActiva);
+            RefrescarDatosYVisual();
+        }
+
+        // =====================================================================
+        // CONSTRUCCIÓN DE LA INTERFAZ (3 PESTAÑAS INDIVIDUALES, 2 COLUMNAS)
+        // =====================================================================
+
+        private void ConstruirInterfazCompleta()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ?? FindAnyObjectByType<Canvas>();
+            Transform parentCanvas = canvas != null ? canvas.transform : transform;
+
+            _modalRoot = new GameObject("PanelEtapaLanzamientoModal", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            _modalRoot.transform.SetParent(parentCanvas, false);
+            EstirarRect(_modalRoot.GetComponent<RectTransform>());
+            _modalCanvasGroup = _modalRoot.GetComponent<CanvasGroup>();
+            _veloFondoImage = _modalRoot.GetComponent<Image>();
+            _veloFondoImage.raycastTarget = true;
+
+            GameObject panel = new GameObject("VentanaEtapaLanzamiento", typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(_modalRoot.transform, false);
+            RectTransform panelRect = panel.GetComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.sizeDelta = new Vector2(1080f, 650f);
+            panelRect.anchoredPosition = Vector2.zero;
+            _panelPrincipalImage = panel.GetComponent<Image>();
+
+            GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
+            franja.transform.SetParent(panel.transform, false);
+            RectTransform franjaRect = franja.GetComponent<RectTransform>();
+            franjaRect.anchorMin = new Vector2(0f, 1f);
+            franjaRect.anchorMax = new Vector2(1f, 1f);
+            franjaRect.pivot = new Vector2(0.5f, 1f);
+            franjaRect.sizeDelta = new Vector2(0f, 5f);
+            franjaRect.anchoredPosition = Vector2.zero;
+            _franjaSuperiorImage = franja.GetComponent<Image>();
+            _franjaSuperiorImage.raycastTarget = false;
+
+            GameObject layoutObj = new GameObject("LayoutPrincipal", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            layoutObj.transform.SetParent(panel.transform, false);
+            EstirarRect(layoutObj.GetComponent<RectTransform>(), 28f, 20f, 28f, 20f);
+
+            VerticalLayoutGroup mainVlg = layoutObj.GetComponent<VerticalLayoutGroup>();
+            mainVlg.spacing = 12f;
+            mainVlg.childControlWidth = true;
+            mainVlg.childControlHeight = true;
+            mainVlg.childForceExpandWidth = true;
+            mainVlg.childForceExpandHeight = false;
+
+            // Encabezado
+            GameObject header = new GameObject("Encabezado", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            header.transform.SetParent(layoutObj.transform, false);
+            header.GetComponent<LayoutElement>().preferredHeight = 66f;
+            VerticalLayoutGroup headerVlg = header.GetComponent<VerticalLayoutGroup>();
+            headerVlg.spacing = 2f;
+            headerVlg.childControlWidth = true;
+            headerVlg.childControlHeight = true;
+
+            _migasPanText = CrearTexto(header.transform, "MigasPan", "PASO 6 • ETAPA DE LANZAMIENTO", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _tituloHeaderText = CrearTexto(header.transform, "Titulo", "Configura la Estrategia de Lanzamiento", 23f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _subtituloHeaderText = CrearTexto(header.transform, "Subtitulo", "", 13f, FontStyles.Normal, TextAlignmentOptions.Left);
+
+            GameObject divider = new GameObject("LineaDivisoria", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            divider.transform.SetParent(layoutObj.transform, false);
+            divider.GetComponent<LayoutElement>().preferredHeight = 2f;
+            _lineaDivisoriaHeader = divider.GetComponent<Image>();
+            _lineaDivisoriaHeader.raycastTarget = false;
+
+            // Barra superior: 3 pestañas individuales
+            GameObject tabsBar = new GameObject("BarraPestanasLanzamiento", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            tabsBar.transform.SetParent(layoutObj.transform, false);
+            tabsBar.GetComponent<LayoutElement>().preferredHeight = 42f;
+            HorizontalLayoutGroup tabsHlg = tabsBar.GetComponent<HorizontalLayoutGroup>();
+            tabsHlg.spacing = 10f;
+            tabsHlg.childControlWidth = true;
+            tabsHlg.childControlHeight = true;
+            tabsHlg.childForceExpandWidth = true;
+            tabsHlg.childForceExpandHeight = true;
+
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                CrearBoton(tabsBar.transform, $"TabLanzamiento_{i + 1}", TitulosTabs[i], 12f, FontStyles.Bold,
+                    out _btnsTabSuperior[i], out _bgsTabSuperior[i], out _txtsTabSuperior[i]);
+                _txtsTabSuperior[i].enableAutoSizing = true;
+                _txtsTabSuperior[i].fontSizeMin = 9.5f;
+                _txtsTabSuperior[i].fontSizeMax = 12.5f;
+                _btnsTabSuperior[i].onClick.AddListener(() => SeleccionarSubPestana(idx));
+            }
+
+            // Área central a ancho completo
+            GameObject columnaContenido = new GameObject("ColumnaContenido", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            columnaContenido.transform.SetParent(layoutObj.transform, false);
+            LayoutElement areaLe = columnaContenido.GetComponent<LayoutElement>();
+            areaLe.flexibleHeight = 1f;
+            areaLe.minHeight = 360f;
+            VerticalLayoutGroup derVlg = columnaContenido.GetComponent<VerticalLayoutGroup>();
+            derVlg.spacing = 8f;
+            derVlg.childControlWidth = true;
+            derVlg.childControlHeight = true;
+            derVlg.childForceExpandWidth = true;
+            derVlg.childForceExpandHeight = false;
+
+            _avisoSeccionText = CrearTexto(columnaContenido.transform, "AvisoSeccion", "", 12f, FontStyles.Italic, TextAlignmentOptions.Left);
+            _avisoSeccionText.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
+
+            GameObject contenedorPestanas = new GameObject("ContenedorPestanas", typeof(RectTransform), typeof(LayoutElement));
+            contenedorPestanas.transform.SetParent(columnaContenido.transform, false);
+            contenedorPestanas.GetComponent<LayoutElement>().flexibleHeight = 1f;
+
+            ConstruirPestana1ModeloVenta(contenedorPestanas.transform);
+            ConstruirPestana2Marketing(contenedorPestanas.transform);
+            ConstruirPestana3Plataformas(contenedorPestanas.transform);
+
+            // Footer
+            GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            footer.transform.SetParent(layoutObj.transform, false);
+            footer.GetComponent<LayoutElement>().preferredHeight = 52f;
+            HorizontalLayoutGroup footerHlg = footer.GetComponent<HorizontalLayoutGroup>();
+            footerHlg.spacing = 16f;
+            footerHlg.childAlignment = TextAnchor.MiddleCenter;
+            footerHlg.childControlWidth = true;
+            footerHlg.childControlHeight = true;
+            footerHlg.childForceExpandWidth = false;
+            footerHlg.childForceExpandHeight = true;
+
+            CrearBoton(footer.transform, "BtnAtras", "<  ATRÁS", 14f, FontStyles.Bold,
+                out _btnAtras, out _bgBtnAtras, out _txtBtnAtras);
+            _btnAtras.gameObject.AddComponent<LayoutElement>().preferredWidth = 150f;
+            _btnAtras.onClick.AddListener(VolverAProduccionAvanzada);
+
+            GameObject resumenCentro = new GameObject("ResumenCentro", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            resumenCentro.transform.SetParent(footer.transform, false);
+            resumenCentro.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            VerticalLayoutGroup resVlg = resumenCentro.GetComponent<VerticalLayoutGroup>();
+            resVlg.spacing = 2f;
+            resVlg.childAlignment = TextAnchor.MiddleCenter;
+            resVlg.childControlWidth = true;
+            resVlg.childControlHeight = true;
+
+            _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD", 16f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _resumenDesgloseText = CrearTexto(resumenCentro.transform, "Desglose", "", 11f, FontStyles.Normal, TextAlignmentOptions.Center);
+            _resumenDesgloseText.enableAutoSizing = true;
+            _resumenDesgloseText.fontSizeMin = 9f;
+            _resumenDesgloseText.fontSizeMax = 11.5f;
+
+            CrearBoton(footer.transform, "BtnIniciarDesarrollo", "INICIAR DESARROLLO  >", 14f, FontStyles.Bold,
+                out _btnIniciarDesarrollo, out _bgBtnIniciar, out _txtBtnIniciar);
+            _btnIniciarDesarrollo.gameObject.AddComponent<LayoutElement>().preferredWidth = 230f;
+            _btnIniciarDesarrollo.onClick.AddListener(ConfirmarEIniciarDesarrollo);
+        }
+
+        private void ConstruirPestana1ModeloVenta(Transform parent)
+        {
+            GameObject p1 = CrearContenedorVertical(parent, "Lanzamiento_Tab1_ModeloVenta", 8f);
+            _panelesTab[0] = p1;
+
+            // Fila 1: Modelo de Precio | Precio de Lanzamiento (USD)
+            Transform r1 = CrearFilaDosColumnas(p1.transform, "Fila_Venta_R1");
+            _selModeloPrecio = CrearTarjetaSelector(r1, "Modelo de Precio",
+                "Premium de pago o Free-to-Play (requiere Juego como Servicio en Pestaña 5).",
+                96f, () => CambiarModeloPrecio(-1), () => CambiarModeloPrecio(1));
+            _selPrecioUSD = CrearTarjetaSelector(r1, "Precio de Lanzamiento (USD)",
+                "Tope histórico realista: $50 (2000), $60 (2005) y $70 (2020+).",
+                96f, () => CambiarPrecioVenta(-1), () => CambiarPrecioVenta(1));
+
+            // Fila 2: Formato de Distribución | Edición Coleccionista
+            Transform r2 = CrearFilaDosColumnas(p1.transform, "Fila_Venta_R2");
+            _selFormato = CrearTarjetaSelector(r2, "Formato de Distribución",
+                "Físico desde 2000 (costo por copia). Digital desde 2005 (Steam / XBLA, mejor margen).",
+                96f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
+            _swColeccionista = CrearTarjetaSwitch(r2, "Edición Coleccionista", "+$150K base",
+                "Suma producción inicial pero eleva mucho las ganancias de tus fans el primer mes.",
+                96f, ToggleColeccionista);
+
+            // Fila 3: Extras Coleccionables (2x2 visible solo cuando Edición Coleccionista está activa)
+            _panelExtrasColeccionista = new GameObject("ExtrasColeccionista", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            _panelExtrasColeccionista.transform.SetParent(p1.transform, false);
+            VerticalLayoutGroup exVlg = _panelExtrasColeccionista.GetComponent<VerticalLayoutGroup>();
+            exVlg.spacing = 6f;
+            exVlg.childControlWidth = true;
+            exVlg.childControlHeight = true;
+            exVlg.childForceExpandWidth = true;
+            exVlg.childForceExpandHeight = false;
+
+            Transform ex1 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_1");
+            _swArtbook = CrearTarjetaSwitchCompacta(ex1, "Extra: Artbook Impreso", "+$45K • +1s", () => ToggleExtraColeccionista(d => d.extraArtbook = !d.extraArtbook));
+            _swBandaSonoraCD = CrearTarjetaSwitchCompacta(ex1, "Extra: Banda Sonora Física (CD)", "+$35K", () => ToggleExtraColeccionista(d => d.extraBandaSonoraCD = !d.extraBandaSonoraCD));
+
+            Transform ex2 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_2");
+            _swSteelbook = CrearTarjetaSwitchCompacta(ex2, "Extra: Caja Steelbook", "+$60K", () => ToggleExtraColeccionista(d => d.extraSteelbook = !d.extraSteelbook));
+            _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura de Colección", "+$140K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
+        }
+
+        private void ConstruirPestana2Marketing(Transform parent)
+        {
+            GameObject p2 = CrearContenedorVertical(parent, "Lanzamiento_Tab2_Marketing", 6f);
+            _panelesTab[1] = p2;
+            _switchesMarketing.Clear();
+
+            DefinicionCampanaMarketing[] cat = LanzamientosJuegos.CatalogoMarketing;
+            for (int i = 0; i < cat.Length; i += 2)
+            {
+                Transform row = CrearFilaDosColumnas(p2.transform, $"Fila_Mkt_{i / 2}");
+
+                DefinicionCampanaMarketing c1 = cat[i];
+                string meta1 = $"Año {c1.anoDesbloqueo} • {c1.nivelCostoEtiqueta} (+{IdiomaDoblajeJuegos.FormatearCostoCorto(c1.costoUSD)})";
+                TipoCampanaMarketing t1 = c1.tipo;
+                _switchesMarketing[t1] = CrearTarjetaSwitch(row, c1.nombre, meta1, c1.descripcion, 76f, () => ToggleCampanaMarketing(t1));
+
+                if (i + 1 < cat.Length)
+                {
+                    DefinicionCampanaMarketing c2 = cat[i + 1];
+                    string meta2 = $"Año {c2.anoDesbloqueo} • {c2.nivelCostoEtiqueta} (+{IdiomaDoblajeJuegos.FormatearCostoCorto(c2.costoUSD)})";
+                    TipoCampanaMarketing t2 = c2.tipo;
+                    _switchesMarketing[t2] = CrearTarjetaSwitch(row, c2.nombre, meta2, c2.descripcion, 76f, () => ToggleCampanaMarketing(t2));
+                }
+                else
+                {
+                    CrearEspaciadorColumna(row, 76f);
+                }
+            }
+        }
+
+        private void ConstruirPestana3Plataformas(Transform parent)
+        {
+            GameObject p3 = CrearContenedorVertical(parent, "Lanzamiento_Tab3_Plataformas", 6f);
+            _panelesTab[2] = p3;
+            _switchesPlataformas.Clear();
+
+            DefinicionPlataforma[] cat = LanzamientosJuegos.CatalogoPlataformas;
+            for (int i = 0; i < cat.Length; i += 2)
+            {
+                Transform row = CrearFilaDosColumnas(p3.transform, $"Fila_Plat_{i / 2}");
+
+                DefinicionPlataforma pl1 = cat[i];
+                PlataformaLanzamiento pEnum1 = pl1.plataforma;
+                _switchesPlataformas[pEnum1] = CrearTarjetaSwitch(row, pl1.nombreBase, "", "", 76f, () => TogglePlataforma(pEnum1));
+
+                if (i + 1 < cat.Length)
+                {
+                    DefinicionPlataforma pl2 = cat[i + 1];
+                    PlataformaLanzamiento pEnum2 = pl2.plataforma;
+                    _switchesPlataformas[pEnum2] = CrearTarjetaSwitch(row, pl2.nombreBase, "", "", 76f, () => TogglePlataforma(pEnum2));
+                }
+                else
+                {
+                    CrearEspaciadorColumna(row, 76f);
+                }
+            }
+        }
+
+        // =====================================================================
+        // REFRESCO DE DATOS Y TEMA VISUAL
+        // =====================================================================
+
+        private void RefrescarDatosYVisual()
+        {
+            if (!_uiConstruida || logicaVideoJuegos == null) return;
+
+            var datos = logicaVideoJuegos.SincronizarDatosProyectoEnConfiguracion();
+            var l = datos.lanzamiento ?? new DatosLanzamientoProyecto();
+            var res = datos.resumenLanzamiento;
+            int ano = logicaVideoJuegos.AnoActualJuego;
+
+            _subtituloHeaderText.text = $"{datos.nombreVideojuego}  •  {datos.nombreTematica}  •  {datos.nombreGenero}  •  {datos.nombreDimension}  •  Clasif: {datos.etiquetaClasificacionUI}";
+
+            // Aviso dinámico superior
+            if (!string.IsNullOrEmpty(_mensajeFeedback))
+            {
+                _avisoSeccionText.text = _mensajeFeedback;
+            }
+            else if (_tabActual == SubPestanaLanzamiento.ModeloVentaYFormato)
+            {
+                string colTxt = l.activarEdicionColeccionista ? $" • Coleccionista: +{res.bonoGananciasFansPrimerMesPorcentaje:0}% fans 1er mes" : "";
+                _avisoSeccionText.text = $"Año {ano} • Tope precio: ${res.precioMaximoAnoUSD} USD • Fabricación: ${res.costoFabricacionPorCopiaUSD:0.#}/copia • Margen digital: +{res.bonoMargenDigitalPorcentaje:0}%{colTxt}.";
+            }
+            else if (_tabActual == SubPestanaLanzamiento.MarketingInicial)
+            {
+                _avisoSeccionText.text = $"Año {ano} • Campañas activas: {l.ContarCampanasActivas()}/7 • Bono Hype Marketing: +{res.bonoHypeMarketingPorcentaje:0}% • Confianza: +{res.bonoConfianzaVentas:0}.";
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(res.empresaExclusivaActiva))
+                {
+                    _avisoSeccionText.text = $"Contrato de Exclusividad activo con {res.empresaExclusivaActiva}: lanzamiento exclusivo (sin costo de licencia) • Mercado x{res.multiplicadorMercadoTotal:0.00}.";
+                }
+                else
+                {
+                    _avisoSeccionText.text = $"Año {ano} • Plataformas activas: {res.plataformasActivas} • Multiplicador de mercado potencial: x{res.multiplicadorMercadoTotal:0.00}.";
+                }
+            }
+
+            // Pestaña 1: Modelo de Venta y Formato
+            bool permiteF2P = LanzamientosJuegos.PermiteFreeToPlay(datos.juegoComoServicio);
+            _selModeloPrecio.valor.text = LanzamientosJuegos.FormatearModeloPrecio(l.modeloPrecio);
+            _selModeloPrecio.btnPrev.interactable = (int)l.modeloPrecio > 0;
+            _selModeloPrecio.btnNext.interactable = (int)l.modeloPrecio < 1;
+            _selModeloPrecio.subtexto.text = permiteF2P
+                ? "Juego como Servicio activo: puedes elegir Pago Premium o Free-to-Play."
+                : "Free-to-Play bloqueado (requiere activar Juego como Servicio en Pestaña 5).";
+
+            bool esF2P = l.modeloPrecio == ModeloPrecioJuego.FreeToPlay;
+            _selPrecioUSD.atenuado = esF2P;
+            _selPrecioUSD.valor.text = esF2P ? "$0 USD (Free-to-Play)" : $"${l.precioVentaUSD} USD";
+            _selPrecioUSD.btnPrev.interactable = !esF2P && l.precioVentaUSD > LanzamientosJuegos.PrecioMinimoUSD;
+            _selPrecioUSD.btnNext.interactable = !esF2P && l.precioVentaUSD < res.precioMaximoAnoUSD;
+            _selPrecioUSD.subtexto.text = $"Rango permitido en {ano}: ${LanzamientosJuegos.PrecioMinimoUSD} a ${res.precioMaximoAnoUSD} USD.";
+
+            _selFormato.valor.text = LanzamientosJuegos.FormatearFormatoDistribucion(l.formatoDistribucion);
+            _selFormato.btnPrev.interactable = (int)l.formatoDistribucion > 0;
+            _selFormato.btnNext.interactable = (int)l.formatoDistribucion < 2;
+            _selFormato.subtexto.text = ano >= LanzamientosJuegos.AnoFormatoDigital
+                ? "Formato Digital disponible (Steam / XBLA / PS Store): elimina costo físico."
+                : $"Formato Digital disponible a partir del año {LanzamientosJuegos.AnoFormatoDigital}.";
+
+            _swColeccionista.activo = l.activarEdicionColeccionista;
+            _swColeccionista.bloqueado = false;
+            _swColeccionista.txtBoton.text = l.activarEdicionColeccionista ? "ACTIVADO (+$150K)" : "DESACTIVADO";
+
+            if (_panelExtrasColeccionista != null)
+            {
+                _panelExtrasColeccionista.SetActive(l.activarEdicionColeccionista);
+            }
+            ActualizarSwitchSimple(_swArtbook, l.extraArtbook);
+            ActualizarSwitchSimple(_swBandaSonoraCD, l.extraBandaSonoraCD);
+            ActualizarSwitchSimple(_swSteelbook, l.extraSteelbook);
+            ActualizarSwitchSimple(_swFigura, l.extraFiguraColeccion);
+
+            // Pestaña 2: Marketing Inicial
+            foreach (var def in LanzamientosJuegos.CatalogoMarketing)
+            {
+                if (!_switchesMarketing.TryGetValue(def.tipo, out SwitchUI sw)) continue;
+                bool disp = ano >= def.anoDesbloqueo;
+                sw.bloqueado = !disp;
+                sw.activo = disp && l.EstaCampanaActiva(def.tipo);
+                sw.boton.interactable = disp;
+                sw.txtBoton.text = !disp
+                    ? $"DISPONIBLE EN {def.anoDesbloqueo}"
+                    : (sw.activo ? "ACTIVADO" : "DESACTIVADO");
+            }
+
+            // Pestaña 3: Plataformas de Lanzamiento (conectado a Exclusividad.cs)
+            bool tieneExcl = LanzamientosJuegos.ObtenerPlataformaExclusivaActiva(exclusividadManager, out PlataformaLanzamiento platExcl, out string empExcl);
+            foreach (var def in LanzamientosJuegos.CatalogoPlataformas)
+            {
+                if (!_switchesPlataformas.TryGetValue(def.plataforma, out SwitchUI sw)) continue;
+
+                sw.titulo.text = LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(def.plataforma, ano);
+                string costoLabel = def.plataforma == PlataformaLanzamiento.PC
+                    ? "Sin licencia"
+                    : $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoLicenciaYPorteoUSD)} • +{def.semanasExtraPorteo}s";
+                sw.meta.text = $"Año {def.anoDesbloqueo} • {costoLabel}";
+                sw.descripcion.text = def.plataforma == PlataformaLanzamiento.PC
+                    ? $"Ecosistema abierto sin costo de licencia de consola. Mercado potencial: x{def.multiplicadorMercado:0.00}."
+                    : $"Porteo + licencia de plataforma. Multiplica mercado potencial en +x{def.multiplicadorMercado:0.00}.";
+
+                if (tieneExcl)
+                {
+                    bool esLaExclusiva = def.plataforma == platExcl;
+                    sw.bloqueado = !esLaExclusiva;
+                    sw.activo = esLaExclusiva;
+                    sw.boton.interactable = false;
+                    sw.txtBoton.text = esLaExclusiva ? $"EXCLUSIVA ({empExcl.ToUpperInvariant()})" : "BLOQUEADA POR EXCLUSIVIDAD";
+                }
+                else
+                {
+                    bool disp = ano >= def.anoDesbloqueo;
+                    sw.bloqueado = !disp;
+                    sw.activo = disp && l.EstaPlataformaActiva(def.plataforma);
+                    sw.boton.interactable = disp;
+                    sw.txtBoton.text = !disp
+                        ? $"DISPONIBLE EN {def.anoDesbloqueo}"
+                        : (sw.activo ? "ACTIVADO" : "DESACTIVADO");
+                }
+            }
+
+            // Footer
+            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
+            _resumenDesgloseText.text =
+                $"Producción: +${(datos.costoTotalEstimadoUSD - datos.costoLanzamientoUSD):N0} | Lanzamiento (Mkt/Plat/Ed.): +${datos.costoLanzamientoUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
+
+            bool puedeIniciar = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
+            if (_btnIniciarDesarrollo != null) _btnIniciarDesarrollo.interactable = puedeIniciar;
+
+            if (_panelesTab[0] != null && _panelesTab[0].activeInHierarchy)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesTab[0].GetComponent<RectTransform>());
+
+            AplicarTemaVisual();
+        }
+
+        private static void ActualizarSwitchSimple(SwitchUI sw, bool activo)
+        {
+            if (sw == null) return;
+            sw.bloqueado = false;
+            sw.activo = activo;
+            sw.txtBoton.text = activo ? "ACTIVADO" : "DESACTIVADO";
+        }
+
+        private void AplicarTemaVisual()
+        {
+            if (!_uiConstruida) return;
+
+            MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
+            GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
+
+            _veloFondoImage.color = p.backdropVeilColor;
+            _panelPrincipalImage.color = p.modalPanelBackground;
+            _franjaSuperiorImage.color = p.topAccentStripColor;
+            _lineaDivisoriaHeader.color = p.headerDividerColor;
+
+            _migasPanText.color = p.breadcrumbStepColor;
+            _tituloHeaderText.color = p.headerTitleColor;
+            _subtituloHeaderText.color = p.headerSubtitleColor;
+            _avisoSeccionText.color = p.topAccentStripColor;
+
+            int activa = (int)_tabActual;
+            for (int i = 0; i < 3; i++)
+            {
+                bool esActiva = i == activa;
+                EstiloBoton(_btnsTabSuperior[i], _bgsTabSuperior[i], _txtsTabSuperior[i],
+                    esActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                    esActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                    p.cardUnlockedPressedBg,
+                    esActiva ? p.paginationActiveText : p.paginationInactiveText);
+            }
+
+            for (int i = 0; i < _todosSelectores.Count; i++)
+            {
+                SelectorUI s = _todosSelectores[i];
+                s.fondo.color = s.atenuado ? p.cardLockedBg : p.cardUnlockedBg;
+                s.titulo.color = s.atenuado ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                s.subtexto.color = p.cardUnlockedDescText;
+                s.valor.color = s.atenuado ? p.cardUnlockedDescText : p.topAccentStripColor;
+                EstiloBoton(s.btnPrev, s.bgPrev, s.txtPrev, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+                EstiloBoton(s.btnNext, s.bgNext, s.txtNext, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            }
+
+            for (int i = 0; i < _todosSwitches.Count; i++)
+            {
+                SwitchUI sw = _todosSwitches[i];
+                sw.fondo.color = sw.bloqueado ? p.cardLockedBg : p.cardUnlockedBg;
+                sw.titulo.color = sw.bloqueado ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                if (sw.meta != null) sw.meta.color = sw.bloqueado ? p.cardUnlockedDescText : p.topAccentStripColor;
+                if (sw.descripcion != null) sw.descripcion.color = p.cardUnlockedDescText;
+
+                if (sw.bloqueado)
+                {
+                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                }
+                else
+                {
+                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton,
+                        sw.activo ? p.paginationActiveBg : p.cardLockedBg,
+                        sw.activo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
+                        p.cardUnlockedPressedBg,
+                        sw.activo ? p.paginationActiveText : p.cardUnlockedDescText);
+                }
+            }
+
+            _resumenCostoEscalaText.color = p.topAccentStripColor;
+            _resumenDesgloseText.color = p.headerSubtitleColor;
+            EstiloBoton(_btnAtras, _bgBtnAtras, _txtBtnAtras, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            EstiloBoton(_btnIniciarDesarrollo, _bgBtnIniciar, _txtBtnIniciar, p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+        }
+
+        // =====================================================================
+        // HELPERS UI (2 COLUMNAS 50/50)
+        // =====================================================================
+
+        private static GameObject CrearContenedorVertical(Transform parent, string nombre, float spacing)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup));
+            obj.transform.SetParent(parent, false);
+            EstirarRect(obj.GetComponent<RectTransform>());
+            VerticalLayoutGroup vlg = obj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = spacing;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            return obj;
+        }
+
+        private static Transform CrearFilaDosColumnas(Transform parent, string nombre)
+        {
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            row.transform.SetParent(parent, false);
+            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.UpperCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = false;
+            return row.transform;
+        }
+
+        private static void CrearEspaciadorColumna(Transform parent, float altura)
+        {
+            GameObject sp = new GameObject("EspaciadorColDer", typeof(RectTransform), typeof(LayoutElement));
+            sp.transform.SetParent(parent, false);
+            LayoutElement le = sp.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = altura;
+        }
+
+        private SelectorUI CrearTarjetaSelector(Transform parent, string titulo, string subtexto, float altura, Action onPrev, Action onNext)
+        {
+            GameObject card = new GameObject($"Sel_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = altura;
+            le.minHeight = altura;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 6, 6);
+            vlg.spacing = 3f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 19f;
+
+            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 10f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblSub.textWrappingMode = TextWrappingModes.Normal;
+            lblSub.overflowMode = TextOverflowModes.Ellipsis;
+            lblSub.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+            GameObject selRow = new GameObject("FilaSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            selRow.transform.SetParent(card.transform, false);
+            selRow.GetComponent<LayoutElement>().preferredHeight = 28f;
+            HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            CrearBoton(selRow.transform, "BtnPrev", "<", 13.5f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 36f;
+            bPrev.onClick.AddListener(() => onPrev?.Invoke());
+
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            lblVal.enableAutoSizing = true;
+            lblVal.fontSizeMin = 9.5f;
+            lblVal.fontSizeMax = 12.5f;
+            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CrearBoton(selRow.transform, "BtnNext", ">", 13.5f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 36f;
+            bNext.onClick.AddListener(() => onNext?.Invoke());
+
+            var ui = new SelectorUI
+            {
+                fondo = card.GetComponent<Image>(),
+                titulo = lblTit,
+                subtexto = lblSub,
+                valor = lblVal,
+                btnPrev = bPrev,
+                bgPrev = bgP,
+                txtPrev = tP,
+                btnNext = bNext,
+                bgNext = bgN,
+                txtNext = tN
+            };
+            _todosSelectores.Add(ui);
+            return ui;
+        }
+
+        private SwitchUI CrearTarjetaSwitch(Transform parent, string titulo, string meta, string desc, float altura, Action onClick)
+        {
+            GameObject card = new GameObject($"Sw_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = altura;
+            le.minHeight = altura;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 5, 5);
+            vlg.spacing = 2f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject topRow = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            topRow.transform.SetParent(card.transform, false);
+            topRow.GetComponent<LayoutElement>().preferredHeight = 18f;
+            HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
+            topHlg.spacing = 6f;
+            topHlg.childAlignment = TextAnchor.MiddleLeft;
+            topHlg.childControlWidth = true;
+            topHlg.childControlHeight = true;
+            topHlg.childForceExpandWidth = false;
+            topHlg.childForceExpandHeight = true;
+
+            TextMeshProUGUI lblTit = CrearTexto(topRow.transform, "Titulo", titulo, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.enableAutoSizing = true;
+            lblTit.fontSizeMin = 9.5f;
+            lblTit.fontSizeMax = 12.5f;
+            lblTit.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            TextMeshProUGUI lblMeta = CrearTexto(topRow.transform, "Meta", meta, 9.8f, FontStyles.Bold, TextAlignmentOptions.Right);
+            LayoutElement metaLe = lblMeta.gameObject.AddComponent<LayoutElement>();
+            metaLe.preferredWidth = 176f;
+            metaLe.minWidth = 120f;
+
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblDesc.textWrappingMode = TextWrappingModes.Normal;
+            lblDesc.overflowMode = TextOverflowModes.Ellipsis;
+            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = altura > 80f ? 26f : 20f;
+
+            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 11.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
+            btn.gameObject.AddComponent<LayoutElement>().preferredHeight = altura > 80f ? 28f : 22f;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var sw = new SwitchUI
+            {
+                fondo = card.GetComponent<Image>(),
+                titulo = lblTit,
+                meta = lblMeta,
+                descripcion = lblDesc,
+                boton = btn,
+                bgBoton = bg,
+                txtBoton = txt
+            };
+            _todosSwitches.Add(sw);
+            return sw;
+        }
+
+        private SwitchUI CrearTarjetaSwitchCompacta(Transform parent, string titulo, string meta, Action onClick)
+        {
+            GameObject card = new GameObject($"Extra_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 50f;
+            le.minHeight = 50f;
+
+            HorizontalLayoutGroup hlg = card.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(14, 12, 8, 8);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 12f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.enableAutoSizing = true;
+            lblTit.fontSizeMin = 9.5f;
+            lblTit.fontSizeMax = 12f;
+            lblTit.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            TextMeshProUGUI lblMeta = CrearTexto(card.transform, "Meta", meta, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
+            lblMeta.gameObject.AddComponent<LayoutElement>().preferredWidth = 82f;
+
+            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 11f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
+            btn.gameObject.AddComponent<LayoutElement>().preferredWidth = 122f;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var sw = new SwitchUI
+            {
+                fondo = card.GetComponent<Image>(),
+                titulo = lblTit,
+                meta = lblMeta,
+                boton = btn,
+                bgBoton = bg,
+                txtBoton = txt
+            };
+            _todosSwitches.Add(sw);
+            return sw;
+        }
+
+        private TextMeshProUGUI CrearTexto(Transform parent, string nombre, string contenido, float tamano, FontStyles estilo, TextAlignmentOptions alineacion)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
+            obj.transform.SetParent(parent, false);
+            TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+            if (_fuenteUI != null) tmp.font = _fuenteUI;
+            tmp.text = contenido;
+            tmp.fontSize = tamano;
+            tmp.fontStyle = estilo;
+            tmp.alignment = alineacion;
+            tmp.raycastTarget = false;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            return tmp;
+        }
+
+        private void CrearBoton(Transform parent, string nombre, string texto, float tamano, FontStyles estilo, out Button btn, out Image bg, out TextMeshProUGUI lbl)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(parent, false);
+            bg = obj.GetComponent<Image>();
+            btn = obj.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            lbl = CrearTexto(obj.transform, "Texto", texto, tamano, estilo, TextAlignmentOptions.Center);
+            EstirarRect(lbl.rectTransform, 6f, 2f, 6f, 2f);
+        }
+
+        private static void EstiloBoton(Button btn, Image bg, TextMeshProUGUI lbl, Color normal, Color hover, Color pressed, Color textCol)
+        {
+            if (bg != null) bg.color = Color.white;
+            if (btn != null)
+            {
+                ColorBlock cb = btn.colors;
+                cb.normalColor = normal;
+                cb.highlightedColor = hover;
+                cb.pressedColor = pressed;
+                cb.selectedColor = normal;
+                cb.disabledColor = normal;
+                cb.colorMultiplier = 1f;
+                cb.fadeDuration = 0.08f;
+                btn.colors = cb;
+            }
+            if (lbl != null) lbl.color = textCol;
+        }
+
+        private static void EstirarRect(RectTransform rt, float izq = 0f, float arr = 0f, float der = 0f, float abj = 0f)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(izq, abj);
+            rt.offsetMax = new Vector2(-der, -arr);
+        }
+    }
+}

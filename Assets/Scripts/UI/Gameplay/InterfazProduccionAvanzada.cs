@@ -64,6 +64,7 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Referencias del Sistema")]
         [SerializeField] private VideoJuegos logicaVideoJuegos;
         [SerializeField] private InterfazNombreJuego interfazNombreJuego;
+        [SerializeField] private InterfazEtapaLanzamiento interfazEtapaLanzamiento;
         [SerializeField] private MenuThemeController themeController;
 
         // Estructura base
@@ -275,6 +276,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (logicaVideoJuegos == null) logicaVideoJuegos = GetComponent<VideoJuegos>() ?? FindAnyObjectByType<VideoJuegos>();
             if (interfazNombreJuego == null) interfazNombreJuego = GetComponent<InterfazNombreJuego>() ?? FindAnyObjectByType<InterfazNombreJuego>();
+            if (interfazEtapaLanzamiento == null) interfazEtapaLanzamiento = GetComponent<InterfazEtapaLanzamiento>() ?? FindAnyObjectByType<InterfazEtapaLanzamiento>(FindObjectsInactive.Include);
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>();
         }
 
@@ -334,17 +336,20 @@ namespace GameStudioDeals.UI.Gameplay
         private void ConfirmarEIniciarDesarrollo()
         {
             ResolverReferencias();
-            if (logicaVideoJuegos == null)
+            if (logicaVideoJuegos != null && !logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out string aviso))
             {
-                CerrarProduccionAvanzada();
+                _mensajeFeedbackTemporal = aviso;
+                RefrescarAvisoReglas();
                 return;
             }
 
-            if (logicaVideoJuegos.RegistrarProyectoParaDesarrollo(out _, out string mensaje))
+            if (interfazEtapaLanzamiento == null)
             {
-                Debug.Log($"[InterfazProduccionAvanzada] {mensaje}");
-                CerrarProduccionAvanzada();
+                interfazEtapaLanzamiento = gameObject.AddComponent<InterfazEtapaLanzamiento>();
             }
+
+            CerrarProduccionAvanzada();
+            interfazEtapaLanzamiento.AbrirEtapaLanzamiento(_fuenteUI);
         }
 
         private void CambiarPestanaPrincipal(PestanaPrincipal nueva)
@@ -679,9 +684,12 @@ namespace GameStudioDeals.UI.Gameplay
             _resumenDesgloseText.fontSizeMin = 9f;
             _resumenDesgloseText.fontSizeMax = 11.5f;
 
-            CrearBoton(footer.transform, "BtnIniciarDesarrollo", "INICIAR DESARROLLO  >", 14f, FontStyles.Bold,
+            CrearBoton(footer.transform, "BtnEtapaLanzamiento", "ETAPA DE LANZAMIENTO  >", 13f, FontStyles.Bold,
                 out _btnIniciarDesarrollo, out _bgBtnIniciar, out _txtBtnIniciar);
-            _btnIniciarDesarrollo.gameObject.AddComponent<LayoutElement>().preferredWidth = 230f;
+            _txtBtnIniciar.enableAutoSizing = true;
+            _txtBtnIniciar.fontSizeMin = 10f;
+            _txtBtnIniciar.fontSizeMax = 13.5f;
+            _btnIniciarDesarrollo.gameObject.AddComponent<LayoutElement>().preferredWidth = 236f;
             _btnIniciarDesarrollo.onClick.AddListener(ConfirmarEIniciarDesarrollo);
         }
 

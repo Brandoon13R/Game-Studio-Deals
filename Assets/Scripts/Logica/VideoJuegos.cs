@@ -59,6 +59,7 @@ namespace GameStudioDeals.UI.Gameplay
             public DatosJuegoComoServicioProyecto juegoComoServicio = new DatosJuegoComoServicioProyecto();
             public DatosCalidadTecnicaProyecto calidadTecnica = new DatosCalidadTecnicaProyecto();
             public DatosMundoProgresionProyecto mundoProgresion = new DatosMundoProgresionProyecto();
+            public DatosLanzamientoProyecto lanzamiento = new DatosLanzamientoProyecto();
 
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
@@ -70,10 +71,12 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoJuegoComoServicioUSD;
             public float costoCalidadTecnicaUSD;
             public float costoMundoProgresionUSD;
+            public float costoLanzamientoUSD;
             public float costoMantenimientoMensualServicioUSD;
             public ResumenEvaluacionMecanicas evaluacionMecanicas;
             public ResumenCalidadTecnica resumenCalidadTecnica;
             public ResumenMundoProgresion resumenMundoProgresion;
+            public ResumenLanzamientoProyecto resumenLanzamiento;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
@@ -107,6 +110,9 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private GameHUDController gameHudController;
+        [SerializeField] private Exclusividad exclusividadManager;
+
+        public Exclusividad ExclusividadManager => exclusividadManager;
 
         public string NombreVideojuegoActual => nombreVideojuegoActual;
         public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
@@ -159,6 +165,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (gameHudController == null)
             {
                 gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>();
+            }
+            if (exclusividadManager == null)
+            {
+                exclusividadManager = GetComponent<Exclusividad>() ?? FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
             }
         }
 
@@ -297,6 +307,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.mundoProgresion = new DatosMundoProgresionProyecto();
             }
+            if (proyectoActualEnConfiguracion.lanzamiento == null)
+            {
+                proyectoActualEnConfiguracion.lanzamiento = new DatosLanzamientoProyecto();
+            }
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
@@ -312,6 +326,7 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 anoActual);
             float costoMundo = MundoProgresion.CalcularCostoMundoUSD(proyectoActualEnConfiguracion.mundoProgresion, anoActual);
+            float costoLanzamiento = LanzamientosJuegos.CalcularCostoLanzamientoUSD(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, anoActual);
             float mantMensualServicio = JuegosDeServicio.CalcularMantenimientoMensualUSD(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
@@ -323,6 +338,7 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.costoJuegoComoServicioUSD = Mathf.Round(costoServicio);
             proyectoActualEnConfiguracion.costoCalidadTecnicaUSD = Mathf.Round(costoTecnica);
             proyectoActualEnConfiguracion.costoMundoProgresionUSD = Mathf.Round(costoMundo);
+            proyectoActualEnConfiguracion.costoLanzamientoUSD = Mathf.Round(costoLanzamiento);
             proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD = Mathf.Round(mantMensualServicio);
 
             ResultadoSinergiaMusica sinMusica = MusicaAudioJuego.EvaluarSinergiaMusica(
@@ -337,7 +353,7 @@ namespace GameStudioDeals.UI.Gameplay
                     ? sinMusica.bonoHypePorcentaje
                     : 0f;
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo);
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo + costoLanzamiento);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -397,8 +413,11 @@ namespace GameStudioDeals.UI.Gameplay
             int semanasMundo = proyectoActualEnConfiguracion != null
                 ? MundoProgresion.CalcularSemanasMundo(proyectoActualEnConfiguracion.mundoProgresion, AnoActualJuego)
                 : 0;
+            int semanasLanzamiento = proyectoActualEnConfiguracion != null
+                ? LanzamientosJuegos.CalcularSemanasLanzamiento(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, AnoActualJuego)
+                : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo;
+            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo + semanasLanzamiento;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -441,6 +460,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.mundoProgresion = new DatosMundoProgresionProyecto();
             }
+            if (proyectoActualEnConfiguracion.lanzamiento == null)
+            {
+                proyectoActualEnConfiguracion.lanzamiento = new DatosLanzamientoProyecto();
+            }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
@@ -467,6 +490,11 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 anoActual);
             MundoProgresion.AplicarRestricciones(proyectoActualEnConfiguracion.mundoProgresion, anoActual);
+            LanzamientosJuegos.AplicarRestricciones(
+                proyectoActualEnConfiguracion.lanzamiento,
+                proyectoActualEnConfiguracion.juegoComoServicio,
+                exclusividadManager,
+                anoActual);
 
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
@@ -546,6 +574,11 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.mundoProgresion,
                 proyectoActualEnConfiguracion.mecanicasSistemas,
                 proyectoActualEnConfiguracion.calidadGrafica,
+                proyectoActualEnConfiguracion.idGenero,
+                anoActual);
+            proyectoActualEnConfiguracion.resumenLanzamiento = LanzamientosJuegos.EvaluarResumenLanzamiento(
+                proyectoActualEnConfiguracion.lanzamiento,
+                exclusividadManager,
                 proyectoActualEnConfiguracion.idGenero,
                 anoActual);
 
@@ -687,6 +720,9 @@ namespace GameStudioDeals.UI.Gameplay
                 mundoProgresion = proyectoActualEnConfiguracion.mundoProgresion != null
                     ? proyectoActualEnConfiguracion.mundoProgresion.Clonar()
                     : new DatosMundoProgresionProyecto(),
+                lanzamiento = proyectoActualEnConfiguracion.lanzamiento != null
+                    ? proyectoActualEnConfiguracion.lanzamiento.Clonar()
+                    : new DatosLanzamientoProyecto(),
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
                 costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
                 costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
@@ -696,10 +732,12 @@ namespace GameStudioDeals.UI.Gameplay
                 costoJuegoComoServicioUSD = proyectoActualEnConfiguracion.costoJuegoComoServicioUSD,
                 costoCalidadTecnicaUSD = proyectoActualEnConfiguracion.costoCalidadTecnicaUSD,
                 costoMundoProgresionUSD = proyectoActualEnConfiguracion.costoMundoProgresionUSD,
+                costoLanzamientoUSD = proyectoActualEnConfiguracion.costoLanzamientoUSD,
                 costoMantenimientoMensualServicioUSD = proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD,
                 evaluacionMecanicas = proyectoActualEnConfiguracion.evaluacionMecanicas,
                 resumenCalidadTecnica = proyectoActualEnConfiguracion.resumenCalidadTecnica,
                 resumenMundoProgresion = proyectoActualEnConfiguracion.resumenMundoProgresion,
+                resumenLanzamiento = proyectoActualEnConfiguracion.resumenLanzamiento,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
