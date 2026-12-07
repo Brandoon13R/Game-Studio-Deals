@@ -36,7 +36,8 @@ namespace GameStudioDeals.UI.Gameplay
         MicroboxXbox = 3,
         Segaia = 4,
         IOSAppStore = 5,
-        AndroidGooglePlay = 6
+        AndroidGooglePlay = 6,
+        VortexSystems = 7
     }
 
     [Serializable]
@@ -150,6 +151,7 @@ namespace GameStudioDeals.UI.Gameplay
         public bool platSegaia = false;
         public bool platIOS = false;
         public bool platAndroid = false;
+        public bool platVortexSystems = false;
 
         public bool EstaCampanaActiva(TipoCampanaMarketing tipo) => tipo switch
         {
@@ -186,6 +188,7 @@ namespace GameStudioDeals.UI.Gameplay
             PlataformaLanzamiento.Segaia => platSegaia,
             PlataformaLanzamiento.IOSAppStore => platIOS,
             PlataformaLanzamiento.AndroidGooglePlay => platAndroid,
+            PlataformaLanzamiento.VortexSystems => platVortexSystems,
             _ => false
         };
 
@@ -200,6 +203,7 @@ namespace GameStudioDeals.UI.Gameplay
                 case PlataformaLanzamiento.Segaia: platSegaia = activa; break;
                 case PlataformaLanzamiento.IOSAppStore: platIOS = activa; break;
                 case PlataformaLanzamiento.AndroidGooglePlay: platAndroid = activa; break;
+                case PlataformaLanzamiento.VortexSystems: platVortexSystems = activa; break;
             }
         }
 
@@ -213,6 +217,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (platSegaia) count++;
             if (platIOS) count++;
             if (platAndroid) count++;
+            if (platVortexSystems) count++;
             return count;
         }
 
@@ -254,7 +259,8 @@ namespace GameStudioDeals.UI.Gameplay
                 platMicrobox = platMicrobox,
                 platSegaia = platSegaia,
                 platIOS = platIOS,
-                platAndroid = platAndroid
+                platAndroid = platAndroid,
+                platVortexSystems = platVortexSystems
             };
         }
     }
@@ -337,7 +343,8 @@ namespace GameStudioDeals.UI.Gameplay
             new DefinicionPlataforma(PlataformaLanzamiento.MicroboxXbox, "Microbox", "Microbox", 2001, 170_000f, 2, 1.10f),
             new DefinicionPlataforma(PlataformaLanzamiento.Segaia, "Segaia", "Segaia", 2000, 120_000f, 1, 0.75f),
             new DefinicionPlataforma(PlataformaLanzamiento.IOSAppStore, "iOS (App Store)", "", 2008, 90_000f, 1, 1.15f),
-            new DefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay, "Android (Google Play)", "", 2008, 85_000f, 1, 1.20f)
+            new DefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay, "Android (Google Play)", "", 2008, 85_000f, 1, 1.20f),
+            new DefinicionPlataforma(PlataformaLanzamiento.VortexSystems, "Vortex Systems", "Vortex Systems", 2010, 210_000f, 2, 1.25f)
         };
 
         // =====================================================================
@@ -427,6 +434,9 @@ namespace GameStudioDeals.UI.Gameplay
 
                 case PlataformaLanzamiento.AndroidGooglePlay:
                     return "Android • Google Play";
+
+                case PlataformaLanzamiento.VortexSystems:
+                    return anoActual >= 2018 ? "Vortex Systems • Vortex X" : "Vortex Systems • Vortex One";
 
                 default:
                     return "PC";

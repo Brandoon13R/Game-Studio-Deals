@@ -22,6 +22,7 @@ namespace GameStudioDeals.UI.Gameplay
         public float umbralMinimoHype = 50f;
         public List<string> generosPreferidos = new List<string>();
         public List<string> tematicasPreferidas = new List<string>();
+        public bool exigeGraficosAltosO60FPS = false;
         [Range(0, 100)] public int relacionActual = 0;
         public int mesesCooldown = 0;
 
@@ -35,7 +36,8 @@ namespace GameStudioDeals.UI.Gameplay
             int umbralMinimoNota,
             float umbralMinimoHype,
             IEnumerable<string> generosPreferidos,
-            IEnumerable<string> tematicasPreferidas)
+            IEnumerable<string> tematicasPreferidas,
+            bool exigeGraficosAltosO60FPS = false)
         {
             this.nombreEmpresa = nombreEmpresa;
             this.anoEntrada = anoEntrada;
@@ -43,6 +45,7 @@ namespace GameStudioDeals.UI.Gameplay
             this.umbralMinimoHype = umbralMinimoHype;
             this.generosPreferidos = generosPreferidos != null ? new List<string>(generosPreferidos) : new List<string>();
             this.tematicasPreferidas = tematicasPreferidas != null ? new List<string>(tematicasPreferidas) : new List<string>();
+            this.exigeGraficosAltosO60FPS = exigeGraficosAltosO60FPS;
             this.relacionActual = 0;
             this.mesesCooldown = 0;
         }
@@ -143,7 +146,16 @@ namespace GameStudioDeals.UI.Gameplay
                     umbralMinimoNota: 90,
                     umbralMinimoHype: 75f,
                     generosPreferidos: new[] { "plataformas", "aventura", "rpg" },
-                    tematicasPreferidas: new[] { "fantasia", "familiar", "medieval" })
+                    tematicasPreferidas: new[] { "fantasia", "familiar", "medieval" }),
+
+                new PerfilEmpresaExclusividad(
+                    nombreEmpresa: "Vortex Systems",
+                    anoEntrada: 2010,
+                    umbralMinimoNota: 78,
+                    umbralMinimoHype: 60f,
+                    generosPreferidos: new[] { "carreras", "accion", "fps" },
+                    tematicasPreferidas: new[] { "scifi", "cyberpunk" },
+                    exigeGraficosAltosO60FPS: true)
             };
         }
 
@@ -354,6 +366,7 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
                     incluyeMarketingGratis = true,
+                    exigeGraficosAltosO60FPS = perfil.exigeGraficosAltosO60FPS,
                     estado = EstadoContratoExclusividad.OfertaPendiente,
                     nombreJuegoVinculado = ""
                 };
@@ -488,6 +501,72 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Sobrecarga de validación que además verifica el requisito técnico de compañías obsesionadas
+        /// con la tecnología y el rendimiento (como Vortex Systems: gráficos altos o 60+ FPS).
+        /// </summary>
+        public bool ValidarContratoParaProyecto(
+            Empresas contrato,
+            string idGenero,
+            string idTematica,
+            string plataformaElegida,
+            bool tieneGraficosAltos,
+            bool tiene60FpsOMas,
+            out string motivoRechazo)
+        {
+            if (!ValidarContratoParaProyecto(contrato, idGenero, idTematica, plataformaElegida, out motivoRechazo))
+            {
+                return false;
+            }
+
+            if (contrato.exigeGraficosAltosO60FPS && !tieneGraficosAltos && !tiene60FpsOMas)
+            {
+                motivoRechazo = $"El contrato con {contrato.nombreEmpresa} exige Gráficos Altos (o Ultra) o rendimiento de 60+ FPS.";
+                return false;
+            }
+
+            motivoRechazo = "";
+            return true;
+        }
+
+        /// <summary>
+        /// Evalúa un contrato directamente contra un DatosProyectoVideojuego completo,
+        /// incluyendo exigencias técnicas (Gráficos Altos o 60+ FPS) de compañías como Vortex Systems.
+        /// </summary>
+        public bool ValidarContratoParaProyecto(
+            Empresas contrato,
+            VideoJuegos.DatosProyectoVideojuego proyecto,
+            string plataformaElegida,
+            out string motivoRechazo)
+        {
+            if (proyecto == null)
+            {
+                motivoRechazo = "No hay un proyecto configurado para validar el contrato.";
+                return false;
+            }
+
+            bool tieneGraficosAltos = TieneGraficosAltos(proyecto.calidadGrafica);
+            bool tiene60FpsOMas = proyecto.calidadTecnica != null &&
+                                  proyecto.calidadTecnica.rendimientoFPS >= RendimientoFPS.FPS60;
+
+            return ValidarContratoParaProyecto(
+                contrato,
+                proyecto.idGenero,
+                proyecto.idTematica,
+                plataformaElegida,
+                tieneGraficosAltos,
+                tiene60FpsOMas,
+                out motivoRechazo);
+        }
+
+        public static bool TieneGraficosAltos(DatosCalidadGraficaProyecto graficos)
+        {
+            if (graficos == null) return false;
+            return graficos.texturas >= NivelCalidadGrafica.Alto ||
+                   graficos.iluminacion >= NivelCalidadGrafica.Alto ||
+                   graficos.efectosVisuales >= NivelCalidadGrafica.Alto;
+        }
+
+        /// <summary>
         /// Evalúa un contrato al lanzar el juego vinculado según su nota final:
         /// - >= notaMetaBono: Cumplido, +20 relación y pago de bonoExitoUSD + bonoExitoPTS.
         /// - >= notaMetaBono - 10: Cumplido sin bono, +8 relación.
@@ -609,6 +688,7 @@ namespace GameStudioDeals.UI.Gameplay
         public float bonoExitoUSD = 0f;
         public int bonoExitoPTS = 0;
         public bool incluyeMarketingGratis = true;
+        public bool exigeGraficosAltosO60FPS = false;
         public EstadoContratoExclusividad estado = EstadoContratoExclusividad.OfertaPendiente;
         public string nombreJuegoVinculado = "";
 
