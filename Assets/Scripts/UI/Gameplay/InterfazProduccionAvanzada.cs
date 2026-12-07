@@ -23,7 +23,8 @@ namespace GameStudioDeals.UI.Gameplay
             MusicaYAudio = 2,
             IdiomasDoblaje = 3,
             MecanicasYSistemas = 4,
-            CalidadTecnica = 5
+            CalidadTecnica = 5,
+            MundoProgresion = 6
         }
 
         private class FilaSelectorUI
@@ -95,14 +96,17 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnTabTecnica;
         private Image _bgTabTecnica;
         private TextMeshProUGUI _txtTabTecnica;
+        private Button _btnTabMundo;
+        private Image _bgTabMundo;
+        private TextMeshProUGUI _txtTabMundo;
 
-        // Barra lateral (hasta 3 sub-pestañas; Audio, Doblaje, Mecánicas y Calidad Técnica usan 2)
+        // Barra lateral (hasta 3 sub-pestañas; Audio, Doblaje, Mecánicas, QA y Mundo usan 2)
         private Image _sidebarFondoImage;
         private readonly Button[] _btnsSubTab = new Button[3];
         private readonly Image[] _bgsSubTab = new Image[3];
         private readonly TextMeshProUGUI[] _txtsSubTab = new TextMeshProUGUI[3];
 
-        // Paneles de contenido (3 Historia + 3 Gráficos + 2 Audio + 2 Doblaje + 2 Mecánicas + 2 Calidad Técnica)
+        // Paneles de contenido (3 Historia + 3 Gráficos + 2 Audio + 2 Doblaje + 2 Mecánicas + 2 QA + 2 Mundo)
         private readonly GameObject[] _panelesHistoria = new GameObject[3];
         private readonly GameObject[] _panelesGraficos = new GameObject[3];
         private readonly GameObject[] _panelesAudio = new GameObject[2];
@@ -113,6 +117,9 @@ namespace GameStudioDeals.UI.Gameplay
         private InterfazCalidadTecnica _interfazTecnica;
         private GameObject _panelTecnicaSub1;
         private GameObject _panelTecnicaSub2;
+        private InterfazMundoProgresion _interfazMundo;
+        private GameObject _panelMundoSub1;
+        private GameObject _panelMundoSub2;
         private TextMeshProUGUI _avisoReglasText;
 
         // Controles Historia
@@ -216,6 +223,7 @@ namespace GameStudioDeals.UI.Gameplay
         private int _subPestanaDoblaje = 0;
         private int _subPestanaMecanicas = 0;
         private int _subPestanaTecnica = 0;
+        private int _subPestanaMundo = 0;
         private TMP_FontAsset _fuenteUI;
         private string _mensajeFeedbackTemporal = "";
         private bool _uiConstruida;
@@ -360,7 +368,8 @@ namespace GameStudioDeals.UI.Gameplay
             else if (_pestanaActual == PestanaPrincipal.MusicaYAudio) _subPestanaAudio = Mathf.Clamp(indice, 0, 1);
             else if (_pestanaActual == PestanaPrincipal.IdiomasDoblaje) _subPestanaDoblaje = Mathf.Clamp(indice, 0, 1);
             else if (_pestanaActual == PestanaPrincipal.MecanicasYSistemas) _subPestanaMecanicas = Mathf.Clamp(indice, 0, 1);
-            else _subPestanaTecnica = Mathf.Clamp(indice, 0, 1);
+            else if (_pestanaActual == PestanaPrincipal.CalidadTecnica) _subPestanaTecnica = Mathf.Clamp(indice, 0, 1);
+            else _subPestanaMundo = Mathf.Clamp(indice, 0, 1);
 
             ActualizarVisibilidadSubPaneles();
             RefrescarAvisoReglas();
@@ -375,13 +384,15 @@ namespace GameStudioDeals.UI.Gameplay
             bool esDoblaje = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
             bool esMecanicas = _pestanaActual == PestanaPrincipal.MecanicasYSistemas;
             bool esTecnica = _pestanaActual == PestanaPrincipal.CalidadTecnica;
+            bool esMundo = _pestanaActual == PestanaPrincipal.MundoProgresion;
 
             int totalSubTabs = (esHistoria || esGraficos) ? 3 : 2;
             int subActiva = esHistoria ? _subPestanaHistoria
                 : (esGraficos ? _subPestanaGraficos
                 : (esAudio ? _subPestanaAudio
                 : (esDoblaje ? _subPestanaDoblaje
-                : (esMecanicas ? _subPestanaMecanicas : _subPestanaTecnica))));
+                : (esMecanicas ? _subPestanaMecanicas
+                : (esTecnica ? _subPestanaTecnica : _subPestanaMundo)))));
 
             for (int i = 0; i < 3; i++)
             {
@@ -397,6 +408,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (_panelMecanicasSub2 != null) _panelMecanicasSub2.SetActive(esMecanicas && _subPestanaMecanicas == 1);
             if (_panelTecnicaSub1 != null) _panelTecnicaSub1.SetActive(esTecnica && _subPestanaTecnica == 0);
             if (_panelTecnicaSub2 != null) _panelTecnicaSub2.SetActive(esTecnica && _subPestanaTecnica == 1);
+            if (_panelMundoSub1 != null) _panelMundoSub1.SetActive(esMundo && _subPestanaMundo == 0);
+            if (_panelMundoSub2 != null) _panelMundoSub2.SetActive(esMundo && _subPestanaMundo == 1);
         }
 
         private void HandleThemeApplied(MenuColorTheme theme, int index)
@@ -476,12 +489,12 @@ namespace GameStudioDeals.UI.Gameplay
             _lineaDivisoriaHeader = divider.GetComponent<Image>();
             _lineaDivisoriaHeader.raycastTarget = false;
 
-            // Pestañas principales superiores (5 pestañas)
+            // Pestañas principales superiores (7 pestañas compactas)
             GameObject tabsBar = new GameObject("BarraPestanas", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             tabsBar.transform.SetParent(layoutObj.transform, false);
             tabsBar.GetComponent<LayoutElement>().preferredHeight = 42f;
             HorizontalLayoutGroup tabsHlg = tabsBar.GetComponent<HorizontalLayoutGroup>();
-            tabsHlg.spacing = 8f;
+            tabsHlg.spacing = 6f;
             tabsHlg.childControlWidth = true;
             tabsHlg.childControlHeight = true;
             tabsHlg.childForceExpandWidth = true;
@@ -492,17 +505,17 @@ namespace GameStudioDeals.UI.Gameplay
             ConfigurarAutoSizeTab(_txtTabHistoria);
             _btnTabHistoria.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.Historia));
 
-            CrearBoton(tabsBar.transform, "TabGraficos", "2. CALIDAD GRÁFICA", 11.5f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabGraficos", "2. GRÁFICOS", 11.5f, FontStyles.Bold,
                 out _btnTabGraficos, out _bgTabGraficos, out _txtTabGraficos);
             ConfigurarAutoSizeTab(_txtTabGraficos);
             _btnTabGraficos.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.CalidadGrafica));
 
-            CrearBoton(tabsBar.transform, "TabAudio", "3. MÚSICA Y AUDIO", 11.5f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabAudio", "3. AUDIO", 11.5f, FontStyles.Bold,
                 out _btnTabAudio, out _bgTabAudio, out _txtTabAudio);
             ConfigurarAutoSizeTab(_txtTabAudio);
             _btnTabAudio.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.MusicaYAudio));
 
-            CrearBoton(tabsBar.transform, "TabDoblaje", "4. IDIOMAS Y DOBLAJE", 11.5f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabDoblaje", "4. DOBLAJE", 11.5f, FontStyles.Bold,
                 out _btnTabDoblaje, out _bgTabDoblaje, out _txtTabDoblaje);
             ConfigurarAutoSizeTab(_txtTabDoblaje);
             _btnTabDoblaje.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.IdiomasDoblaje));
@@ -512,10 +525,15 @@ namespace GameStudioDeals.UI.Gameplay
             ConfigurarAutoSizeTab(_txtTabMecanicas);
             _btnTabMecanicas.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.MecanicasYSistemas));
 
-            CrearBoton(tabsBar.transform, "TabTecnica", "6. CALIDAD TÉCNICA", 11.5f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabTecnica", "6. QA", 11.5f, FontStyles.Bold,
                 out _btnTabTecnica, out _bgTabTecnica, out _txtTabTecnica);
             ConfigurarAutoSizeTab(_txtTabTecnica);
             _btnTabTecnica.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.CalidadTecnica));
+
+            CrearBoton(tabsBar.transform, "TabMundo", "7. MUNDO", 11.5f, FontStyles.Bold,
+                out _btnTabMundo, out _bgTabMundo, out _txtTabMundo);
+            ConfigurarAutoSizeTab(_txtTabMundo);
+            _btnTabMundo.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.MundoProgresion));
 
             // Área Central dividida: Columna Izquierda (3 Sub-Pestañas) + Columna Derecha (Contenido)
             GameObject areaCentral = new GameObject("AreaCentralDividida", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -609,6 +627,25 @@ namespace GameStudioDeals.UI.Gameplay
                 () => OnSwitchTecnicoClicked(TipoSwitchTecnico.AccesibilidadJugabilidad));
             _panelTecnicaSub1 = _interfazTecnica.PanelSub1;
             _panelTecnicaSub2 = _interfazTecnica.PanelSub2;
+
+            _interfazMundo = new InterfazMundoProgresion();
+            _interfazMundo.ConstruirSubPaneles(
+                contenedorSubPaneles.transform,
+                _fuenteUI,
+                CambiarEstructuraMapa,
+                CambiarVariedadBiomas,
+                CambiarInterioresExplorables,
+                CambiarDisenoNiveles,
+                CambiarSecretosColeccionables,
+                ToggleViajeRapido,
+                CambiarEsquemaDificultad,
+                () => OnSwitchMundoClicked(TipoSwitchMundo.NuevaPartidaPlus),
+                () => OnSwitchMundoClicked(TipoSwitchMundo.SistemaLogrosTrofeos),
+                () => OnSwitchMundoClicked(TipoSwitchMundo.ModoFoto),
+                () => OnSwitchMundoClicked(TipoSwitchMundo.ContenidoPostGame),
+                () => OnSwitchMundoClicked(TipoSwitchMundo.SoporteMods));
+            _panelMundoSub1 = _interfazMundo.PanelSub1;
+            _panelMundoSub2 = _interfazMundo.PanelSub2;
 
             // Barra Inferior (Footer)
             GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -1689,6 +1726,100 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        // --- Acciones Pestaña 7: Mundo y Progresión ---
+        private void CambiarEstructuraMapa(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.estructuraMapa = (EstructuraMapa)Mathf.Clamp((int)m.estructuraMapa + delta, 0, 3);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarVariedadBiomas(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.variedadBiomas = (VariedadBiomas)Mathf.Clamp((int)m.variedadBiomas + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarInterioresExplorables(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.interioresExplorables = (InterioresExplorables)Mathf.Clamp((int)m.interioresExplorables + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarDisenoNiveles(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.disenoNiveles = (DisenoNiveles)Mathf.Clamp((int)m.disenoNiveles + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarSecretosColeccionables(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.secretosColeccionables = (SecretosColeccionables)Mathf.Clamp((int)m.secretosColeccionables + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleViajeRapido()
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.activarViajeRapido = !m.activarViajeRapido;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarEsquemaDificultad(int delta)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null) return;
+            _mensajeFeedbackTemporal = "";
+            m.esquemaDificultad = (EsquemaDificultad)Mathf.Clamp((int)m.esquemaDificultad + delta, 0, 3);
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearEstructuraMapaClicked(EstructuraMapa mapa)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearEstructuraMapa(mapa, out string msg);
+            _mensajeFeedbackTemporal = msg;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnSwitchMundoClicked(TipoSwitchMundo sw)
+        {
+            var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
+            if (m == null || logicaVideoJuegos == null) return;
+
+            EstadoDesbloqueoOpcion estado = MundoProgresion.EvaluarEstadoSwitch(sw, logicaVideoJuegos.AnoActualJuego);
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno) return;
+
+            if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                logicaVideoJuegos.IntentarDesbloquearSwitchMundo(sw, out string msg);
+                _mensajeFeedbackTemporal = msg;
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedbackTemporal = "";
+            bool actual = MundoProgresion.EstaSwitchActivo(m, sw);
+            MundoProgresion.EstablecerSwitchActivo(m, sw, !actual);
+            RefrescarDatosYVisual();
+        }
+
         private static void ConfigurarAutoSizeTab(TextMeshProUGUI txt)
         {
             if (txt == null) return;
@@ -1775,7 +1906,7 @@ namespace GameStudioDeals.UI.Gameplay
                     }
                 }
             }
-            else
+            else if (_pestanaActual == PestanaPrincipal.CalidadTecnica)
             {
                 var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
                 ResumenCalidadTecnica resTec = datosProy != null ? datosProy.resumenCalidadTecnica : default;
@@ -1783,6 +1914,21 @@ namespace GameStudioDeals.UI.Gameplay
                 aviso = _subPestanaTecnica == 0
                     ? $"Año {anoActual} • Reducción de bugs al lanzamiento: -{resTec.reduccionBugsPorcentaje:0}% • Bono crítica QA: +{resTec.bonoNotaCritica:0} pts."
                     : $"Año {anoActual} • Optimización y accesibilidad: +{resTec.bonoReputacion:0} reputación • +{resTec.bonoFansPorcentaje:0}% alcance de fans.";
+            }
+            else
+            {
+                var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
+                ResumenMundoProgresion resMun = datosProy != null ? datosProy.resumenMundoProgresion : default;
+                int anoActual = logicaVideoJuegos.AnoActualJuego;
+                if (_subPestanaMundo == 0)
+                {
+                    string sinMapa = resMun.tieneSinergiaMundoAbierto ? " • ¡Sinergia Mundo Abierto activa!" : "";
+                    aviso = $"Año {anoActual} • Diseño del Mundo: +{resMun.bonoNotaCritica:0.#} nota crítica{sinMapa}";
+                }
+                else
+                {
+                    aviso = $"Año {anoActual} • Rejugabilidad: +{resMun.bonoRejugabilidad:0} pts • Hype orgánico: +{resMun.bonoHypeOrganicoPorcentaje:0}% • Reputación: +{resMun.bonoReputacion:0}.";
+                }
             }
 
             _avisoReglasText.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
@@ -2149,6 +2295,13 @@ namespace GameStudioDeals.UI.Gameplay
                 OnDesbloquearResolucionClicked,
                 OnDesbloquearFPSClicked);
 
+            // Mundo y Progresión (Pestaña 7 — Sub 1 y Sub 2)
+            _interfazMundo?.Refrescar(
+                datos.mundoProgresion,
+                anoActualJuego,
+                pts => logicaVideoJuegos != null && logicaVideoJuegos.TieneRecursosParaDesbloquear(pts, 0L),
+                OnDesbloquearEstructuraMapaClicked);
+
             // Regla de seguridad: deshabilitar INICIAR DESARROLLO si hay alguna opción seleccionada sin desbloquear
             bool puedeIniciarDesarrollo = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
             if (_btnIniciarDesarrollo != null)
@@ -2160,7 +2313,7 @@ namespace GameStudioDeals.UI.Gameplay
             float costoMecYServicio = datos.costoMecanicasUSD + datos.costoJuegoComoServicioUSD;
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
             _resumenDesgloseText.text =
-                $"Hist: +${datos.costoHistoriaUSD:N0} | Gráf: +${datos.costoCalidadGraficaUSD:N0} | Audio: +${datos.costoMusicaAudioUSD:N0} | Dobl: +${datos.costoDoblajeUSD:N0} | Mec: +${costoMecYServicio:N0} | Téc: +${datos.costoCalidadTecnicaUSD:N0} | {datos.semanasTotalesEstimadas}s";
+                $"Hist: +${datos.costoHistoriaUSD:N0} | Gráf: +${datos.costoCalidadGraficaUSD:N0} | Aud: +${datos.costoMusicaAudioUSD:N0} | Dob: +${datos.costoDoblajeUSD:N0} | Mec: +${costoMecYServicio:N0} | QA: +${datos.costoCalidadTecnicaUSD:N0} | Mun: +${datos.costoMundoProgresionUSD:N0} | {datos.semanasTotalesEstimadas}s";
 
             RefrescarAvisoReglas();
             AplicarTemaVisual();
@@ -2296,6 +2449,7 @@ namespace GameStudioDeals.UI.Gameplay
             bool doblajeActiva = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
             bool mecActiva = _pestanaActual == PestanaPrincipal.MecanicasYSistemas;
             bool tecActiva = _pestanaActual == PestanaPrincipal.CalidadTecnica;
+            bool munActiva = _pestanaActual == PestanaPrincipal.MundoProgresion;
 
             EstiloBoton(_btnTabHistoria, _bgTabHistoria, _txtTabHistoria,
                 histActiva ? p.paginationActiveBg : p.paginationInactiveBg,
@@ -2333,6 +2487,12 @@ namespace GameStudioDeals.UI.Gameplay
                 p.cardUnlockedPressedBg,
                 tecActiva ? p.paginationActiveText : p.paginationInactiveText);
 
+            EstiloBoton(_btnTabMundo, _bgTabMundo, _txtTabMundo,
+                munActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                munActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                p.cardUnlockedPressedBg,
+                munActiva ? p.paginationActiveText : p.paginationInactiveText);
+
             // Sidebar + Sub-pestañas
             _sidebarFondoImage.color = p.isCoffeeCreamTheme
                 ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
@@ -2342,7 +2502,8 @@ namespace GameStudioDeals.UI.Gameplay
                 : (grafActiva ? _subPestanaGraficos
                 : (audioActiva ? _subPestanaAudio
                 : (doblajeActiva ? _subPestanaDoblaje
-                : (mecActiva ? _subPestanaMecanicas : _subPestanaTecnica))));
+                : (mecActiva ? _subPestanaMecanicas
+                : (tecActiva ? _subPestanaTecnica : _subPestanaMundo)))));
             for (int i = 0; i < 3; i++)
             {
                 bool activa = i == subActiva;
@@ -2355,6 +2516,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             _interfazMecanicas?.AplicarTema(p);
             _interfazTecnica?.AplicarTema(p);
+            _interfazMundo?.AplicarTema(p);
 
             // Sinopsis + Tarjetas informativas (Tono/Edad, Música/Audio y Doblaje)
             _etiquetaSinopsis.color = p.headerSubtitleColor;

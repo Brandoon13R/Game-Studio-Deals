@@ -1154,6 +1154,12 @@ namespace GameStudioDeals.UI.Gameplay
                 if (!string.IsNullOrWhiteSpace(tecIds[i])) conjunto.Add(tecIds[i]);
             }
 
+            List<string> mundoIds = MundoProgresion.ObtenerIdsMundoDesbloqueados();
+            for (int i = 0; i < mundoIds.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(mundoIds[i])) conjunto.Add(mundoIds[i]);
+            }
+
             return new List<string>(conjunto);
         }
 
@@ -1164,6 +1170,7 @@ namespace GameStudioDeals.UI.Gameplay
             IdiomaDoblajeJuegos.CargarEstudiosDesbloqueados(lista);
             MusicaAudioJuego.CargarAudioDesbloqueado(lista);
             CalidadTecnicaJuegos.CargarTecnicosDesbloqueados(lista);
+            MundoProgresion.CargarMundoDesbloqueado(lista);
         }
 
         /// <summary>

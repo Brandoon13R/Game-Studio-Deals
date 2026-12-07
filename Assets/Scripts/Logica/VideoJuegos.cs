@@ -58,6 +58,7 @@ namespace GameStudioDeals.UI.Gameplay
             public DatosMecanicasSistemasProyecto mecanicasSistemas = new DatosMecanicasSistemasProyecto();
             public DatosJuegoComoServicioProyecto juegoComoServicio = new DatosJuegoComoServicioProyecto();
             public DatosCalidadTecnicaProyecto calidadTecnica = new DatosCalidadTecnicaProyecto();
+            public DatosMundoProgresionProyecto mundoProgresion = new DatosMundoProgresionProyecto();
 
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
@@ -68,9 +69,11 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoMecanicasUSD;
             public float costoJuegoComoServicioUSD;
             public float costoCalidadTecnicaUSD;
+            public float costoMundoProgresionUSD;
             public float costoMantenimientoMensualServicioUSD;
             public ResumenEvaluacionMecanicas evaluacionMecanicas;
             public ResumenCalidadTecnica resumenCalidadTecnica;
+            public ResumenMundoProgresion resumenMundoProgresion;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
@@ -290,6 +293,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.calidadTecnica = new DatosCalidadTecnicaProyecto();
             }
+            if (proyectoActualEnConfiguracion.mundoProgresion == null)
+            {
+                proyectoActualEnConfiguracion.mundoProgresion = new DatosMundoProgresionProyecto();
+            }
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
@@ -304,6 +311,7 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.mecanicasSistemas,
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 anoActual);
+            float costoMundo = MundoProgresion.CalcularCostoMundoUSD(proyectoActualEnConfiguracion.mundoProgresion, anoActual);
             float mantMensualServicio = JuegosDeServicio.CalcularMantenimientoMensualUSD(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
@@ -314,6 +322,7 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.costoMecanicasUSD = Mathf.Round(costoMecanicas);
             proyectoActualEnConfiguracion.costoJuegoComoServicioUSD = Mathf.Round(costoServicio);
             proyectoActualEnConfiguracion.costoCalidadTecnicaUSD = Mathf.Round(costoTecnica);
+            proyectoActualEnConfiguracion.costoMundoProgresionUSD = Mathf.Round(costoMundo);
             proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD = Mathf.Round(mantMensualServicio);
 
             ResultadoSinergiaMusica sinMusica = MusicaAudioJuego.EvaluarSinergiaMusica(
@@ -328,7 +337,7 @@ namespace GameStudioDeals.UI.Gameplay
                     ? sinMusica.bonoHypePorcentaje
                     : 0f;
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica);
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -385,8 +394,11 @@ namespace GameStudioDeals.UI.Gameplay
                     proyectoActualEnConfiguracion.juegoComoServicio,
                     AnoActualJuego)
                 : 0;
+            int semanasMundo = proyectoActualEnConfiguracion != null
+                ? MundoProgresion.CalcularSemanasMundo(proyectoActualEnConfiguracion.mundoProgresion, AnoActualJuego)
+                : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica;
+            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -425,6 +437,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.calidadTecnica = new DatosCalidadTecnicaProyecto();
             }
+            if (proyectoActualEnConfiguracion.mundoProgresion == null)
+            {
+                proyectoActualEnConfiguracion.mundoProgresion = new DatosMundoProgresionProyecto();
+            }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
@@ -450,6 +466,7 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.mecanicasSistemas,
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 anoActual);
+            MundoProgresion.AplicarRestricciones(proyectoActualEnConfiguracion.mundoProgresion, anoActual);
 
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
@@ -524,6 +541,12 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.calidadTecnica,
                 proyectoActualEnConfiguracion.mecanicasSistemas,
                 proyectoActualEnConfiguracion.juegoComoServicio,
+                anoActual);
+            proyectoActualEnConfiguracion.resumenMundoProgresion = MundoProgresion.EvaluarResumenMundo(
+                proyectoActualEnConfiguracion.mundoProgresion,
+                proyectoActualEnConfiguracion.mecanicasSistemas,
+                proyectoActualEnConfiguracion.calidadGrafica,
+                proyectoActualEnConfiguracion.idGenero,
                 anoActual);
 
             proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
@@ -661,6 +684,9 @@ namespace GameStudioDeals.UI.Gameplay
                 calidadTecnica = proyectoActualEnConfiguracion.calidadTecnica != null
                     ? proyectoActualEnConfiguracion.calidadTecnica.Clonar()
                     : new DatosCalidadTecnicaProyecto(),
+                mundoProgresion = proyectoActualEnConfiguracion.mundoProgresion != null
+                    ? proyectoActualEnConfiguracion.mundoProgresion.Clonar()
+                    : new DatosMundoProgresionProyecto(),
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
                 costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
                 costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
@@ -669,9 +695,11 @@ namespace GameStudioDeals.UI.Gameplay
                 costoMecanicasUSD = proyectoActualEnConfiguracion.costoMecanicasUSD,
                 costoJuegoComoServicioUSD = proyectoActualEnConfiguracion.costoJuegoComoServicioUSD,
                 costoCalidadTecnicaUSD = proyectoActualEnConfiguracion.costoCalidadTecnicaUSD,
+                costoMundoProgresionUSD = proyectoActualEnConfiguracion.costoMundoProgresionUSD,
                 costoMantenimientoMensualServicioUSD = proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD,
                 evaluacionMecanicas = proyectoActualEnConfiguracion.evaluacionMecanicas,
                 resumenCalidadTecnica = proyectoActualEnConfiguracion.resumenCalidadTecnica,
+                resumenMundoProgresion = proyectoActualEnConfiguracion.resumenMundoProgresion,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
@@ -995,6 +1023,64 @@ namespace GameStudioDeals.UI.Gameplay
             return true;
         }
 
+        public bool IntentarDesbloquearEstructuraMapa(EstructuraMapa mapa, out string mensaje)
+        {
+            ResolverReferencias();
+            int anoActual = AnoActualJuego;
+            string nombre = MundoProgresion.FormatearEstructuraMapa(mapa);
+            EstadoDesbloqueoOpcion estado = MundoProgresion.EvaluarEstadoEstructuraMapa(mapa, anoActual);
+            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
+            {
+                mensaje = $"{nombre} ya está desbloqueado.";
+                return true;
+            }
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                mensaje = $"{nombre} estará disponible a partir del año {MundoProgresion.ObtenerAnoEstructuraMapa(mapa)}.";
+                return false;
+            }
+
+            int pts = MundoProgresion.ObtenerCostoPTSEstructuraMapa(mapa);
+            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
+
+            MundoProgresion.MarcarEstructuraMapaDesbloqueada(mapa);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
+            return true;
+        }
+
+        public bool IntentarDesbloquearSwitchMundo(TipoSwitchMundo sw, out string mensaje)
+        {
+            ResolverReferencias();
+            int anoActual = AnoActualJuego;
+            string nombre = MundoProgresion.FormatearNombreSwitch(sw);
+            EstadoDesbloqueoOpcion estado = MundoProgresion.EvaluarEstadoSwitch(sw, anoActual);
+            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
+            {
+                mensaje = $"{nombre} ya está desbloqueado.";
+                return true;
+            }
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                mensaje = $"{nombre} estará disponible a partir del año {MundoProgresion.ObtenerAnoSwitch(sw)}.";
+                return false;
+            }
+
+            int pts = MundoProgresion.ObtenerCostoPTSSwitch(sw);
+            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
+
+            MundoProgresion.MarcarSwitchDesbloqueado(sw);
+            if (proyectoActualEnConfiguracion?.mundoProgresion != null)
+            {
+                MundoProgresion.EstablecerSwitchActivo(proyectoActualEnConfiguracion.mundoProgresion, sw, true);
+            }
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
+            return true;
+        }
+
         public bool ValidarOpcionesDesbloqueadasParaDesarrollo(out string mensajeBloqueo)
         {
             List<string> pendientes = new List<string>();
@@ -1018,6 +1104,10 @@ namespace GameStudioDeals.UI.Gameplay
                 pendientes.AddRange(CalidadTecnicaJuegos.ObtenerOpcionesTecnicasPendientes(
                     proyectoActualEnConfiguracion.calidadTecnica,
                     proyectoActualEnConfiguracion.mecanicasSistemas,
+                    AnoActualJuego));
+
+                pendientes.AddRange(MundoProgresion.ObtenerOpcionesMundoPendientes(
+                    proyectoActualEnConfiguracion.mundoProgresion,
                     AnoActualJuego));
             }
 
