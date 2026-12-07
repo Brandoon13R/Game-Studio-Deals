@@ -117,6 +117,13 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 timeControlManager.InitializeCalendar(1, 1, 2000, TimeControlManager.TimeSpeedState.Speed1x);
             }
+
+            // Cada nueva partida mantiene las 4 primordiales y rota las empresas aleatorias
+            EmpresasConsolas gestorEmpresas = FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            if (gestorEmpresas != null)
+            {
+                gestorEmpresas.GenerarEmpresasParaNuevaPartida();
+            }
             if (gameHudController != null)
             {
                 gameHudController.CloseFeatureModal();
@@ -161,6 +168,12 @@ namespace GameStudioDeals.UI.MainMenu
                 int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
                 int month = Mathf.Clamp(slot.currentMonth, 1, 12);
                 timeControlManager.InitializeCalendar(1, month, year, TimeControlManager.TimeSpeedState.Speed1x);
+            }
+
+            EmpresasConsolas gestorEmpresas = FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            if (gestorEmpresas != null)
+            {
+                gestorEmpresas.RestaurarEmpresasDePartida(slot.idsEmpresasConsolas);
             }
             if (gameHudController != null)
             {

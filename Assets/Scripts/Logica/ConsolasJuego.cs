@@ -10,7 +10,18 @@ namespace GameStudioDeals.UI.Gameplay
         Microbox = 1,
         Ninvento = 2,
         Segaia = 3,
-        VortexSystems = 4
+        VortexSystems = 4,
+        KronoPlay = 5,
+        NebulaInteractive = 6,
+        AetherTech = 7,
+        HyperionCorp = 8,
+        KitsuneWorks = 9,
+        OnyxDynamics = 10,
+        SolarisEnt = 11,
+        ValhallaSystems = 12,
+        TitanGrid = 13,
+        PulseBox = 14,
+        ZenithInteractive = 15
     }
 
     public enum EstadoCicloConsola
@@ -28,11 +39,15 @@ namespace GameStudioDeals.UI.Gameplay
         public string nombreConsola;
         public string equivalenteReal;
         public FabricanteConsola fabricante;
+        public string idEmpresa;
         public string nombreEmpresa;
+        public TipoEmpresaConsola tipoEmpresa = TipoEmpresaConsola.Primordial;
 
-        [Header("Ciclo Histórico")]
+        [Header("Ciclo Histórico Exacto (DD/MM/AAAA)")]
+        public FechaCalendario fechaLanzamiento;
+        [Tooltip("Si ano == 0, la consola permanece activa sin fecha de salida del mercado.")]
+        public FechaCalendario fechaSalidaMercado;
         public int anoLanzamiento;
-        [Tooltip("0 significa que la consola permanece activa sin fecha de retiro.")]
         public int anoRetiro;
         public EstadoCicloConsola estadoActual = EstadoCicloConsola.NoLanzada;
 
@@ -41,7 +56,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int semanasPorteo = 2;
         public float cuotaMercadoBase = 1.0f;
 
-        public bool TieneRetiroProgramado => anoRetiro > 0;
+        public bool TieneRetiroProgramado => fechaSalidaMercado.EsValida;
 
         public DatosConsola()
         {
@@ -52,8 +67,10 @@ namespace GameStudioDeals.UI.Gameplay
             string nombreConsola,
             string equivalenteReal,
             FabricanteConsola fabricante,
-            int anoLanzamiento,
-            int anoRetiro,
+            string idEmpresa,
+            TipoEmpresaConsola tipoEmpresa,
+            FechaCalendario fechaLanzamiento,
+            FechaCalendario fechaSalidaMercado,
             float costoLicenciaUSD,
             int semanasPorteo,
             float cuotaMercadoBase)
@@ -62,9 +79,13 @@ namespace GameStudioDeals.UI.Gameplay
             this.nombreConsola = nombreConsola;
             this.equivalenteReal = equivalenteReal;
             this.fabricante = fabricante;
+            this.idEmpresa = idEmpresa;
             this.nombreEmpresa = ObtenerNombreEmpresaFabricante(fabricante);
-            this.anoLanzamiento = anoLanzamiento;
-            this.anoRetiro = anoRetiro;
+            this.tipoEmpresa = tipoEmpresa;
+            this.fechaLanzamiento = fechaLanzamiento;
+            this.fechaSalidaMercado = fechaSalidaMercado;
+            this.anoLanzamiento = fechaLanzamiento.ano;
+            this.anoRetiro = fechaSalidaMercado.EsValida ? fechaSalidaMercado.ano : 0;
             this.costoLicenciaUSD = costoLicenciaUSD;
             this.semanasPorteo = semanasPorteo;
             this.cuotaMercadoBase = cuotaMercadoBase;
@@ -72,25 +93,28 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Evalúa si la consola está activa en el mercado durante un año específico.
-        /// Una consola se considera retirada a partir de su año de retiro (inclusive).
+        /// Evalúa si la consola está abierta para nuevos lanzamientos en una fecha exacta (DD/MM/AAAA).
+        /// En cuanto llega o pasa fechaSalidaMercado, queda cerrada y desaparece automáticamente del selector.
+        /// Tampoco aparece si la fecha actual es anterior a fechaLanzamiento.
         /// </summary>
-        public bool EstaActivaEnAno(int ano)
+        public bool EstaActivaEnFecha(FechaCalendario fecha)
         {
-            return EvaluarEstadoEnAno(ano) == EstadoCicloConsola.Activa;
+            return EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.Activa;
         }
 
-        /// <summary>
-        /// Devuelve el estado histórico de la consola para el año indicado.
-        /// </summary>
-        public EstadoCicloConsola EvaluarEstadoEnAno(int ano)
+        public bool EstaActivaEnFecha(int dia, int mes, int ano)
         {
-            if (ano < anoLanzamiento)
+            return EstaActivaEnFecha(new FechaCalendario(dia, mes, ano));
+        }
+
+        public EstadoCicloConsola EvaluarEstadoEnFecha(FechaCalendario fecha)
+        {
+            if (fecha < fechaLanzamiento)
             {
                 return EstadoCicloConsola.NoLanzada;
             }
 
-            if (TieneRetiroProgramado && ano >= anoRetiro)
+            if (TieneRetiroProgramado && fecha >= fechaSalidaMercado)
             {
                 return EstadoCicloConsola.Retirada;
             }
@@ -99,60 +123,88 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Devuelve un factor de vigencia en el mercado (0 si no existe o ya fue retirada;
-        /// arranque gradual en su año de lanzamiento, pico en su vida media y declive previo al retiro).
+        /// Compatibilidad por año (evalúa contra inicio/fin de año cuando no se provee día/mes).
         /// </summary>
-        public float CalcularFactorMercadoEnAno(int ano)
+        public bool EstaActivaEnAno(int ano)
         {
-            if (!EstaActivaEnAno(ano))
-            {
-                return 0f;
-            }
+            return EvaluarEstadoEnAno(ano) == EstadoCicloConsola.Activa;
+        }
 
-            if (ano == anoLanzamiento)
-            {
-                return 0.80f;
-            }
+        public EstadoCicloConsola EvaluarEstadoEnAno(int ano)
+        {
+            if (ano < anoLanzamiento) return EstadoCicloConsola.NoLanzada;
+            if (anoRetiro > 0 && ano >= anoRetiro) return EstadoCicloConsola.Retirada;
+            return EstadoCicloConsola.Activa;
+        }
+
+        /// <summary>
+        /// Curva de vigencia en el mercado para la fecha actual (0 si aún no salió o ya se cerró).
+        /// </summary>
+        public float CalcularFactorMercadoEnFecha(FechaCalendario fecha)
+        {
+            if (!EstaActivaEnFecha(fecha)) return 0f;
+
+            if (fecha.ano == fechaLanzamiento.ano) return 0.82f;
 
             if (TieneRetiroProgramado)
             {
-                int anosRestantes = anoRetiro - ano;
-                if (anosRestantes <= 1) return 0.55f;
-                if (anosRestantes == 2) return 0.78f;
+                int anosRestantes = fechaSalidaMercado.ano - fecha.ano;
+                if (anosRestantes <= 0) return 0.50f;
+                if (anosRestantes == 1) return 0.65f;
+                if (anosRestantes == 2) return 0.82f;
             }
 
             return 1.0f;
         }
 
-        public string ObtenerTextoRetiro()
+        public float CalcularFactorMercadoEnAno(int ano)
         {
-            return TieneRetiroProgramado ? anoRetiro.ToString() : "Activa";
+            return CalcularFactorMercadoEnFecha(new FechaCalendario(1, 7, ano));
         }
 
-        public static string ObtenerNombreEmpresaFabricante(FabricanteConsola fabricante)
+        public string ObtenerTextoLanzamiento() => fechaLanzamiento.FormatearDDMMYYYY();
+        public string ObtenerTextoRetiro() => TieneRetiroProgramado ? fechaSalidaMercado.FormatearDDMMYYYY() : "Activa";
+
+        public static string ObtenerNombreEmpresaFabricante(FabricanteConsola fabricante) => fabricante switch
         {
-            return fabricante == FabricanteConsola.VortexSystems
-                ? "Vortex Systems"
-                : fabricante.ToString();
-        }
+            FabricanteConsola.Sonymax           => "Sonymax",
+            FabricanteConsola.Microbox          => "Microbox",
+            FabricanteConsola.Ninvento          => "Ninvento",
+            FabricanteConsola.Segaia            => "Segaia",
+            FabricanteConsola.VortexSystems     => "VortexSystems",
+            FabricanteConsola.KronoPlay         => "KronoPlay",
+            FabricanteConsola.NebulaInteractive => "Nebula Interactive",
+            FabricanteConsola.AetherTech        => "AetherTech",
+            FabricanteConsola.HyperionCorp      => "Hyperion Corp",
+            FabricanteConsola.KitsuneWorks      => "Kitsune Works",
+            FabricanteConsola.OnyxDynamics      => "Onyx Dynamics",
+            FabricanteConsola.SolarisEnt        => "Solaris Ent.",
+            FabricanteConsola.ValhallaSystems   => "Valhalla Systems",
+            FabricanteConsola.TitanGrid         => "TitanGrid",
+            FabricanteConsola.PulseBox          => "PulseBox",
+            FabricanteConsola.ZenithInteractive => "Zenith Interactive",
+            _                                   => fabricante.ToString()
+        };
     }
 
     /// <summary>
-    /// Administra el ciclo de vida histórico (lanzamiento y retiro) de todas las consolas
-    /// de Sonymax, Microbox, Ninvento y Segaia, sincronizándose automáticamente con el calendario del estudio.
+    /// Administra el ciclo de vida exacto (DD/MM/AAAA) de lanzamiento y cierre automático de mercado
+    /// de las 48 consolas (4 empresas primordiales + 12 empresas aleatorias), conectado a EmpresasConsolas.cs
+    /// y TimeControlManager.cs.
     /// </summary>
     public class ConsolasJuego : MonoBehaviour
     {
-        [Header("Catálogo Histórico de Consolas")]
+        [Header("Catálogo Histórico Completo (48 Consolas)")]
         [SerializeField] private List<DatosConsola> catalogoConsolas = new List<DatosConsola>();
 
         [Header("Referencias del Sistema")]
+        [SerializeField] private EmpresasConsolas empresasConsolas;
         [SerializeField] private TimeControlManager timeControlManager;
 
-        [Header("Estado de Simulación")]
-        [SerializeField] private int anoActual = 2000;
+        [Header("Fecha Actual de Simulación")]
+        [SerializeField] private FechaCalendario fechaActual = new FechaCalendario(1, 1, 2000);
 
-        private int _ultimoAnoProcesado = -1;
+        private bool _inicializado;
 
         public IReadOnlyList<DatosConsola> CatalogoConsolas
         {
@@ -163,32 +215,39 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        public int AnoActual => anoActual;
+        public FechaCalendario FechaActual => fechaActual;
+        public int AnoActual => fechaActual.ano;
 
-        /// <summary>Se dispara cuando una consola entra al mercado al llegar a su año de lanzamiento.</summary>
-        public event Action<DatosConsola, int> OnConsolaLanzada;
+        /// <summary>Se dispara cuando una consola de una empresa activa en la partida entra al mercado.</summary>
+        public event Action<DatosConsola, FechaCalendario> OnConsolaLanzada;
 
-        /// <summary>Se dispara cuando una consola sale del mercado al llegar a su año de retiro.</summary>
-        public event Action<DatosConsola, int> OnConsolaRetirada;
+        /// <summary>Se dispara cuando una consola llega a su fechaSalidaMercado y se cierra para nuevos lanzamientos.</summary>
+        public event Action<DatosConsola, FechaCalendario> OnConsolaRetirada;
 
-        /// <summary>Se dispara cuando el mercado de consolas se actualiza para un año.</summary>
-        public event Action<int> OnMercadoConsolasActualizado;
+        /// <summary>Se dispara cuando el catálogo de consolas activas se actualiza.</summary>
+        public event Action<FechaCalendario> OnMercadoConsolasActualizado;
 
         private void Awake()
         {
             ResolverReferencias();
             AsegurarCatalogoInicializado();
-            int anoInicial = timeControlManager != null ? timeControlManager.CurrentYear : anoActual;
-            SincronizarEstadoInicial(anoInicial);
+            SincronizarEstadoInicial(ObtenerFechaDesdeReloj());
         }
 
         private void OnEnable()
         {
             ResolverReferencias();
+            AsegurarCatalogoInicializado();
             if (timeControlManager != null)
             {
+                timeControlManager.OnDateChanged -= HandleDateChanged;
                 timeControlManager.OnDateChanged += HandleDateChanged;
-                SincronizarSiCambioDeAno(timeControlManager.CurrentYear);
+                ActualizarMercadoParaFecha(ObtenerFechaDesdeReloj(), dispararEventos: false);
+            }
+            if (empresasConsolas != null)
+            {
+                empresasConsolas.OnEmpresasPartidaActualizadas -= HandleEmpresasActualizadas;
+                empresasConsolas.OnEmpresasPartidaActualizadas += HandleEmpresasActualizadas;
             }
         }
 
@@ -198,6 +257,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 timeControlManager.OnDateChanged -= HandleDateChanged;
             }
+            if (empresasConsolas != null)
+            {
+                empresasConsolas.OnEmpresasPartidaActualizadas -= HandleEmpresasActualizadas;
+            }
         }
 
         private void ResolverReferencias()
@@ -206,44 +269,53 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>(FindObjectsInactive.Include);
             }
+            if (empresasConsolas == null)
+            {
+                empresasConsolas = GetComponent<EmpresasConsolas>() ?? FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            }
+            if (empresasConsolas == null)
+            {
+                empresasConsolas = gameObject.AddComponent<EmpresasConsolas>();
+            }
+        }
+
+        private FechaCalendario ObtenerFechaDesdeReloj()
+        {
+            if (timeControlManager != null)
+            {
+                return new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear);
+            }
+            return fechaActual.EsValida ? fechaActual : new FechaCalendario(1, 1, 2000);
         }
 
         private void HandleDateChanged(int day, int month, int year)
         {
-            SincronizarSiCambioDeAno(year);
+            FechaCalendario nueva = new FechaCalendario(day, month, year);
+            if (!_inicializado)
+            {
+                SincronizarEstadoInicial(nueva);
+                return;
+            }
+
+            if (nueva < fechaActual)
+            {
+                // Se cargó o reinició una partida en una fecha anterior: resincronizar sin alertas falsas
+                SincronizarEstadoInicial(nueva);
+            }
+            else if (nueva != fechaActual)
+            {
+                ActualizarMercadoParaFecha(nueva, dispararEventos: true);
+            }
         }
 
-        private void SincronizarSiCambioDeAno(int year)
+        private void HandleEmpresasActualizadas()
         {
-            if (_ultimoAnoProcesado < 0)
-            {
-                SincronizarEstadoInicial(year);
-                return;
-            }
-
-            if (year == _ultimoAnoProcesado)
-            {
-                return;
-            }
-
-            // Si el tiempo avanza varios años (ej. al cargar partida o saltar), procesa año por año
-            if (year > _ultimoAnoProcesado)
-            {
-                for (int y = _ultimoAnoProcesado + 1; y <= year; y++)
-                {
-                    ActualizarMercadoParaAno(y, dispararEventos: true);
-                }
-            }
-            else
-            {
-                // Si se reinició o cargó una partida en un año anterior, resincroniza sin falsos eventos
-                SincronizarEstadoInicial(year);
-            }
+            SincronizarEstadoInicial(ObtenerFechaDesdeReloj());
         }
 
         private void AsegurarCatalogoInicializado()
         {
-            if (catalogoConsolas != null && catalogoConsolas.Count > 0)
+            if (catalogoConsolas != null && catalogoConsolas.Count >= 48)
             {
                 return;
             }
@@ -252,74 +324,148 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Crea el catálogo histórico oficial de las 15 consolas de Sonymax, Microbox, Ninvento y Segaia.
+        /// Crea el catálogo oficial completo de las 48 consolas con sus fechas exactas (DD/MM/AAAA)
+        /// de lanzamiento y salida del mercado (16 de empresas primordiales + 32 de empresas aleatorias).
         /// </summary>
         public static List<DatosConsola> CrearCatalogoHistoricoPorDefecto()
         {
+            static FechaCalendario F(int d, int m, int a) => new FechaCalendario(d, m, a);
+            FechaCalendario Activa = FechaCalendario.SinFecha;
+
             return new List<DatosConsola>
             {
-                // 1. Sonymax (PlayStation)
-                new DatosConsola("playmax_1", "PlayMax 1", "PlayStation 1", FabricanteConsola.Sonymax, 1994, 2003, 120_000f, 1, 1.05f),
-                new DatosConsola("playmax_2", "PlayMax 2", "PlayStation 2", FabricanteConsola.Sonymax, 2000, 2011, 160_000f, 2, 1.35f),
-                new DatosConsola("playmax_3", "PlayMax 3", "PlayStation 3", FabricanteConsola.Sonymax, 2006, 2015, 200_000f, 2, 1.25f),
-                new DatosConsola("playmax_4", "PlayMax 4", "PlayStation 4", FabricanteConsola.Sonymax, 2013, 2022, 220_000f, 2, 1.40f),
-                new DatosConsola("playmax_5", "PlayMax 5", "PlayStation 5", FabricanteConsola.Sonymax, 2020, 0,    260_000f, 2, 1.45f),
+                // =============================================================
+                // EMPRESAS PRIMORDIALES (16 CONSOLAS)
+                // =============================================================
 
-                // 2. Microbox (Xbox)
-                new DatosConsola("microbox_clasica", "Microbox Clásica", "Xbox",            FabricanteConsola.Microbox, 2001, 2006, 150_000f, 2, 0.95f),
-                new DatosConsola("microbox_360",     "Microbox 360",     "Xbox 360",        FabricanteConsola.Microbox, 2005, 2015, 180_000f, 2, 1.25f),
-                new DatosConsola("microbox_one",     "Microbox One",     "Xbox One",        FabricanteConsola.Microbox, 2013, 2021, 200_000f, 2, 1.15f),
-                new DatosConsola("microbox_series",  "Microbox Series",  "Xbox Series X/S", FabricanteConsola.Microbox, 2020, 0,    240_000f, 2, 1.25f),
+                // 1. Sonymax (5)
+                new DatosConsola("playmax_1", "PlayMax 1", "PlayStation 1", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(9, 9, 1995),   F(1, 10, 2004),  120_000f, 1, 1.05f),
+                new DatosConsola("playmax_2", "PlayMax 2", "PlayStation 2", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(26, 10, 2000), F(8, 11, 2013),  160_000f, 2, 1.35f),
+                new DatosConsola("playmax_3", "PlayMax 3", "PlayStation 3", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(17, 11, 2006), F(29, 5, 2017),  200_000f, 2, 1.25f),
+                new DatosConsola("playmax_4", "PlayMax 4", "PlayStation 4", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(15, 11, 2013), F(31, 12, 2025), 220_000f, 2, 1.40f),
+                new DatosConsola("playmax_5", "PlayMax 5", "PlayStation 5", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(12, 11, 2020), Activa,          260_000f, 2, 1.45f),
 
-                // 3. Ninvento (Nintendo)
-                new DatosConsola("ninvento_64",     "Ninvento 64",        "Nintendo 64",     FabricanteConsola.Ninvento, 1996, 2002, 110_000f, 1, 0.95f),
-                new DatosConsola("ninvento_cube",   "Ninvento Cube",      "GameCube",        FabricanteConsola.Ninvento, 2001, 2007, 140_000f, 2, 1.00f),
-                new DatosConsola("ninvento_wii",    "Ninvento Wii / Vii", "Wii",             FabricanteConsola.Ninvento, 2006, 2013, 150_000f, 2, 1.30f),
-                new DatosConsola("ninvento_vii_u",  "Ninvento Vii U",     "Wii U",           FabricanteConsola.Ninvento, 2012, 2017, 160_000f, 2, 0.80f),
-                new DatosConsola("ninvento_switch", "Ninvento Switch",    "Nintendo Switch", FabricanteConsola.Ninvento, 2017, 0,    190_000f, 2, 1.45f),
+                // 2. Microbox (4)
+                new DatosConsola("microbox_clasica", "Microbox Clásica", "Xbox",            FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(15, 11, 2001), F(12, 8, 2008),  150_000f, 2, 0.95f),
+                new DatosConsola("microbox_360",     "Microbox 360",     "Xbox 360",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2005), F(20, 4, 2016),  180_000f, 2, 1.25f),
+                new DatosConsola("microbox_one",     "Microbox One",     "Xbox One",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2013), F(31, 12, 2023), 200_000f, 2, 1.15f),
+                new DatosConsola("microbox_series",  "Microbox Series",  "Xbox Series X/S", FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(10, 11, 2020), Activa,          240_000f, 2, 1.25f),
 
-                // 4. Segaia (Sega)
-                new DatosConsola("segaia_dream", "Segaia Dream", "Dreamcast", FabricanteConsola.Segaia, 1999, 2002, 100_000f, 1, 0.80f),
+                // 3. Ninvento (6)
+                new DatosConsola("ninvento_64",       "Ninvento 64",       "Nintendo 64",       FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(29, 9, 1996),  F(20, 8, 2002),  110_000f, 1, 0.95f),
+                new DatosConsola("ninvento_cube",     "Ninvento Cube",     "GameCube",          FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2001), F(14, 8, 2007),  140_000f, 2, 1.00f),
+                new DatosConsola("ninvento_vii",      "Ninvento Vii",      "Wii",               FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(19, 11, 2006), F(20, 10, 2013), 150_000f, 2, 1.30f),
+                new DatosConsola("ninvento_vii_u",    "Ninvento Vii U",    "Wii U",             FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2012), F(31, 1, 2017),  160_000f, 2, 0.80f),
+                new DatosConsola("ninvento_switch",   "Ninvento Switch",   "Nintendo Switch",   FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(3, 3, 2017),   F(31, 12, 2027), 190_000f, 2, 1.45f),
+                new DatosConsola("ninvento_switch_2", "Ninvento Switch 2", "Nintendo Switch 2", FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(5, 6, 2025),   Activa,          230_000f, 2, 1.50f),
 
-                // 5. Vortex Systems (Gigante Tecnológico / Híbrido)
-                new DatosConsola("vortex_one", "Vortex One", "Consola Híbrida / Tech Gen 1", FabricanteConsola.VortexSystems, 2010, 2017, 210_000f, 2, 1.20f),
-                new DatosConsola("vortex_x",   "Vortex X",   "Consola Híbrida / Tech Gen 2", FabricanteConsola.VortexSystems, 2018, 0,    250_000f, 2, 1.35f)
+                // 4. Segaia (1)
+                new DatosConsola("segaia_dream", "Segaia Dream", "Dreamcast", FabricanteConsola.Segaia, "segaia", TipoEmpresaConsola.Primordial, F(9, 9, 1999), F(14, 2, 2002), 100_000f, 1, 0.80f),
+
+                // =============================================================
+                // EMPRESAS ALEATORIAS (32 CONSOLAS)
+                // =============================================================
+
+                // 5. VortexSystems (2)
+                new DatosConsola("vortex_one", "Vortex One", "Potencia / Tech Gen 1", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(14, 10, 2010), F(15, 11, 2017), 210_000f, 2, 1.20f),
+                new DatosConsola("vortex_x",   "Vortex X",   "Potencia / Tech Gen 2", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(18, 10, 2018), Activa,          250_000f, 2, 1.35f),
+
+                // 6. KronoPlay (2)
+                new DatosConsola("krono_deck",   "Krono Deck",   "Híbrida Indie Gen 1", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(12, 6, 2014),  F(30, 9, 2021), 130_000f, 1, 1.10f),
+                new DatosConsola("krono_deck_2", "Krono Deck 2", "Híbrida Indie Gen 2", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(15, 11, 2021), Activa,         170_000f, 1, 1.25f),
+
+                // 7. Nebula Interactive (2)
+                new DatosConsola("nebula_core",  "Nebula Core",  "Online / Live Service Gen 1", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(8, 11, 2011),  F(20, 12, 2019), 180_000f, 2, 1.15f),
+                new DatosConsola("nebula_cloud", "Nebula Cloud", "Online / Live Service Gen 2", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(20, 11, 2020), Activa,          210_000f, 2, 1.25f),
+
+                // 8. AetherTech (3)
+                new DatosConsola("aether_pulse", "Aether Pulse", "Competidor Temprano Gen 1", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(5, 11, 2003),  F(10, 6, 2010), 150_000f, 2, 1.00f),
+                new DatosConsola("aether_nova",  "Aether Nova",  "Competidor Temprano Gen 2", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(12, 11, 2010), F(15, 8, 2018), 190_000f, 2, 1.15f),
+                new DatosConsola("aether_prism", "Aether Prism", "Competidor Temprano Gen 3", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(10, 11, 2018), Activa,         230_000f, 2, 1.25f),
+
+                // 9. Hyperion Corp (3)
+                new DatosConsola("hyperion_128",      "Hyperion 128",      "Gama Alta Gen 1", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(22, 9, 2004),  F(30, 11, 2012), 185_000f, 2, 1.10f),
+                new DatosConsola("hyperion_evo",      "Hyperion Evo",      "Gama Alta Gen 2", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(19, 11, 2013), F(15, 10, 2021), 225_000f, 2, 1.25f),
+                new DatosConsola("hyperion_infinity", "Hyperion Infinity", "Gama Alta Gen 3", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(4, 11, 2021),  Activa,          270_000f, 2, 1.35f),
+
+                // 10. Kitsune Works (4)
+                new DatosConsola("kitsune_pocket",  "Kitsune Pocket",  "Portátil JRPG Gen 1", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(21, 3, 2001),  F(10, 8, 2008),  125_000f, 1, 1.05f),
+                new DatosConsola("kitsune_dual",    "Kitsune Dual",    "Portátil JRPG Gen 2", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(15, 11, 2008), F(30, 6, 2016),  150_000f, 1, 1.20f),
+                new DatosConsola("kitsune_mirage",  "Kitsune Mirage",  "Portátil JRPG Gen 3", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(18, 5, 2016),  F(31, 12, 2023), 185_000f, 2, 1.25f),
+                new DatosConsola("kitsune_horizon", "Kitsune Horizon", "Portátil JRPG Gen 4", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(22, 11, 2023), Activa,          220_000f, 2, 1.35f),
+
+                // 11. Onyx Dynamics (4)
+                new DatosConsola("onyx_640",          "Onyx 640",          "Hardware Lujo Gen 1", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(10, 11, 2002), F(15, 9, 2009),  190_000f, 2, 1.05f),
+                new DatosConsola("onyx_cinema",       "Onyx Cinema",       "Hardware Lujo Gen 2", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(12, 11, 2009), F(20, 11, 2016), 230_000f, 2, 1.20f),
+                new DatosConsola("onyx_sovereign",    "Onyx Sovereign",    "Hardware Lujo Gen 3", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(8, 11, 2016),  F(31, 12, 2024), 260_000f, 2, 1.30f),
+                new DatosConsola("onyx_sovereign_ii", "Onyx Sovereign II", "Hardware Lujo Gen 4", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(14, 11, 2024), Activa,          295_000f, 2, 1.40f),
+
+                // 12. Solaris Ent. (3)
+                new DatosConsola("solaris_move",      "Solaris Move",      "Movimiento / Familiar", FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(16, 11, 2005), F(20, 5, 2012),  145_000f, 1, 1.15f),
+                new DatosConsola("solaris_vision_vr", "Solaris Vision VR", "VR Gen 1",              FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(28, 10, 2012), F(10, 10, 2019), 185_000f, 2, 1.10f),
+                new DatosConsola("solaris_sphere",    "Solaris Sphere",    "VR / Familiar Gen 2",   FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(15, 11, 2019), Activa,          220_000f, 2, 1.25f),
+
+                // 13. Valhalla Systems (3)
+                new DatosConsola("valhalla_core",   "Valhalla Core",   "RPG / Mundo Abierto Gen 1", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(24, 11, 2006), F(15, 11, 2014), 175_000f, 2, 1.15f),
+                new DatosConsola("valhalla_odin",   "Valhalla Odin",   "RPG / Mundo Abierto Gen 2", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(12, 11, 2014), F(20, 11, 2022), 215_000f, 2, 1.25f),
+                new DatosConsola("valhalla_asgard", "Valhalla Asgard", "RPG / Mundo Abierto Gen 3", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(17, 11, 2022), Activa,          255_000f, 2, 1.35f),
+
+                // 14. TitanGrid (3)
+                new DatosConsola("titan_arena", "Titan Arena", "Competitivo / Esports Gen 1", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(4, 10, 2007),  F(12, 12, 2014), 175_000f, 2, 1.15f),
+                new DatosConsola("titan_pro",   "Titan Pro",   "Competitivo / Esports Gen 2", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(10, 11, 2014), F(15, 11, 2021), 215_000f, 2, 1.25f),
+                new DatosConsola("titan_apex",  "Titan Apex",  "Competitivo / Esports Gen 3", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(19, 11, 2021), Activa,          250_000f, 2, 1.35f),
+
+                // 15. PulseBox (2 — quiebra el 18/01/2023)
+                new DatosConsola("pulse_mini",   "Pulse Mini",   "Microconsola Gen 1", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(14, 6, 2013),  F(30, 9, 2018),  95_000f,  1, 0.85f),
+                new DatosConsola("pulse_stream", "Pulse Stream", "Nube / Microconsola", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(19, 11, 2019), F(18, 1, 2023), 120_000f, 1, 0.90f),
+
+                // 16. Zenith Interactive (1)
+                new DatosConsola("zenith_one", "Zenith One", "Gigante Tech AAA", FabricanteConsola.ZenithInteractive, "zenith_interactive", TipoEmpresaConsola.Aleatoria, F(11, 11, 2021), Activa, 300_000f, 2, 1.50f)
             };
         }
 
-        /// <summary>
-        /// Establece el estado inicial de todas las consolas para el año de arranque/carga
-        /// sin disparar notificaciones de lanzamiento o retiro retrospectivas.
-        /// </summary>
         public void SincronizarEstadoInicial(int anoInicial)
         {
+            SincronizarEstadoInicial(new FechaCalendario(1, 1, anoInicial));
+        }
+
+        public void SincronizarEstadoInicial(FechaCalendario fechaInicial)
+        {
+            ResolverReferencias();
             AsegurarCatalogoInicializado();
-            anoActual = anoInicial;
-            _ultimoAnoProcesado = anoInicial;
+
+            fechaActual = fechaInicial.EsValida ? fechaInicial : new FechaCalendario(1, 1, 2000);
+            _inicializado = true;
 
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
                 DatosConsola consola = catalogoConsolas[i];
                 if (consola == null) continue;
-                consola.estadoActual = consola.EvaluarEstadoEnAno(anoInicial);
+                consola.estadoActual = consola.EvaluarEstadoEnFecha(fechaActual);
             }
 
-            OnMercadoConsolasActualizado?.Invoke(anoActual);
+            OnMercadoConsolasActualizado?.Invoke(fechaActual);
+        }
+
+        public void ActualizarMercadoParaAno(int nuevoAno, bool dispararEventos = true)
+        {
+            ActualizarMercadoParaFecha(new FechaCalendario(31, 12, nuevoAno), dispararEventos);
         }
 
         /// <summary>
-        /// Actualiza el estado de lanzamiento y retiro de todas las consolas para el año indicado
-        /// y dispara los eventos OnConsolaLanzada / OnConsolaRetirada en cada transición.
+        /// Actualiza el estado de lanzamiento y cierre automático de todas las consolas para la fecha exacta.
+        /// Dispara OnConsolaLanzada y OnConsolaRetirada solo para empresas activas en la partida actual.
         /// </summary>
-        public void ActualizarMercadoParaAno(int nuevoAno, bool dispararEventos = true)
+        public void ActualizarMercadoParaFecha(FechaCalendario nuevaFecha, bool dispararEventos = true)
         {
+            ResolverReferencias();
             AsegurarCatalogoInicializado();
 
-            anoActual = nuevoAno;
-            _ultimoAnoProcesado = nuevoAno;
+            fechaActual = nuevaFecha.EsValida ? nuevaFecha : new FechaCalendario(1, 1, 2000);
+            _inicializado = true;
 
-            List<DatosConsola> lanzadasEsteAno = null;
-            List<DatosConsola> retiradasEsteAno = null;
+            List<DatosConsola> lanzadas = null;
+            List<DatosConsola> retiradas = null;
 
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
@@ -327,170 +473,172 @@ namespace GameStudioDeals.UI.Gameplay
                 if (consola == null) continue;
 
                 EstadoCicloConsola estadoPrevio = consola.estadoActual;
-                EstadoCicloConsola estadoNuevo = consola.EvaluarEstadoEnAno(nuevoAno);
+                EstadoCicloConsola estadoNuevo = consola.EvaluarEstadoEnFecha(fechaActual);
                 consola.estadoActual = estadoNuevo;
 
-                if (!dispararEventos || estadoPrevio == estadoNuevo)
-                {
-                    continue;
-                }
+                if (!dispararEventos || estadoPrevio == estadoNuevo) continue;
+                if (!PerteneceAEmpresaActivaEnPartida(consola)) continue;
 
                 if (estadoPrevio == EstadoCicloConsola.NoLanzada && estadoNuevo == EstadoCicloConsola.Activa)
                 {
-                    if (lanzadasEsteAno == null) lanzadasEsteAno = new List<DatosConsola>();
-                    lanzadasEsteAno.Add(consola);
+                    if (lanzadas == null) lanzadas = new List<DatosConsola>();
+                    lanzadas.Add(consola);
                 }
                 else if (estadoPrevio != EstadoCicloConsola.Retirada && estadoNuevo == EstadoCicloConsola.Retirada)
                 {
-                    if (retiradasEsteAno == null) retiradasEsteAno = new List<DatosConsola>();
-                    retiradasEsteAno.Add(consola);
+                    if (retiradas == null) retiradas = new List<DatosConsola>();
+                    retiradas.Add(consola);
                 }
             }
 
-            if (lanzadasEsteAno != null)
+            if (lanzadas != null)
             {
-                for (int i = 0; i < lanzadasEsteAno.Count; i++)
+                for (int i = 0; i < lanzadas.Count; i++)
                 {
-                    DatosConsola c = lanzadasEsteAno[i];
-                    Debug.Log($"[ConsolasJuego] ¡LANZAMIENTO EN {nuevoAno}! {c.nombreConsola} ({c.nombreEmpresa}) llega al mercado.");
-                    OnConsolaLanzada?.Invoke(c, nuevoAno);
+                    DatosConsola c = lanzadas[i];
+                    Debug.Log($"[ConsolasJuego] ¡LANZAMIENTO ({fechaActual})! {c.nombreConsola} ({c.nombreEmpresa}) llega al mercado.");
+                    OnConsolaLanzada?.Invoke(c, fechaActual);
                 }
             }
 
-            if (retiradasEsteAno != null)
+            if (retiradas != null)
             {
-                for (int i = 0; i < retiradasEsteAno.Count; i++)
+                for (int i = 0; i < retiradas.Count; i++)
                 {
-                    DatosConsola c = retiradasEsteAno[i];
-                    Debug.Log($"[ConsolasJuego] RETIRO EN {nuevoAno}: {c.nombreConsola} ({c.nombreEmpresa}) deja de fabricarse y sale del mercado.");
-                    OnConsolaRetirada?.Invoke(c, nuevoAno);
+                    DatosConsola c = retiradas[i];
+                    Debug.Log($"[ConsolasJuego] CIERRE DE MERCADO ({fechaActual}): {c.nombreConsola} ({c.nombreEmpresa}) cerrada para nuevos lanzamientos.");
+                    OnConsolaRetirada?.Invoke(c, fechaActual);
                 }
             }
 
-            OnMercadoConsolasActualizado?.Invoke(nuevoAno);
+            OnMercadoConsolasActualizado?.Invoke(fechaActual);
+        }
+
+        private bool PerteneceAEmpresaActivaEnPartida(DatosConsola consola)
+        {
+            if (consola == null) return false;
+            if (empresasConsolas == null) return consola.tipoEmpresa == TipoEmpresaConsola.Primordial;
+            return empresasConsolas.EstaEmpresaEnPartida(consola.idEmpresa) ||
+                   empresasConsolas.EstaEmpresaEnPartida(consola.nombreEmpresa);
         }
 
         // =====================================================================
-        // CONSULTAS DE CONSOLAS POR AÑO, FABRICANTE Y ESTADO
+        // CONSULTAS PARA SELECTOR DE LANZAMIENTOS Y EXCLUSIVIDADES
         // =====================================================================
+
+        /// <summary>
+        /// Devuelve ÚNICAMENTE las consolas abiertas para nuevos lanzamientos en la fecha consultada:
+        /// - Pertenecen a empresas presentes en la partida actual (4 primordiales + aleatorias elegidas).
+        /// - Ya se lanzaron (fecha >= fechaLanzamiento).
+        /// - Aún no llegan a su fechaSalidaMercado (o siguen Activas).
+        /// </summary>
+        public List<DatosConsola> ObtenerConsolasDisponiblesParaLanzamiento(FechaCalendario? fecha = null)
+        {
+            ResolverReferencias();
+            AsegurarCatalogoInicializado();
+
+            FechaCalendario f = fecha ?? ObtenerFechaDesdeReloj();
+            List<DatosConsola> resultado = new List<DatosConsola>();
+
+            for (int i = 0; i < catalogoConsolas.Count; i++)
+            {
+                DatosConsola c = catalogoConsolas[i];
+                if (c == null) continue;
+                if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
+                if (c.EstaActivaEnFecha(f))
+                {
+                    resultado.Add(c);
+                }
+            }
+
+            return resultado;
+        }
+
+        public bool EstaConsolaAbiertaParaLanzamiento(string idConsola, FechaCalendario? fecha = null)
+        {
+            DatosConsola c = ObtenerConsolaPorId(idConsola);
+            if (c == null) return false;
+            if (!PerteneceAEmpresaActivaEnPartida(c)) return false;
+            FechaCalendario f = fecha ?? ObtenerFechaDesdeReloj();
+            return c.EstaActivaEnFecha(f);
+        }
 
         public List<DatosConsola> ObtenerConsolasActivas(int? ano = null)
         {
-            return ObtenerConsolasPorEstado(EstadoCicloConsola.Activa, ano);
+            FechaCalendario f = ano.HasValue ? new FechaCalendario(31, 12, ano.Value) : ObtenerFechaDesdeReloj();
+            return ObtenerConsolasDisponiblesParaLanzamiento(f);
         }
 
-        public List<DatosConsola> ObtenerConsolasRetiradas(int? ano = null)
+        public List<DatosConsola> ObtenerConsolasActivasPorEmpresa(string nombreOIdEmpresa, FechaCalendario? fecha = null)
         {
-            return ObtenerConsolasPorEstado(EstadoCicloConsola.Retirada, ano);
-        }
-
-        public List<DatosConsola> ObtenerProximosLanzamientos(int? ano = null)
-        {
-            return ObtenerConsolasPorEstado(EstadoCicloConsola.NoLanzada, ano);
-        }
-
-        public List<DatosConsola> ObtenerConsolasPorEstado(EstadoCicloConsola estado, int? ano = null)
-        {
+            ResolverReferencias();
             AsegurarCatalogoInicializado();
-            int anoConsulta = ano ?? anoActual;
-            List<DatosConsola> resultado = new List<DatosConsola>();
 
+            FechaCalendario f = fecha ?? ObtenerFechaDesdeReloj();
+            List<DatosConsola> resultado = new List<DatosConsola>();
+            if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return resultado;
+
+            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null && consola.EvaluarEstadoEnAno(anoConsulta) == estado)
+                DatosConsola c = catalogoConsolas[i];
+                if (c == null) continue;
+                if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
+                if ((EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == norm ||
+                     EmpresasConsolas.NormalizarClave(c.idEmpresa) == norm) &&
+                    c.EstaActivaEnFecha(f))
                 {
-                    resultado.Add(consola);
+                    resultado.Add(c);
                 }
             }
 
             return resultado;
         }
 
-        public List<DatosConsola> ObtenerConsolasActivasPorFabricante(FabricanteConsola fabricante, int? ano = null)
+        public List<DatosConsola> ObtenerConsolasActivasPorEmpresa(string nombreOIdEmpresa, int ano)
         {
+            // Para compatibilidad por año, verifica si la empresa tiene alguna consola activa en ese año
+            ResolverReferencias();
             AsegurarCatalogoInicializado();
-            int anoConsulta = ano ?? anoActual;
+
             List<DatosConsola> resultado = new List<DatosConsola>();
+            if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return resultado;
+
+            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
+            FechaCalendario inicioAno = new FechaCalendario(1, 1, ano);
+            FechaCalendario finAno = new FechaCalendario(31, 12, ano);
 
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null &&
-                    consola.fabricante == fabricante &&
-                    consola.EstaActivaEnAno(anoConsulta))
+                DatosConsola c = catalogoConsolas[i];
+                if (c == null) continue;
+                if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
+                if (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) != norm &&
+                    EmpresasConsolas.NormalizarClave(c.idEmpresa) != norm) continue;
+
+                bool yaSalioEnAno = c.fechaLanzamiento <= finAno;
+                bool sigueAbiertaEnAno = !c.TieneRetiroProgramado || c.fechaSalidaMercado > inicioAno;
+                if (yaSalioEnAno && sigueAbiertaEnAno)
                 {
-                    resultado.Add(consola);
+                    resultado.Add(c);
                 }
             }
 
             return resultado;
         }
 
-        public List<DatosConsola> ObtenerConsolasActivasPorEmpresa(string nombreEmpresa, int? ano = null)
+        public bool TieneConsolaActivaLaEmpresa(string nombreOIdEmpresa, FechaCalendario fecha)
         {
-            AsegurarCatalogoInicializado();
-            int anoConsulta = ano ?? anoActual;
-            List<DatosConsola> resultado = new List<DatosConsola>();
-
-            if (string.IsNullOrWhiteSpace(nombreEmpresa))
-            {
-                return resultado;
-            }
-
-            string buscada = nombreEmpresa.Trim();
-            for (int i = 0; i < catalogoConsolas.Count; i++)
-            {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null &&
-                    string.Equals(consola.nombreEmpresa?.Trim(), buscada, StringComparison.OrdinalIgnoreCase) &&
-                    consola.EstaActivaEnAno(anoConsulta))
-                {
-                    resultado.Add(consola);
-                }
-            }
-
-            return resultado;
+            return ObtenerConsolasActivasPorEmpresa(nombreOIdEmpresa, fecha).Count > 0;
         }
 
-        /// <summary>
-        /// Devuelve todas las consolas cuyo año de lanzamiento coincide exactamente con el año consultado.
-        /// </summary>
-        public List<DatosConsola> ObtenerLanzamientosDelAno(int ano)
+        public bool TieneConsolaActivaLaEmpresa(string nombreOIdEmpresa, int? ano = null)
         {
-            AsegurarCatalogoInicializado();
-            List<DatosConsola> resultado = new List<DatosConsola>();
-
-            for (int i = 0; i < catalogoConsolas.Count; i++)
+            if (ano.HasValue)
             {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null && consola.anoLanzamiento == ano)
-                {
-                    resultado.Add(consola);
-                }
+                return ObtenerConsolasActivasPorEmpresa(nombreOIdEmpresa, ano.Value).Count > 0;
             }
-
-            return resultado;
-        }
-
-        /// <summary>
-        /// Devuelve todas las consolas cuyo año de retiro coincide exactamente con el año consultado.
-        /// </summary>
-        public List<DatosConsola> ObtenerRetirosDelAno(int ano)
-        {
-            AsegurarCatalogoInicializado();
-            List<DatosConsola> resultado = new List<DatosConsola>();
-
-            for (int i = 0; i < catalogoConsolas.Count; i++)
-            {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null && consola.TieneRetiroProgramado && consola.anoRetiro == ano)
-                {
-                    resultado.Add(consola);
-                }
-            }
-
-            return resultado;
+            return ObtenerConsolasActivasPorEmpresa(nombreOIdEmpresa, ObtenerFechaDesdeReloj()).Count > 0;
         }
 
         public DatosConsola ObtenerConsolaPorId(string idConsola)
@@ -498,69 +646,74 @@ namespace GameStudioDeals.UI.Gameplay
             AsegurarCatalogoInicializado();
             if (string.IsNullOrWhiteSpace(idConsola)) return null;
 
-            string buscado = idConsola.Trim();
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
-                DatosConsola consola = catalogoConsolas[i];
-                if (consola != null &&
-                    string.Equals(consola.idConsola?.Trim(), buscado, StringComparison.OrdinalIgnoreCase))
+                DatosConsola c = catalogoConsolas[i];
+                if (c != null && EmpresasConsolas.NormalizarClave(c.idConsola) == norm)
                 {
-                    return consola;
+                    return c;
                 }
             }
-
             return null;
         }
 
-        /// <summary>
-        /// Devuelve la consola activa más reciente de una empresa en el año consultado
-        /// (o null si la compañía ya retiró todo su hardware, como Segaia a partir de 2002).
-        /// </summary>
-        public DatosConsola ObtenerConsolaPrincipalDeEmpresa(string nombreEmpresa, int? ano = null)
+        public DatosConsola ObtenerConsolaPrincipalDeEmpresa(string nombreOIdEmpresa, FechaCalendario? fecha = null)
         {
-            List<DatosConsola> activas = ObtenerConsolasActivasPorEmpresa(nombreEmpresa, ano);
-            if (activas.Count == 0)
-            {
-                return null;
-            }
+            List<DatosConsola> activas = ObtenerConsolasActivasPorEmpresa(nombreOIdEmpresa, fecha);
+            if (activas.Count == 0) return null;
 
             DatosConsola masReciente = activas[0];
             for (int i = 1; i < activas.Count; i++)
             {
-                if (activas[i].anoLanzamiento >= masReciente.anoLanzamiento)
+                if (activas[i].fechaLanzamiento >= masReciente.fechaLanzamiento)
                 {
                     masReciente = activas[i];
                 }
             }
-
             return masReciente;
         }
 
-        public bool TieneConsolaActivaLaEmpresa(string nombreEmpresa, int? ano = null)
+        /// <summary>
+        /// Devuelve la fecha más temprana de entrada y más tardía de salida de una empresa (SinFecha si tiene consola Activa).
+        /// </summary>
+        public static void ObtenerVentanaHistoricaEmpresa(
+            string nombreOIdEmpresa,
+            out FechaCalendario primeraSalida,
+            out FechaCalendario cierreDefinitivo)
         {
-            return ObtenerConsolasActivasPorEmpresa(nombreEmpresa, ano).Count > 0;
+            primeraSalida = FechaCalendario.SinFecha;
+            cierreDefinitivo = FechaCalendario.SinFecha;
+
+            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
+            List<DatosConsola> todas = CrearCatalogoHistoricoPorDefecto();
+            bool algunaSinRetiro = false;
+
+            for (int i = 0; i < todas.Count; i++)
+            {
+                DatosConsola c = todas[i];
+                if (EmpresasConsolas.NormalizarClave(c.idEmpresa) != norm &&
+                    EmpresasConsolas.NormalizarClave(c.nombreEmpresa) != norm) continue;
+
+                if (!primeraSalida.EsValida || c.fechaLanzamiento < primeraSalida)
+                {
+                    primeraSalida = c.fechaLanzamiento;
+                }
+
+                if (!c.TieneRetiroProgramado)
+                {
+                    algunaSinRetiro = true;
+                }
+                else if (!cierreDefinitivo.EsValida || c.fechaSalidaMercado > cierreDefinitivo)
+                {
+                    cierreDefinitivo = c.fechaSalidaMercado;
+                }
+            }
+
+            if (algunaSinRetiro)
+            {
+                cierreDefinitivo = FechaCalendario.SinFecha;
+            }
         }
-
-        // =====================================================================
-        // UTILIDADES DE PRUEBA EN EL INSPECTOR
-        // =====================================================================
-
-        [ContextMenu("Simular Año 2000 (Inicio)")]
-        private void SimularAno2000() => SincronizarEstadoInicial(2000);
-
-        [ContextMenu("Simular Año 2002 (Retiro Segaia Dream y Ninvento 64)")]
-        private void SimularAno2002() => ActualizarMercadoParaAno(2002, true);
-
-        [ContextMenu("Simular Año 2006 (Lanzamiento PlayMax 3 y Wii / Retiro Microbox Clásica)")]
-        private void SimularAno2006() => ActualizarMercadoParaAno(2006, true);
-
-        [ContextMenu("Simular Año 2010 (Entrada Vortex Systems - Vortex One)")]
-        private void SimularAno2010() => ActualizarMercadoParaAno(2010, true);
-
-        [ContextMenu("Simular Año 2018 (Lanzamiento Vortex X)")]
-        private void SimularAno2018() => ActualizarMercadoParaAno(2018, true);
-
-        [ContextMenu("Simular Año 2020 (PlayMax 5 y Microbox Series)")]
-        private void SimularAno2020() => ActualizarMercadoParaAno(2020, true);
     }
 }

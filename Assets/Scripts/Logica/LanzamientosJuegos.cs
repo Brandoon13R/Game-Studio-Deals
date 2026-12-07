@@ -152,6 +152,54 @@ namespace GameStudioDeals.UI.Gameplay
         public bool platIOS = false;
         public bool platAndroid = false;
         public bool platVortexSystems = false;
+        [Tooltip("IDs de consolas individuales seleccionadas (ej. playmax_1, playmax_2, kitsune_pocket).")]
+        public List<string> idsConsolasSeleccionadas = new List<string>();
+
+        public bool EstaConsolaSeleccionada(string idConsola)
+        {
+            if (idsConsolasSeleccionadas == null || string.IsNullOrWhiteSpace(idConsola)) return false;
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
+            for (int i = 0; i < idsConsolasSeleccionadas.Count; i++)
+            {
+                if (EmpresasConsolas.NormalizarClave(idsConsolasSeleccionadas[i]) == norm) return true;
+            }
+            return false;
+        }
+
+        public void EstablecerConsolaSeleccionada(string idConsola, bool activa)
+        {
+            if (string.IsNullOrWhiteSpace(idConsola)) return;
+            if (idsConsolasSeleccionadas == null) idsConsolasSeleccionadas = new List<string>();
+
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
+            int idx = -1;
+            for (int i = 0; i < idsConsolasSeleccionadas.Count; i++)
+            {
+                if (EmpresasConsolas.NormalizarClave(idsConsolasSeleccionadas[i]) == norm)
+                {
+                    idx = i;
+                    break;
+                }
+            }
+
+            if (activa && idx < 0) idsConsolasSeleccionadas.Add(idConsola.Trim());
+            else if (!activa && idx >= 0) idsConsolasSeleccionadas.RemoveAt(idx);
+        }
+
+        public int ContarConsolasSeleccionadas()
+        {
+            return idsConsolasSeleccionadas != null ? idsConsolasSeleccionadas.Count : 0;
+        }
+
+        public int ContarPlataformasTotalesActivas(bool modoConsolasIndividuales)
+        {
+            if (!modoConsolasIndividuales) return ContarPlataformasActivas();
+            int count = ContarConsolasSeleccionadas();
+            if (platPC) count++;
+            if (platIOS) count++;
+            if (platAndroid) count++;
+            return count;
+        }
 
         public bool EstaCampanaActiva(TipoCampanaMarketing tipo) => tipo switch
         {
@@ -260,7 +308,8 @@ namespace GameStudioDeals.UI.Gameplay
                 platSegaia = platSegaia,
                 platIOS = platIOS,
                 platAndroid = platAndroid,
-                platVortexSystems = platVortexSystems
+                platVortexSystems = platVortexSystems,
+                idsConsolasSeleccionadas = idsConsolasSeleccionadas != null ? new List<string>(idsConsolasSeleccionadas) : new List<string>()
             };
         }
     }
@@ -444,6 +493,30 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Devuelve el nombre de la compañía con contrato de exclusividad activo (primordial o aleatoria).
+        /// </summary>
+        public static bool ObtenerEmpresaExclusivaActiva(Exclusividad exclusividad, out string nombreEmpresa)
+        {
+            nombreEmpresa = "";
+            if (exclusividad == null || exclusividad.ExclusividadFirmadas == null || exclusividad.ExclusividadFirmadas.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = exclusividad.ExclusividadFirmadas.Count - 1; i >= 0; i--)
+            {
+                Empresas candidato = exclusividad.ExclusividadFirmadas[i];
+                if (candidato == null || string.IsNullOrWhiteSpace(candidato.nombreEmpresa)) continue;
+                if (candidato.estado == EstadoContratoExclusividad.Cumplido ||
+                    candidato.estado == EstadoContratoExclusividad.Fallido) continue;
+                nombreEmpresa = candidato.nombreEmpresa.Trim();
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Detecta si el estudio tiene un contrato activo en Exclusividad.cs y devuelve la plataforma exclusiva asociada.
         /// </summary>
         public static bool ObtenerPlataformaExclusivaActiva(Exclusividad exclusividad, out PlataformaLanzamiento platExclusiva, out string nombreEmpresa)
@@ -488,7 +561,9 @@ namespace GameStudioDeals.UI.Gameplay
             DatosLanzamientoProyecto datos,
             DatosJuegoComoServicioProyecto srv,
             Exclusividad exclusividad,
-            int anoActual)
+            int anoActual,
+            ConsolasJuego consolasJuego = null,
+            FechaCalendario? fechaActual = null)
         {
             if (datos == null) return;
 
@@ -517,7 +592,54 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 4. Plataformas según año y contrato de exclusividad
+            // 4. Modo Consolas Individuales (cierre automático por fechaSalidaMercado y exclusión de no lanzadas)
+            if (consolasJuego != null)
+            {
+                FechaCalendario fecha = fechaActual ?? consolasJuego.FechaActual;
+                if (datos.idsConsolasSeleccionadas == null) datos.idsConsolasSeleccionadas = new List<string>();
+
+                // Desactivar móviles antes de 2008
+                if (anoActual < 2008)
+                {
+                    datos.platIOS = false;
+                    datos.platAndroid = false;
+                }
+
+                // Purgar automáticamente cualquier consola cerrada por fechaSalidaMercado, no lanzada o de empresa ausente
+                for (int i = datos.idsConsolasSeleccionadas.Count - 1; i >= 0; i--)
+                {
+                    if (!consolasJuego.EstaConsolaAbiertaParaLanzamiento(datos.idsConsolasSeleccionadas[i], fecha))
+                    {
+                        datos.idsConsolasSeleccionadas.RemoveAt(i);
+                    }
+                }
+
+                // Si existe contrato de exclusividad activo, restringir a las consolas abiertas de esa empresa
+                if (ObtenerEmpresaExclusivaActiva(exclusividad, out string empresaExcl))
+                {
+                    List<DatosConsola> consolasExcl = consolasJuego.ObtenerConsolasActivasPorEmpresa(empresaExcl, fecha);
+                    if (consolasExcl.Count > 0)
+                    {
+                        datos.platPC = false;
+                        datos.platIOS = false;
+                        datos.platAndroid = false;
+                        datos.idsConsolasSeleccionadas.Clear();
+                        for (int i = 0; i < consolasExcl.Count; i++)
+                        {
+                            datos.EstablecerConsolaSeleccionada(consolasExcl[i].idConsola, true);
+                        }
+                        return;
+                    }
+                }
+
+                if (datos.ContarPlataformasTotalesActivas(true) == 0)
+                {
+                    datos.platPC = true;
+                }
+                return;
+            }
+
+            // 4b. Respaldo legacy sin ConsolasJuego
             if (ObtenerPlataformaExclusivaActiva(exclusividad, out PlataformaLanzamiento platExcl, out _))
             {
                 for (int i = 0; i < CatalogoPlataformas.Length; i++)
@@ -551,7 +673,9 @@ namespace GameStudioDeals.UI.Gameplay
         public static float CalcularCostoLanzamientoUSD(
             DatosLanzamientoProyecto datos,
             Exclusividad exclusividad,
-            int anoActual = -1)
+            int anoActual = -1,
+            ConsolasJuego consolasJuego = null,
+            FechaCalendario? fechaActual = null)
         {
             if (datos == null) return 0f;
             bool validar = anoActual >= 2000;
@@ -577,9 +701,36 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 3. Plataformas (PC sin licencia de consola; primera plataforma base incluida si es PC, o licencia si es consola; exclusividad exenta licencia)
+            // 3. Plataformas y Consolas individuales activas
+            if (consolasJuego != null)
+            {
+                FechaCalendario fecha = fechaActual ?? consolasJuego.FechaActual;
+                bool tieneExclEmp = ObtenerEmpresaExclusivaActiva(exclusividad, out string empExcl);
+                string normExcl = EmpresasConsolas.NormalizarClave(empExcl);
+                int totalActivas = datos.ContarPlataformasTotalesActivas(true);
+
+                if (datos.platPC && totalActivas > 1) total += ObtenerDefinicionPlataforma(PlataformaLanzamiento.PC).costoLicenciaYPorteoUSD;
+                if (datos.platIOS && (!validar || anoActual >= 2008)) total += ObtenerDefinicionPlataforma(PlataformaLanzamiento.IOSAppStore).costoLicenciaYPorteoUSD;
+                if (datos.platAndroid && (!validar || anoActual >= 2008)) total += ObtenerDefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay).costoLicenciaYPorteoUSD;
+
+                if (datos.idsConsolasSeleccionadas != null)
+                {
+                    for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
+                    {
+                        DatosConsola c = consolasJuego.ObtenerConsolaPorId(datos.idsConsolasSeleccionadas[i]);
+                        if (c == null || !consolasJuego.EstaConsolaAbiertaParaLanzamiento(c.idConsola, fecha)) continue;
+                        if (tieneExclEmp && (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == normExcl ||
+                                             EmpresasConsolas.NormalizarClave(c.idEmpresa) == normExcl)) continue;
+                        total += c.costoLicenciaUSD;
+                    }
+                }
+
+                return Mathf.Round(total);
+            }
+
+            // 3b. Respaldo legacy sin ConsolasJuego
             bool tieneExcl = ObtenerPlataformaExclusivaActiva(exclusividad, out PlataformaLanzamiento platExcl, out _);
-            int totalActivas = datos.ContarPlataformasActivas();
+            int totalActivasLegacy = datos.ContarPlataformasActivas();
 
             for (int i = 0; i < CatalogoPlataformas.Length; i++)
             {
@@ -587,14 +738,12 @@ namespace GameStudioDeals.UI.Gameplay
                 if (!datos.EstaPlataformaActiva(def.plataforma)) continue;
                 if (validar && anoActual < def.anoDesbloqueo && (!tieneExcl || def.plataforma != platExcl)) continue;
 
-                // PC no cobra licencia de consola; solo cobra porteo si hay más plataformas activas
                 if (def.plataforma == PlataformaLanzamiento.PC)
                 {
-                    if (totalActivas > 1) total += def.costoLicenciaYPorteoUSD;
+                    if (totalActivasLegacy > 1) total += def.costoLicenciaYPorteoUSD;
                     continue;
                 }
 
-                // Si es exclusiva firmada, el socio absorbe el costo de licencia
                 if (tieneExcl && def.plataforma == platExcl) continue;
 
                 total += def.costoLicenciaYPorteoUSD;
@@ -606,7 +755,9 @@ namespace GameStudioDeals.UI.Gameplay
         public static int CalcularSemanasLanzamiento(
             DatosLanzamientoProyecto datos,
             Exclusividad exclusividad,
-            int anoActual = -1)
+            int anoActual = -1,
+            ConsolasJuego consolasJuego = null,
+            FechaCalendario? fechaActual = null)
         {
             if (datos == null) return 0;
             bool validar = anoActual >= 2000;
@@ -627,17 +778,53 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // Cada plataforma adicional más allá de la 1ª suma semanas de porteo
+            if (consolasJuego != null)
+            {
+                FechaCalendario fecha = fechaActual ?? consolasJuego.FechaActual;
+                int contadas = 0;
+
+                if (datos.platPC)
+                {
+                    contadas++;
+                    if (contadas > 1) semanas += 1;
+                }
+
+                if (datos.idsConsolasSeleccionadas != null)
+                {
+                    for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
+                    {
+                        DatosConsola c = consolasJuego.ObtenerConsolaPorId(datos.idsConsolasSeleccionadas[i]);
+                        if (c == null || !consolasJuego.EstaConsolaAbiertaParaLanzamiento(c.idConsola, fecha)) continue;
+                        contadas++;
+                        if (contadas > 1) semanas += c.semanasPorteo;
+                    }
+                }
+
+                if (datos.platIOS && (!validar || anoActual >= 2008))
+                {
+                    contadas++;
+                    if (contadas > 1) semanas += 1;
+                }
+                if (datos.platAndroid && (!validar || anoActual >= 2008))
+                {
+                    contadas++;
+                    if (contadas > 1) semanas += 1;
+                }
+
+                return semanas;
+            }
+
+            // Respaldo legacy sin ConsolasJuego
             bool tieneExcl = ObtenerPlataformaExclusivaActiva(exclusividad, out PlataformaLanzamiento platExcl, out _);
-            int contadas = 0;
+            int contadasLegacy = 0;
             for (int i = 0; i < CatalogoPlataformas.Length; i++)
             {
                 DefinicionPlataforma def = CatalogoPlataformas[i];
                 if (!datos.EstaPlataformaActiva(def.plataforma)) continue;
                 if (validar && anoActual < def.anoDesbloqueo && (!tieneExcl || def.plataforma != platExcl)) continue;
 
-                contadas++;
-                if (contadas > 1)
+                contadasLegacy++;
+                if (contadasLegacy > 1)
                 {
                     semanas += def.semanasExtraPorteo;
                 }
@@ -650,7 +837,9 @@ namespace GameStudioDeals.UI.Gameplay
             DatosLanzamientoProyecto datos,
             Exclusividad exclusividad,
             string idGenero,
-            int anoActual)
+            int anoActual,
+            ConsolasJuego consolasJuego = null,
+            FechaCalendario? fechaActual = null)
         {
             ResumenLanzamientoProyecto res = new ResumenLanzamientoProyecto
             {
@@ -698,19 +887,64 @@ namespace GameStudioDeals.UI.Gameplay
                 float hype = def.bonoHypeBase;
                 if (def.tipo == TipoCampanaMarketing.RevistaPrensaEspecializada && anoActual <= 2008)
                 {
-                    hype += 6f; // Era dorada de revistas 2000-2008
+                    hype += 6f;
                 }
                 if (def.tipo == TipoCampanaMarketing.CampanaStreamersCreadores &&
                     (gen.Contains("battle_royale") || gen.Contains("soulslike") || gen.Contains("survival")))
                 {
-                    hype += 10f; // Ideal para BR, Soulslike e indies virales
+                    hype += 10f;
                 }
 
                 res.bonoHypeMarketingPorcentaje += hype;
                 res.bonoConfianzaVentas += def.bonoConfianza;
             }
 
-            // Plataformas y mercado potencial
+            // Plataformas y consolas individuales activas
+            if (consolasJuego != null)
+            {
+                FechaCalendario fecha = fechaActual ?? consolasJuego.FechaActual;
+                if (ObtenerEmpresaExclusivaActiva(exclusividad, out string empExcl))
+                {
+                    res.empresaExclusivaActiva = empExcl;
+                }
+
+                float mult = 0f;
+                int activas = 0;
+
+                if (datos.platPC)
+                {
+                    activas++;
+                    mult += ObtenerDefinicionPlataforma(PlataformaLanzamiento.PC).multiplicadorMercado;
+                }
+
+                if (datos.idsConsolasSeleccionadas != null)
+                {
+                    for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
+                    {
+                        DatosConsola c = consolasJuego.ObtenerConsolaPorId(datos.idsConsolasSeleccionadas[i]);
+                        if (c == null || !consolasJuego.EstaConsolaAbiertaParaLanzamiento(c.idConsola, fecha)) continue;
+                        activas++;
+                        mult += c.cuotaMercadoBase * Mathf.Max(0.5f, c.CalcularFactorMercadoEnFecha(fecha));
+                    }
+                }
+
+                if (datos.platIOS && anoActual >= 2008)
+                {
+                    activas++;
+                    mult += ObtenerDefinicionPlataforma(PlataformaLanzamiento.IOSAppStore).multiplicadorMercado;
+                }
+                if (datos.platAndroid && anoActual >= 2008)
+                {
+                    activas++;
+                    mult += ObtenerDefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay).multiplicadorMercado;
+                }
+
+                res.plataformasActivas = Mathf.Max(1, activas);
+                res.multiplicadorMercadoTotal = Mathf.Max(1f, mult);
+                return res;
+            }
+
+            // Respaldo legacy sin ConsolasJuego
             if (ObtenerPlataformaExclusivaActiva(exclusividad, out PlataformaLanzamiento platExcl, out string emp))
             {
                 res.empresaExclusivaActiva = emp;

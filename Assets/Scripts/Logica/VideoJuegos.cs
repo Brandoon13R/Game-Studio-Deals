@@ -120,8 +120,12 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private GameHUDController gameHudController;
         [SerializeField] private Exclusividad exclusividadManager;
+        [SerializeField] private ConsolasJuego consolasJuego;
+        [SerializeField] private EmpresasConsolas empresasConsolas;
 
         public Exclusividad ExclusividadManager => exclusividadManager;
+        public ConsolasJuego ConsolasJuegoManager => consolasJuego;
+        public EmpresasConsolas EmpresasConsolasManager => empresasConsolas;
 
         public string NombreVideojuegoActual => nombreVideojuegoActual;
         public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
@@ -138,6 +142,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         public PerfilReglasProduccion PerfilReglasActual { get; private set; }
         public int AnoActualJuego => timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+        public FechaCalendario FechaActualJuego => timeControlManager != null
+            ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+            : new FechaCalendario(1, 1, 2000);
 
         public event Action<string> OnNombreVideojuegoCambiado;
         public event Action<string> OnNombreVideojuegoConfirmado;
@@ -185,6 +192,22 @@ namespace GameStudioDeals.UI.Gameplay
             if (exclusividadManager == null)
             {
                 exclusividadManager = GetComponent<Exclusividad>() ?? FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
+            }
+            if (empresasConsolas == null)
+            {
+                empresasConsolas = GetComponent<EmpresasConsolas>() ?? FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            }
+            if (empresasConsolas == null)
+            {
+                empresasConsolas = gameObject.AddComponent<EmpresasConsolas>();
+            }
+            if (consolasJuego == null)
+            {
+                consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+            }
+            if (consolasJuego == null)
+            {
+                consolasJuego = gameObject.AddComponent<ConsolasJuego>();
             }
         }
 
@@ -342,7 +365,8 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 anoActual);
             float costoMundo = MundoProgresion.CalcularCostoMundoUSD(proyectoActualEnConfiguracion.mundoProgresion, anoActual);
-            float costoLanzamiento = LanzamientosJuegos.CalcularCostoLanzamientoUSD(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, anoActual);
+            float costoLanzamiento = LanzamientosJuegos.CalcularCostoLanzamientoUSD(
+                proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, anoActual, consolasJuego, FechaActualJuego);
             float mantMensualServicio = JuegosDeServicio.CalcularMantenimientoMensualUSD(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
@@ -430,7 +454,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ? MundoProgresion.CalcularSemanasMundo(proyectoActualEnConfiguracion.mundoProgresion, AnoActualJuego)
                 : 0;
             int semanasLanzamiento = proyectoActualEnConfiguracion != null
-                ? LanzamientosJuegos.CalcularSemanasLanzamiento(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, AnoActualJuego)
+                ? LanzamientosJuegos.CalcularSemanasLanzamiento(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, AnoActualJuego, consolasJuego, FechaActualJuego)
                 : 0;
 
             return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo + semanasLanzamiento;
@@ -510,7 +534,9 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.lanzamiento,
                 proyectoActualEnConfiguracion.juegoComoServicio,
                 exclusividadManager,
-                anoActual);
+                anoActual,
+                consolasJuego,
+                FechaActualJuego);
 
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
@@ -596,7 +622,9 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.lanzamiento,
                 exclusividadManager,
                 proyectoActualEnConfiguracion.idGenero,
-                anoActual);
+                anoActual,
+                consolasJuego,
+                FechaActualJuego);
 
             proyectoActualEnConfiguracion.clasificacionEdadRecomendada = clasificacionesJuegos != null
                 ? clasificacionesJuegos.ClasificacionRecomendada

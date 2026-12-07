@@ -78,9 +78,10 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private ConsolasJuego consolasJuego;
+        [SerializeField] private EmpresasConsolas empresasConsolas;
 
         private float _ultimoPorcentajeHype = 0f;
-        private int _ultimoAnoRevisado = -1;
+        private FechaCalendario _ultimaFechaRevisada = FechaCalendario.SinFecha;
 
         public IReadOnlyList<PerfilEmpresaExclusividad> PerfilesEmpresas
         {
@@ -121,7 +122,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 timeControlManager.OnDateChanged -= HandleDateChanged;
                 timeControlManager.OnDateChanged += HandleDateChanged;
-                LimpiarOfertasDeEmpresasInactivas(timeControlManager.CurrentYear);
+                LimpiarOfertasDeEmpresasInactivas(ObtenerFechaActualJuego());
+            }
+            if (empresasConsolas != null)
+            {
+                empresasConsolas.OnEmpresasPartidaActualizadas -= HandleEmpresasPartidaActualizadas;
+                empresasConsolas.OnEmpresasPartidaActualizadas += HandleEmpresasPartidaActualizadas;
             }
         }
 
@@ -131,14 +137,25 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 timeControlManager.OnDateChanged -= HandleDateChanged;
             }
+            if (empresasConsolas != null)
+            {
+                empresasConsolas.OnEmpresasPartidaActualizadas -= HandleEmpresasPartidaActualizadas;
+            }
+        }
+
+        private void HandleEmpresasPartidaActualizadas()
+        {
+            SincronizarPerfilesConEmpresasConsolas();
+            LimpiarOfertasDeEmpresasInactivas(ObtenerFechaActualJuego());
         }
 
         private void HandleDateChanged(int day, int month, int year)
         {
-            if (year != _ultimoAnoRevisado)
+            FechaCalendario f = new FechaCalendario(day, month, year);
+            if (f != _ultimaFechaRevisada)
             {
-                _ultimoAnoRevisado = year;
-                LimpiarOfertasDeEmpresasInactivas(year);
+                _ultimaFechaRevisada = f;
+                LimpiarOfertasDeEmpresasInactivas(f);
             }
         }
 
@@ -156,48 +173,88 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
             }
+            if (empresasConsolas == null)
+            {
+                empresasConsolas = GetComponent<EmpresasConsolas>() ?? FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            }
+        }
+
+        public FechaCalendario ObtenerFechaActualJuego()
+        {
+            ResolverReferencias();
+            return timeControlManager != null
+                ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+                : new FechaCalendario(1, 1, 2000);
         }
 
         public int ObtenerAnoActualJuego()
         {
-            ResolverReferencias();
-            return timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+            return ObtenerFechaActualJuego().ano;
         }
 
         /// <summary>
-        /// Verifica si una compañía está activa en el mercado en el año indicado,
-        /// respetando tanto su año de entrada y salida de mercado (ej. Microbox 2001+, Segaia sale en 2002, Vortex 2010+)
-        /// como su hardware activo en ConsolasJuego.cs.
+        /// Verifica si una compañía está presente en esta partida y tiene al menos una consola activa
+        /// en la fecha exacta (DD/MM/AAAA) consultada.
         /// </summary>
-        public bool EstaEmpresaActivaEnAno(PerfilEmpresaExclusividad perfil, int ano)
+        public bool EstaEmpresaActivaEnFecha(PerfilEmpresaExclusividad perfil, FechaCalendario fecha)
         {
             if (perfil == null) return false;
-            if (!perfil.EstaActivaEnMercado(ano)) return false;
 
-            if (consolasJuego != null && !consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, ano))
+            if (empresasConsolas != null && !empresasConsolas.EstaEmpresaEnPartida(perfil.nombreEmpresa))
             {
                 return false;
             }
 
-            return true;
+            if (consolasJuego != null)
+            {
+                return consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, fecha);
+            }
+
+            // Respaldo con fechas exactas del catálogo maestro si no hay instancia de ConsolasJuego
+            ConsolasJuego.ObtenerVentanaHistoricaEmpresa(perfil.nombreEmpresa, out FechaCalendario inicio, out FechaCalendario fin);
+            if (inicio.EsValida)
+            {
+                if (fecha < inicio) return false;
+                if (fin.EsValida && fecha >= fin) return false;
+                return true;
+            }
+
+            return perfil.EstaActivaEnMercado(fecha.ano);
+        }
+
+        public bool EstaEmpresaActivaEnAno(PerfilEmpresaExclusividad perfil, int ano)
+        {
+            if (perfil == null) return false;
+
+            if (empresasConsolas != null && !empresasConsolas.EstaEmpresaEnPartida(perfil.nombreEmpresa))
+            {
+                return false;
+            }
+
+            if (consolasJuego != null)
+            {
+                return consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, ano);
+            }
+
+            return perfil.EstaActivaEnMercado(ano);
         }
 
         /// <summary>
-        /// Elimina ofertas pendientes de compañías que ya salieron del mercado o aún no debutan en el año actual.
+        /// Elimina ofertas pendientes de compañías que ya salieron del mercado o no participan en esta partida.
         /// </summary>
-        public void LimpiarOfertasDeEmpresasInactivas(int ano = -1)
+        public void LimpiarOfertasDeEmpresasInactivas(FechaCalendario? fecha = null)
         {
             AsegurarPerfilesInicializados();
             if (exclusividadDisponibles == null || exclusividadDisponibles.Count == 0) return;
 
-            int anoEfectivo = ano >= 1990 ? ano : ObtenerAnoActualJuego();
+            FechaCalendario fechaEfectiva = fecha ?? ObtenerFechaActualJuego();
             bool huboCambios = false;
 
             for (int i = exclusividadDisponibles.Count - 1; i >= 0; i--)
             {
                 Empresas oferta = exclusividadDisponibles[i];
                 PerfilEmpresaExclusividad perfil = oferta != null ? ObtenerPerfilEmpresa(oferta.nombreEmpresa) : null;
-                if (perfil == null || !EstaEmpresaActivaEnAno(perfil, anoEfectivo))
+                if (perfil == null || !EstaEmpresaActivaEnFecha(perfil, fechaEfectiva))
                 {
                     exclusividadDisponibles.RemoveAt(i);
                     huboCambios = true;
@@ -207,6 +264,46 @@ namespace GameStudioDeals.UI.Gameplay
             if (huboCambios)
             {
                 OnExclusividadesActualizadas?.Invoke();
+            }
+        }
+
+        public void LimpiarOfertasDeEmpresasInactivas(int ano)
+        {
+            FechaCalendario f = ano >= 1990 ? new FechaCalendario(1, 7, ano) : ObtenerFechaActualJuego();
+            LimpiarOfertasDeEmpresasInactivas(f);
+        }
+
+        private void SincronizarPerfilesConEmpresasConsolas()
+        {
+            if (empresasConsolas == null) return;
+            List<DefinicionEmpresaConsola> todas = new List<DefinicionEmpresaConsola>(empresasConsolas.CatalogoMaestro);
+            for (int i = 0; i < todas.Count; i++)
+            {
+                DefinicionEmpresaConsola def = todas[i];
+                if (def == null) continue;
+                bool yaExiste = false;
+                for (int j = 0; j < perfilesEmpresas.Count; j++)
+                {
+                    if (perfilesEmpresas[j] != null &&
+                        EmpresasConsolas.NormalizarClave(perfilesEmpresas[j].nombreEmpresa) == EmpresasConsolas.NormalizarClave(def.nombreEmpresa))
+                    {
+                        yaExiste = true;
+                        break;
+                    }
+                }
+                if (!yaExiste)
+                {
+                    ConsolasJuego.ObtenerVentanaHistoricaEmpresa(def.nombreEmpresa, out FechaCalendario inicio, out FechaCalendario fin);
+                    perfilesEmpresas.Add(new PerfilEmpresaExclusividad(
+                        nombreEmpresa: def.nombreEmpresa,
+                        anoEntrada: inicio.EsValida ? inicio.ano : 2000,
+                        umbralMinimoNota: def.umbralMinimoNota,
+                        umbralMinimoHype: def.umbralMinimoHype,
+                        generosPreferidos: def.generosPreferidos,
+                        tematicasPreferidas: def.tematicasPreferidas,
+                        exigeGraficosAltosO60FPS: def.exigeGraficosAltosO60FPS,
+                        anoSalidaMercado: fin.EsValida ? fin.ano : 0));
+                }
             }
         }
 
@@ -377,22 +474,31 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResolverReferencias();
             AsegurarPerfilesInicializados();
+            SincronizarPerfilesConEmpresasConsolas();
 
-            int anoEfectivo = anoActual >= 1990 ? anoActual : ObtenerAnoActualJuego();
-            _ultimoAnoRevisado = anoEfectivo;
+            FechaCalendario fechaReloj = ObtenerFechaActualJuego();
+            bool usaFechaExactaReloj = anoActual < 1990 || anoActual == fechaReloj.ano;
+            FechaCalendario fechaEfectiva = usaFechaExactaReloj
+                ? fechaReloj
+                : new FechaCalendario(1, 12, anoActual);
+            int anoEfectivo = fechaEfectiva.ano;
+            _ultimaFechaRevisada = fechaEfectiva;
 
             float porcentajeHype = AyudaHype(fansEsperando, escalaProyecto);
             _ultimoPorcentajeHype = porcentajeHype;
 
             exclusividadDisponibles.Clear();
 
-            // 1. Filtrar compañías elegibles según año de entrada/salida del mercado, cooldown y hype/nota
+            // 1. Filtrar compañías elegibles según presencia en partida, fechas exactas de consolas, cooldown y hype/nota
             List<PerfilEmpresaExclusividad> perfilesElegibles = new List<PerfilEmpresaExclusividad>();
             for (int i = 0; i < perfilesEmpresas.Count; i++)
             {
                 PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
                 if (perfil == null) continue;
-                if (!EstaEmpresaActivaEnAno(perfil, anoEfectivo)) continue;
+                bool activa = usaFechaExactaReloj
+                    ? EstaEmpresaActivaEnFecha(perfil, fechaEfectiva)
+                    : EstaEmpresaActivaEnAno(perfil, anoEfectivo);
+                if (!activa) continue;
                 if (perfil.mesesCooldown > 0) continue;
 
                 bool cumpleHypeONota = porcentajeHype >= perfil.umbralMinimoHype || notaUltimoJuego >= perfil.umbralMinimoNota;
@@ -403,7 +509,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (perfilesElegibles.Count == 0)
             {
-                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoEfectivo}).");
+                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Fecha: {fechaEfectiva}).");
                 OnExclusividadesActualizadas?.Invoke();
                 return;
             }

@@ -926,6 +926,11 @@ namespace GameStudioDeals.UI.Gameplay
             int year = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
             int month = timeControlManager != null ? timeControlManager.CurrentMonth : 1;
 
+            EmpresasConsolas gestorEmpresas = FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
+            List<string> empresasPartida = gestorEmpresas != null
+                ? new List<string>(gestorEmpresas.IdsEmpresasActivasEnPartida)
+                : new List<string>();
+
             return new SaveSlotData
             {
                 slotId = slotId,
@@ -940,7 +945,8 @@ namespace GameStudioDeals.UI.Gameplay
                 activeProjectName = activeProj,
                 activeProjectProgress = activeProg,
                 activeDeal = "Oficina Independiente",
-                lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
+                lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                idsEmpresasConsolas = empresasPartida
             };
         }
 

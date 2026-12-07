@@ -58,6 +58,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private VideoJuegos logicaVideoJuegos;
         [SerializeField] private InterfazProduccionAvanzada interfazProduccionAvanzada;
         [SerializeField] private Exclusividad exclusividadManager;
+        [SerializeField] private ConsolasJuego consolasJuego;
         [SerializeField] private MenuThemeController themeController;
 
         private GameObject _modalRoot;
@@ -93,8 +94,10 @@ namespace GameStudioDeals.UI.Gameplay
         // Pestaña 2: Marketing Inicial (7 campañas)
         private readonly Dictionary<TipoCampanaMarketing, SwitchUI> _switchesMarketing = new Dictionary<TipoCampanaMarketing, SwitchUI>();
 
-        // Pestaña 3: Plataformas de Lanzamiento (7 ecosistemas)
-        private readonly Dictionary<PlataformaLanzamiento, SwitchUI> _switchesPlataformas = new Dictionary<PlataformaLanzamiento, SwitchUI>();
+        // Pestaña 3: Plataformas y Consolas Activas (dinámico según fecha exacta y cierre de mercado)
+        private RectTransform _contenedorFilasPlataformas;
+        private readonly List<SwitchUI> _switchesPlataformasDinamicos = new List<SwitchUI>();
+        private string _firmaCatalogoTab3 = "";
 
         private readonly List<SelectorUI> _todosSelectores = new List<SelectorUI>();
         private readonly List<SwitchUI> _todosSwitches = new List<SwitchUI>();
@@ -131,11 +134,25 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResolverReferencias();
             if (themeController != null) themeController.OnThemeApplied += HandleThemeApplied;
+            if (consolasJuego != null)
+            {
+                consolasJuego.OnMercadoConsolasActualizado -= HandleMercadoConsolasActualizado;
+                consolasJuego.OnMercadoConsolasActualizado += HandleMercadoConsolasActualizado;
+            }
         }
 
         private void OnDisable()
         {
             if (themeController != null) themeController.OnThemeApplied -= HandleThemeApplied;
+            if (consolasJuego != null) consolasJuego.OnMercadoConsolasActualizado -= HandleMercadoConsolasActualizado;
+        }
+
+        private void HandleMercadoConsolasActualizado(FechaCalendario fecha)
+        {
+            if (_estaAbierto && _uiConstruida)
+            {
+                RefrescarDatosYVisual();
+            }
         }
 
         private void Update()
@@ -156,6 +173,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (logicaVideoJuegos == null) logicaVideoJuegos = GetComponent<VideoJuegos>() ?? FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
             if (interfazProduccionAvanzada == null) interfazProduccionAvanzada = GetComponent<InterfazProduccionAvanzada>() ?? FindAnyObjectByType<InterfazProduccionAvanzada>(FindObjectsInactive.Include);
             if (exclusividadManager == null) exclusividadManager = GetComponent<Exclusividad>() ?? FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
+            if (consolasJuego == null) consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+            if (consolasJuego == null && logicaVideoJuegos != null) consolasJuego = logicaVideoJuegos.ConsolasJuegoManager;
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
         }
 
@@ -352,36 +371,68 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
-        private void TogglePlataforma(PlataformaLanzamiento plat)
+        private void TogglePlataformaFija(PlataformaLanzamiento plat)
         {
             var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
             if (l == null || logicaVideoJuegos == null) return;
 
-            if (LanzamientosJuegos.ObtenerPlataformaExclusivaActiva(exclusividadManager, out PlataformaLanzamiento platExcl, out string emp))
+            if (LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string emp))
             {
-                _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en {LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(platExcl, logicaVideoJuegos.AnoActualJuego)}.";
-                RefrescarDatosYVisual();
-                return;
-            }
-
-            if (!LanzamientosJuegos.EstaDisponiblePlataforma(plat, logicaVideoJuegos.AnoActualJuego))
-            {
-                var def = LanzamientosJuegos.ObtenerDefinicionPlataforma(plat);
-                _mensajeFeedback = $"{def.nombreBase} se desbloquea en el año {def.anoDesbloqueo}.";
+                _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en sus consolas activas.";
                 RefrescarDatosYVisual();
                 return;
             }
 
             bool estabaActiva = l.EstaPlataformaActiva(plat);
-            if (estabaActiva && l.ContarPlataformasActivas() <= 1)
+            if (estabaActiva && l.ContarPlataformasTotalesActivas(consolasJuego != null) <= 1)
             {
-                _mensajeFeedback = "Debes mantener al menos 1 plataforma de lanzamiento activa.";
+                _mensajeFeedback = "Debes mantener al menos 1 plataforma o consola activa.";
                 RefrescarDatosYVisual();
                 return;
             }
 
             _mensajeFeedback = "";
             l.EstablecerPlataformaActiva(plat, !estabaActiva);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleConsolaIndividual(string idConsola)
+        {
+            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
+            if (l == null || logicaVideoJuegos == null || consolasJuego == null) return;
+
+            FechaCalendario fecha = logicaVideoJuegos.FechaActualJuego;
+            DatosConsola consola = consolasJuego.ObtenerConsolaPorId(idConsola);
+            if (consola == null || !consolasJuego.EstaConsolaAbiertaParaLanzamiento(idConsola, fecha))
+            {
+                _mensajeFeedback = "Esta consola ya cerró para nuevos lanzamientos o aún no ha salido al mercado.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            if (LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string emp))
+            {
+                bool esDeEmpresaExclusiva =
+                    EmpresasConsolas.NormalizarClave(consola.nombreEmpresa) == EmpresasConsolas.NormalizarClave(emp) ||
+                    EmpresasConsolas.NormalizarClave(consola.idEmpresa) == EmpresasConsolas.NormalizarClave(emp);
+                if (!esDeEmpresaExclusiva)
+                {
+                    _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en consolas de {emp}.";
+                    RefrescarDatosYVisual();
+                    return;
+                }
+            }
+
+            bool estabaActiva = l.EstaConsolaSeleccionada(idConsola);
+            if (estabaActiva && l.ContarPlataformasTotalesActivas(true) <= 1)
+            {
+                _mensajeFeedback = "Debes mantener al menos 1 plataforma o consola activa.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedback = "";
+            l.EstablecerConsolaSeleccionada(idConsola, !estabaActiva);
             RefrescarDatosYVisual();
         }
 
@@ -613,29 +664,201 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirPestana3Plataformas(Transform parent)
         {
-            GameObject p3 = CrearContenedorVertical(parent, "Lanzamiento_Tab3_Plataformas", 6f);
+            GameObject p3 = new GameObject("Lanzamiento_Tab3_Plataformas", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            p3.transform.SetParent(parent, false);
+            EstirarRect(p3.GetComponent<RectTransform>());
+            p3.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             _panelesTab[2] = p3;
-            _switchesPlataformas.Clear();
 
-            DefinicionPlataforma[] cat = LanzamientosJuegos.CatalogoPlataformas;
-            for (int i = 0; i < cat.Length; i += 2)
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(p3.transform, false);
+            RectTransform vpRt = viewport.GetComponent<RectTransform>();
+            EstirarRect(vpRt);
+
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            _contenedorFilasPlataformas = content.GetComponent<RectTransform>();
+            _contenedorFilasPlataformas.anchorMin = new Vector2(0f, 1f);
+            _contenedorFilasPlataformas.anchorMax = new Vector2(1f, 1f);
+            _contenedorFilasPlataformas.pivot = new Vector2(0.5f, 1f);
+            _contenedorFilasPlataformas.offsetMin = Vector2.zero;
+            _contenedorFilasPlataformas.offsetMax = Vector2.zero;
+
+            VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 6, 0, 6);
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = p3.GetComponent<ScrollRect>();
+            sr.viewport = vpRt;
+            sr.content = _contenedorFilasPlataformas;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 28f;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+
+            _switchesPlataformasDinamicos.Clear();
+            _firmaCatalogoTab3 = "";
+        }
+
+        private struct EntradaPlataformaUI
+        {
+            public bool esConsola;
+            public PlataformaLanzamiento platFija;
+            public DatosConsola consola;
+        }
+
+        private void ReconstruirYActualizarPestana3(DatosLanzamientoProyecto l, int ano, FechaCalendario fecha)
+        {
+            if (_contenedorFilasPlataformas == null) return;
+
+            List<EntradaPlataformaUI> entradas = new List<EntradaPlataformaUI>
             {
-                Transform row = CrearFilaDosColumnas(p3.transform, $"Fila_Plat_{i / 2}");
+                new EntradaPlataformaUI { esConsola = false, platFija = PlataformaLanzamiento.PC }
+            };
 
-                DefinicionPlataforma pl1 = cat[i];
-                PlataformaLanzamiento pEnum1 = pl1.plataforma;
-                _switchesPlataformas[pEnum1] = CrearTarjetaSwitch(row, pl1.nombreBase, "", "", 76f, () => TogglePlataforma(pEnum1));
+            List<DatosConsola> consolasActivas = consolasJuego != null
+                ? consolasJuego.ObtenerConsolasDisponiblesParaLanzamiento(fecha)
+                : new List<DatosConsola>();
 
-                if (i + 1 < cat.Length)
+            for (int i = 0; i < consolasActivas.Count; i++)
+            {
+                entradas.Add(new EntradaPlataformaUI { esConsola = true, consola = consolasActivas[i] });
+            }
+
+            if (ano >= 2008)
+            {
+                entradas.Add(new EntradaPlataformaUI { esConsola = false, platFija = PlataformaLanzamiento.IOSAppStore });
+                entradas.Add(new EntradaPlataformaUI { esConsola = false, platFija = PlataformaLanzamiento.AndroidGooglePlay });
+            }
+
+            // Reconstruir tarjetas si cambió la lista de consolas abiertas para esta fecha
+            System.Text.StringBuilder sbFirma = new System.Text.StringBuilder();
+            for (int i = 0; i < entradas.Count; i++)
+            {
+                sbFirma.Append(entradas[i].esConsola ? entradas[i].consola.idConsola : entradas[i].platFija.ToString());
+                sbFirma.Append('|');
+            }
+            string firmaNueva = sbFirma.ToString();
+
+            if (firmaNueva != _firmaCatalogoTab3)
+            {
+                _firmaCatalogoTab3 = firmaNueva;
+                for (int i = _contenedorFilasPlataformas.childCount - 1; i >= 0; i--)
                 {
-                    DefinicionPlataforma pl2 = cat[i + 1];
-                    PlataformaLanzamiento pEnum2 = pl2.plataforma;
-                    _switchesPlataformas[pEnum2] = CrearTarjetaSwitch(row, pl2.nombreBase, "", "", 76f, () => TogglePlataforma(pEnum2));
+                    Destroy(_contenedorFilasPlataformas.GetChild(i).gameObject);
+                }
+                _switchesPlataformasDinamicos.Clear();
+
+                for (int i = 0; i < entradas.Count; i += 2)
+                {
+                    Transform row = CrearFilaDosColumnas(_contenedorFilasPlataformas, $"Fila_Plat_{i / 2}");
+
+                    EntradaPlataformaUI e1 = entradas[i];
+                    SwitchUI sw1 = CrearTarjetaEntradaPlataforma(row, e1);
+                    _switchesPlataformasDinamicos.Add(sw1);
+
+                    if (i + 1 < entradas.Count)
+                    {
+                        EntradaPlataformaUI e2 = entradas[i + 1];
+                        SwitchUI sw2 = CrearTarjetaEntradaPlataforma(row, e2);
+                        _switchesPlataformasDinamicos.Add(sw2);
+                    }
+                    else
+                    {
+                        CrearEspaciadorColumna(row, 76f);
+                    }
+                }
+            }
+
+            bool tieneExcl = LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string empExcl);
+            string normExcl = EmpresasConsolas.NormalizarClave(empExcl);
+
+            for (int i = 0; i < entradas.Count && i < _switchesPlataformasDinamicos.Count; i++)
+            {
+                EntradaPlataformaUI e = entradas[i];
+                SwitchUI sw = _switchesPlataformasDinamicos[i];
+
+                if (e.esConsola && e.consola != null)
+                {
+                    DatosConsola c = e.consola;
+                    sw.titulo.text = c.nombreConsola;
+                    sw.meta.text = $"{c.nombreEmpresa} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
+                    sw.descripcion.text = $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
+
+                    bool esDeExclusiva = tieneExcl &&
+                        (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == normExcl ||
+                         EmpresasConsolas.NormalizarClave(c.idEmpresa) == normExcl);
+
+                    if (tieneExcl)
+                    {
+                        sw.bloqueado = !esDeExclusiva;
+                        sw.activo = esDeExclusiva && l.EstaConsolaSeleccionada(c.idConsola);
+                        sw.boton.interactable = esDeExclusiva;
+                        sw.txtBoton.text = esDeExclusiva
+                            ? (sw.activo ? $"EXCLUSIVA ({empExcl.ToUpperInvariant()})" : "DESACTIVADO")
+                            : "BLOQUEADA POR EXCLUSIVIDAD";
+                    }
+                    else
+                    {
+                        sw.bloqueado = false;
+                        sw.activo = l.EstaConsolaSeleccionada(c.idConsola);
+                        sw.boton.interactable = true;
+                        sw.txtBoton.text = sw.activo ? "ACTIVADO" : "DESACTIVADO";
+                    }
                 }
                 else
                 {
-                    CrearEspaciadorColumna(row, 76f);
+                    DefinicionPlataforma def = LanzamientosJuegos.ObtenerDefinicionPlataforma(e.platFija);
+                    sw.titulo.text = LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(e.platFija, ano);
+                    string costoLabel = e.platFija == PlataformaLanzamiento.PC
+                        ? "Sin licencia"
+                        : $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoLicenciaYPorteoUSD)} • +{def.semanasExtraPorteo}s";
+                    sw.meta.text = $"Desde {def.anoDesbloqueo} • {costoLabel}";
+                    sw.descripcion.text = e.platFija == PlataformaLanzamiento.PC
+                        ? $"Ecosistema abierto sin licencia de consola. Mercado potencial: x{def.multiplicadorMercado:0.00}."
+                        : $"Tienda móvil disponible. Multiplica mercado potencial en +x{def.multiplicadorMercado:0.00}.";
+
+                    if (tieneExcl)
+                    {
+                        sw.bloqueado = true;
+                        sw.activo = false;
+                        sw.boton.interactable = false;
+                        sw.txtBoton.text = "BLOQUEADA POR EXCLUSIVIDAD";
+                    }
+                    else
+                    {
+                        sw.bloqueado = false;
+                        sw.activo = l.EstaPlataformaActiva(e.platFija);
+                        sw.boton.interactable = true;
+                        sw.txtBoton.text = sw.activo ? "ACTIVADO" : "DESACTIVADO";
+                    }
                 }
+            }
+        }
+
+        private SwitchUI CrearTarjetaEntradaPlataforma(Transform row, EntradaPlataformaUI entrada)
+        {
+            if (entrada.esConsola && entrada.consola != null)
+            {
+                string idC = entrada.consola.idConsola;
+                SwitchUI sw = CrearTarjetaSwitch(row, entrada.consola.nombreConsola, "", "", 76f, () => ToggleConsolaIndividual(idC));
+                _todosSwitches.Remove(sw);
+                return sw;
+            }
+            else
+            {
+                PlataformaLanzamiento pf = entrada.platFija;
+                SwitchUI sw = CrearTarjetaSwitch(row, pf.ToString(), "", "", 76f, () => TogglePlataformaFija(pf));
+                _todosSwitches.Remove(sw);
+                return sw;
             }
         }
 
@@ -729,40 +952,8 @@ namespace GameStudioDeals.UI.Gameplay
                     : (sw.activo ? "ACTIVADO" : "DESACTIVADO");
             }
 
-            // Pestaña 3: Plataformas de Lanzamiento (conectado a Exclusividad.cs)
-            bool tieneExcl = LanzamientosJuegos.ObtenerPlataformaExclusivaActiva(exclusividadManager, out PlataformaLanzamiento platExcl, out string empExcl);
-            foreach (var def in LanzamientosJuegos.CatalogoPlataformas)
-            {
-                if (!_switchesPlataformas.TryGetValue(def.plataforma, out SwitchUI sw)) continue;
-
-                sw.titulo.text = LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(def.plataforma, ano);
-                string costoLabel = def.plataforma == PlataformaLanzamiento.PC
-                    ? "Sin licencia"
-                    : $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoLicenciaYPorteoUSD)} • +{def.semanasExtraPorteo}s";
-                sw.meta.text = $"Año {def.anoDesbloqueo} • {costoLabel}";
-                sw.descripcion.text = def.plataforma == PlataformaLanzamiento.PC
-                    ? $"Ecosistema abierto sin costo de licencia de consola. Mercado potencial: x{def.multiplicadorMercado:0.00}."
-                    : $"Porteo + licencia de plataforma. Multiplica mercado potencial en +x{def.multiplicadorMercado:0.00}.";
-
-                if (tieneExcl)
-                {
-                    bool esLaExclusiva = def.plataforma == platExcl;
-                    sw.bloqueado = !esLaExclusiva;
-                    sw.activo = esLaExclusiva;
-                    sw.boton.interactable = false;
-                    sw.txtBoton.text = esLaExclusiva ? $"EXCLUSIVA ({empExcl.ToUpperInvariant()})" : "BLOQUEADA POR EXCLUSIVIDAD";
-                }
-                else
-                {
-                    bool disp = ano >= def.anoDesbloqueo;
-                    sw.bloqueado = !disp;
-                    sw.activo = disp && l.EstaPlataformaActiva(def.plataforma);
-                    sw.boton.interactable = disp;
-                    sw.txtBoton.text = !disp
-                        ? $"DISPONIBLE EN {def.anoDesbloqueo}"
-                        : (sw.activo ? "ACTIVADO" : "DESACTIVADO");
-                }
-            }
+            // Pestaña 3: Consolas individuales activas en la fecha exacta (cierre automático y sin futuras)
+            ReconstruirYActualizarPestana3(l, ano, logicaVideoJuegos.FechaActualJuego);
 
             // Footer
             int hypePct = Mathf.RoundToInt(logicaVideoJuegos.PorcentajeHypeActual);
@@ -829,30 +1020,39 @@ namespace GameStudioDeals.UI.Gameplay
 
             for (int i = 0; i < _todosSwitches.Count; i++)
             {
-                SwitchUI sw = _todosSwitches[i];
-                sw.fondo.color = sw.bloqueado ? p.cardLockedBg : p.cardUnlockedBg;
-                sw.titulo.color = sw.bloqueado ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
-                if (sw.meta != null) sw.meta.color = sw.bloqueado ? p.cardUnlockedDescText : p.topAccentStripColor;
-                if (sw.descripcion != null) sw.descripcion.color = p.cardUnlockedDescText;
-
-                if (sw.bloqueado)
-                {
-                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
-                }
-                else
-                {
-                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton,
-                        sw.activo ? p.paginationActiveBg : p.cardLockedBg,
-                        sw.activo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
-                        p.cardUnlockedPressedBg,
-                        sw.activo ? p.paginationActiveText : p.cardUnlockedDescText);
-                }
+                AplicarTemaASwitch(_todosSwitches[i], p);
+            }
+            for (int i = 0; i < _switchesPlataformasDinamicos.Count; i++)
+            {
+                AplicarTemaASwitch(_switchesPlataformasDinamicos[i], p);
             }
 
             _resumenCostoEscalaText.color = p.topAccentStripColor;
             _resumenDesgloseText.color = p.headerSubtitleColor;
             EstiloBoton(_btnAtras, _bgBtnAtras, _txtBtnAtras, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
             EstiloBoton(_btnIniciarDesarrollo, _bgBtnIniciar, _txtBtnIniciar, p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+        }
+
+        private static void AplicarTemaASwitch(SwitchUI sw, GameCreationModalPalette p)
+        {
+            if (sw == null || sw.fondo == null) return;
+            sw.fondo.color = sw.bloqueado ? p.cardLockedBg : p.cardUnlockedBg;
+            sw.titulo.color = sw.bloqueado ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+            if (sw.meta != null) sw.meta.color = sw.bloqueado ? p.cardUnlockedDescText : p.topAccentStripColor;
+            if (sw.descripcion != null) sw.descripcion.color = p.cardUnlockedDescText;
+
+            if (sw.bloqueado)
+            {
+                EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+            }
+            else
+            {
+                EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton,
+                    sw.activo ? p.paginationActiveBg : p.cardLockedBg,
+                    sw.activo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
+                    p.cardUnlockedPressedBg,
+                    sw.activo ? p.paginationActiveText : p.cardUnlockedDescText);
+            }
         }
 
         // =====================================================================
