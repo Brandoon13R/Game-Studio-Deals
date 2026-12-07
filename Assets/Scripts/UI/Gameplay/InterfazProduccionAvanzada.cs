@@ -678,7 +678,10 @@ namespace GameStudioDeals.UI.Gameplay
             resVlg.childControlWidth = true;
             resVlg.childControlHeight = true;
 
-            _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD", 16f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD  •  Hype: 0% (0 fans)", 15f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _resumenCostoEscalaText.enableAutoSizing = true;
+            _resumenCostoEscalaText.fontSizeMin = 11f;
+            _resumenCostoEscalaText.fontSizeMax = 15.5f;
             _resumenDesgloseText = CrearTexto(resumenCentro.transform, "Desglose", "", 11f, FontStyles.Normal, TextAlignmentOptions.Center);
             _resumenDesgloseText.enableAutoSizing = true;
             _resumenDesgloseText.fontSizeMin = 9f;
@@ -2319,7 +2322,9 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Resumen Footer
             float costoMecYServicio = datos.costoMecanicasUSD + datos.costoJuegoComoServicioUSD;
-            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
+            int hypePct = Mathf.RoundToInt(logicaVideoJuegos.PorcentajeHypeActual);
+            string fansCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.FansEsperandoActuales);
+            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({fansCorto} fans)";
             _resumenDesgloseText.text =
                 $"Hist: +${datos.costoHistoriaUSD:N0} | Gráf: +${datos.costoCalidadGraficaUSD:N0} | Aud: +${datos.costoMusicaAudioUSD:N0} | Dob: +${datos.costoDoblajeUSD:N0} | Mec: +${costoMecYServicio:N0} | QA: +${datos.costoCalidadTecnicaUSD:N0} | Mun: +${datos.costoMundoProgresionUSD:N0} | {datos.semanasTotalesEstimadas}s";
 

@@ -209,9 +209,18 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        public float AyudaHype(long fansEsperando)
+        /// <summary>
+        /// Calcula el porcentaje de Hype (0–100%) usando el techo de fans especificado
+        /// (por defecto HypeMaximoFans para mantener compatibilidad con llamadas previas).
+        /// </summary>
+        public float AyudaHype(long fansEsperando, long techoFans = HypeMaximoFans)
         {
-            return AyudaHype(fansEsperando, EscalaProduccion.TripleA);
+            if (techoFans <= 0L || fansEsperando <= 0L)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp((fansEsperando / (float)techoFans) * 100f, 0f, 100f);
         }
 
         /// <summary>
@@ -220,7 +229,7 @@ namespace GameStudioDeals.UI.Gameplay
         /// </summary>
         public float AyudaHype(long fansEsperando, EscalaProduccion escala)
         {
-            return SistemaHype.CalcularPorcentajeHype(fansEsperando, escala);
+            return AyudaHype(fansEsperando, SistemaHype.ObtenerTechoFansPorEscala(escala));
         }
 
         /// <summary>

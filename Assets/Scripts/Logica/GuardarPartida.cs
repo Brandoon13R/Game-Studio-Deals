@@ -16,6 +16,7 @@ namespace GameStudioDeals.UI.Gameplay
     public class DatosDesbloqueosGuardados
     {
         public string slotId = "";
+        public long fansTotalesEstudio = 0L;
         public List<string> idsDesbloqueados = new List<string>();
     }
 
@@ -31,8 +32,9 @@ namespace GameStudioDeals.UI.Gameplay
         private const string UnlockFilePrefix = "gsd_unlocks_";
         private const string UnlockFileExtension = ".unlocks";
 
-        [Header("Desbloqueos Permanentes (Tecnologías Gráficas y Estudios de Doblaje)")]
+        [Header("Desbloqueos Permanentes y Progreso del Estudio")]
         [SerializeField] private List<string> desbloqueosPermanentes = new List<string>();
+        [SerializeField] private long fansTotalesEstudio = 0L;
 
         [Header("Botón Circular 3 Rayas y Menú Desplegable (Esquina Inferior Izquierda)")]
         [SerializeField] private Button botonMenuTresRayas;
@@ -79,6 +81,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public bool MenuDesplegableAbierto => _menuDesplegableAbierto;
         public bool PanelGuardarAbierto => _panelGuardarAbierto;
+        public long FansTotalesEstudio => fansTotalesEstudio;
 
         private void Awake()
         {
@@ -907,9 +910,10 @@ namespace GameStudioDeals.UI.Gameplay
                 ? studioHudController.CurrentResearchPoints
                 : StudioHUDController.StartingResearchPoints;
 
-            long fansTotalesEstudio = studioHudController != null
+            long fansActualesEstudio = studioHudController != null
                 ? studioHudController.FansTotalesEstudio
-                : 0L;
+                : fansTotalesEstudio;
+            fansTotalesEstudio = Math.Max(0L, fansActualesEstudio);
 
             string activeProj = (studioHudController != null && studioHudController.HasActiveProject)
                 ? studioHudController.ActiveProjectTitle
@@ -1183,14 +1187,22 @@ namespace GameStudioDeals.UI.Gameplay
             List<string> actuales = RecopilarTodosLosDesbloqueosActuales();
 
             GuardarPartida instancia = FindAnyObjectByType<GuardarPartida>(FindObjectsInactive.Include);
+            long fansGuardar = 0L;
             if (instancia != null)
             {
+                instancia.ResolverReferencias();
                 instancia.desbloqueosPermanentes = new List<string>(actuales);
+                if (instancia.studioHudController != null)
+                {
+                    instancia.fansTotalesEstudio = instancia.studioHudController.FansTotalesEstudio;
+                }
+                fansGuardar = instancia.fansTotalesEstudio;
             }
 
             DatosDesbloqueosGuardados payload = new DatosDesbloqueosGuardados
             {
                 slotId = slotId ?? "",
+                fansTotalesEstudio = fansGuardar,
                 idsDesbloqueados = actuales
             };
 
@@ -1287,6 +1299,19 @@ namespace GameStudioDeals.UI.Gameplay
 
             desbloqueosPermanentes = new List<string>(union);
             AplicarListaDesbloqueosASistemas(desbloqueosPermanentes);
+
+            if (cargados != null && cargados.fansTotalesEstudio > 0L)
+            {
+                fansTotalesEstudio = cargados.fansTotalesEstudio;
+                if (studioHudController != null && studioHudController.FansTotalesEstudio <= 0L)
+                {
+                    studioHudController.EstablecerFansEstudio(fansTotalesEstudio);
+                }
+            }
+            else if (studioHudController != null)
+            {
+                fansTotalesEstudio = studioHudController.FansTotalesEstudio;
+            }
         }
 
         private static string ObtenerRutaArchivoDesbloqueos(string slotId)

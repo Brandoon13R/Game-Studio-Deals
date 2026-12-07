@@ -128,6 +128,8 @@ namespace GameStudioDeals.UI.Gameplay
         public long FansTotalesEstudio => studioHudController != null ? studioHudController.FansTotalesEstudio : fansTotalesEstudioRespaldo;
         public long FansEsperandoProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.fansEsperandoProyecto : 0L;
         public float PorcentajeHypeProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.porcentajeHypeProyecto : 0f;
+        public long FansEsperandoActuales => FansEsperandoProyecto;
+        public float PorcentajeHypeActual => PorcentajeHypeProyecto;
         public DesgloseHypeProyecto DesgloseHypeActual => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.desgloseHype : default;
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
         public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;

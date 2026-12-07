@@ -73,6 +73,23 @@ namespace GameStudioDeals.UI.Gameplay
             return Mathf.Clamp((fansEsperando / (float)techo) * 100f, 0f, 100f);
         }
 
+        public static string FormatearFansCorto(long fans)
+        {
+            if (fans >= 1_000_000L)
+            {
+                double m = fans / 1_000_000d;
+                return m >= 10d ? $"{m:0.#}M" : $"{m:0.##}M";
+            }
+
+            if (fans >= 1_000L)
+            {
+                double k = fans / 1_000d;
+                return k >= 100d ? $"{Math.Round(k):0}K" : $"{k:0.#}K";
+            }
+
+            return fans.ToString("N0");
+        }
+
         // =====================================================================
         // 2. CÁLCULO COMPLETO DE FANS ESPERANDO (4 FUENTES)
         // =====================================================================
