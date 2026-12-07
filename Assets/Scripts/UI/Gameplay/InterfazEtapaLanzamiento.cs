@@ -220,11 +220,29 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
-            if (logicaVideoJuegos.RegistrarProyectoParaDesarrollo(out _, out string mensaje))
+            if (!logicaVideoJuegos.RegistrarProyectoParaDesarrollo(out VideoJuegos.DatosProyectoVideojuego proyectoRegistrado, out string mensaje))
             {
-                Debug.Log($"[InterfazEtapaLanzamiento] {mensaje}");
-                CerrarEtapaLanzamiento();
+                _mensajeFeedback = mensaje;
+                RefrescarDatosYVisual();
+                return;
             }
+
+            DesarrolloJuegoManager gestorDesarrollo = GetComponent<DesarrolloJuegoManager>()
+                ?? FindAnyObjectByType<DesarrolloJuegoManager>(FindObjectsInactive.Include);
+            if (gestorDesarrollo == null)
+            {
+                gestorDesarrollo = logicaVideoJuegos.gameObject.AddComponent<DesarrolloJuegoManager>();
+            }
+
+            if (!gestorDesarrollo.IniciarDesarrollo(proyectoRegistrado, out string errorDesarrollo))
+            {
+                _mensajeFeedback = errorDesarrollo;
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            Debug.Log($"[InterfazEtapaLanzamiento] {mensaje}");
+            CerrarEtapaLanzamiento();
         }
 
         public void SeleccionarSubPestana(int indice)
