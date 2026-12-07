@@ -37,6 +37,21 @@ namespace GameStudioDeals.UI.MainMenu
             public TextMeshProUGUI textoContador;
         }
 
+        private class TarjetaOpcionServicioUI
+        {
+            public TipoOpcionServicio tipo;
+            public int anoDesbloqueo;
+            public Image fondoTarjeta;
+            public TextMeshProUGUI textoTitulo;
+            public TextMeshProUGUI textoMeta;
+            public TextMeshProUGUI textoDescripcion;
+            public Button botonSwitch;
+            public Image fondoSwitch;
+            public TextMeshProUGUI textoSwitch;
+            public bool bloqueadoPorAno;
+            public bool estadoActivo;
+        }
+
         private GameObject _panelRoot;
         private ScrollRect _scrollRect;
         private RectTransform _contentRect;
@@ -46,9 +61,25 @@ namespace GameStudioDeals.UI.MainMenu
         private readonly List<CabeceraBloqueUI> _cabecerasBloques = new List<CabeceraBloqueUI>();
         private readonly List<TarjetaSwitchMecanicaUI> _tarjetasMecanicas = new List<TarjetaSwitchMecanicaUI>();
 
+        // Sub-pestaña 2: Juego como Servicio (Live Service)
+        private GameObject _panelSub2Root;
+        private Image _bgSwitchPrincipalServicio;
+        private TextMeshProUGUI _tituloSwitchPrincipalServicio;
+        private TextMeshProUGUI _descSwitchPrincipalServicio;
+        private Button _btnSwitchPrincipalServicio;
+        private Image _bgBtnSwitchPrincipalServicio;
+        private TextMeshProUGUI _txtBtnSwitchPrincipalServicio;
+        private bool _servicioActivo;
+        private GameObject _mensajeServicioDesactivadoObj;
+        private Image _bgMensajeServicioDesactivado;
+        private TextMeshProUGUI _txtMensajeServicioDesactivado;
+        private GameObject _contenedorOpcionesServicioObj;
+        private readonly List<TarjetaOpcionServicioUI> _tarjetasServicio = new List<TarjetaOpcionServicioUI>();
+
         private TMP_FontAsset _fuenteUI;
 
         public GameObject PanelRoot => _panelRoot;
+        public GameObject PanelSub2Root => _panelSub2Root;
 
         public GameObject ConstruirPanelSubPestana1(
             Transform parent,
@@ -147,6 +178,207 @@ namespace GameStudioDeals.UI.MainMenu
             }
 
             return _panelRoot;
+        }
+
+        public GameObject ConstruirPanelSubPestana2(
+            Transform parent,
+            TMP_FontAsset fuenteUI,
+            Action onToggleActivarServicio,
+            Action<TipoOpcionServicio> onToggleOpcionServicio)
+        {
+            if (fuenteUI != null) _fuenteUI = fuenteUI;
+            _tarjetasServicio.Clear();
+
+            _panelSub2Root = new GameObject("Mecanicas_Sub2_JuegoComoServicio", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            _panelSub2Root.transform.SetParent(parent, false);
+            EstirarRect(_panelSub2Root.GetComponent<RectTransform>());
+            VerticalLayoutGroup rootVlg = _panelSub2Root.GetComponent<VerticalLayoutGroup>();
+            rootVlg.spacing = 6f;
+            rootVlg.childAlignment = TextAnchor.UpperCenter;
+            rootVlg.childControlWidth = true;
+            rootVlg.childControlHeight = true;
+            rootVlg.childForceExpandWidth = true;
+            rootVlg.childForceExpandHeight = false;
+
+            // Tarjeta superior: Switch principal "Activar Juego como Servicio" + descripción
+            GameObject masterCard = new GameObject("Switch_ActivarJuegoComoServicio", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            masterCard.transform.SetParent(_panelSub2Root.transform, false);
+            LayoutElement mLe = masterCard.GetComponent<LayoutElement>();
+            mLe.preferredHeight = 68f;
+            mLe.minHeight = 68f;
+            _bgSwitchPrincipalServicio = masterCard.GetComponent<Image>();
+
+            VerticalLayoutGroup mVlg = masterCard.GetComponent<VerticalLayoutGroup>();
+            mVlg.padding = new RectOffset(16, 16, 6, 6);
+            mVlg.spacing = 3f;
+            mVlg.childAlignment = TextAnchor.UpperLeft;
+            mVlg.childControlWidth = true;
+            mVlg.childControlHeight = true;
+            mVlg.childForceExpandWidth = true;
+            mVlg.childForceExpandHeight = false;
+
+            GameObject mTop = new GameObject("FilaSuperior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            mTop.transform.SetParent(masterCard.transform, false);
+            mTop.GetComponent<LayoutElement>().preferredHeight = 26f;
+            HorizontalLayoutGroup mTopHlg = mTop.GetComponent<HorizontalLayoutGroup>();
+            mTopHlg.spacing = 12f;
+            mTopHlg.childAlignment = TextAnchor.MiddleLeft;
+            mTopHlg.childControlWidth = true;
+            mTopHlg.childControlHeight = true;
+            mTopHlg.childForceExpandWidth = false;
+            mTopHlg.childForceExpandHeight = true;
+
+            _tituloSwitchPrincipalServicio = CrearTexto(mTop.transform, "Titulo", "Activar Juego como Servicio (Live Service)", 14.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _tituloSwitchPrincipalServicio.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            GameObject mBtnObj = new GameObject("BtnSwitchPrincipal", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            mBtnObj.transform.SetParent(mTop.transform, false);
+            LayoutElement mBtnLe = mBtnObj.GetComponent<LayoutElement>();
+            mBtnLe.preferredWidth = 220f;
+            mBtnLe.minWidth = 200f;
+            _bgBtnSwitchPrincipalServicio = mBtnObj.GetComponent<Image>();
+            _btnSwitchPrincipalServicio = mBtnObj.GetComponent<Button>();
+            _btnSwitchPrincipalServicio.targetGraphic = _bgBtnSwitchPrincipalServicio;
+            _txtBtnSwitchPrincipalServicio = CrearTexto(mBtnObj.transform, "Texto", "DESACTIVADO", 12.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            EstirarRect(_txtBtnSwitchPrincipalServicio.rectTransform, 8f, 2f, 8f, 2f);
+            _btnSwitchPrincipalServicio.onClick.AddListener(() => onToggleActivarServicio?.Invoke());
+
+            _descSwitchPrincipalServicio = CrearTexto(masterCard.transform, "Descripcion",
+                JuegosDeServicio.DescripcionPrincipalLiveService, 10.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            _descSwitchPrincipalServicio.textWrappingMode = TextWrappingModes.Normal;
+            _descSwitchPrincipalServicio.overflowMode = TextOverflowModes.Ellipsis;
+            _descSwitchPrincipalServicio.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+            // Mensaje cuando Live Service está desactivado
+            _mensajeServicioDesactivadoObj = new GameObject("MensajeServicioDesactivado", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            _mensajeServicioDesactivadoObj.transform.SetParent(_panelSub2Root.transform, false);
+            LayoutElement msgLe = _mensajeServicioDesactivadoObj.GetComponent<LayoutElement>();
+            msgLe.preferredHeight = 110f;
+            msgLe.minHeight = 110f;
+            _bgMensajeServicioDesactivado = _mensajeServicioDesactivadoObj.GetComponent<Image>();
+            _bgMensajeServicioDesactivado.raycastTarget = false;
+
+            _txtMensajeServicioDesactivado = CrearTexto(_mensajeServicioDesactivadoObj.transform, "TextoAviso",
+                "Activa 'Juego como Servicio' arriba para habilitar suscripciones, tiendas de skins, sistema Gacha, pases de batalla y eventos temporales.",
+                13f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _txtMensajeServicioDesactivado.textWrappingMode = TextWrappingModes.Normal;
+            EstirarRect(_txtMensajeServicioDesactivado.rectTransform, 24f, 12f, 24f, 12f);
+
+            // Contenedor de las 6 opciones acumulables (3 filas x 2 columnas)
+            _contenedorOpcionesServicioObj = new GameObject("ContenedorOpcionesServicio", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _contenedorOpcionesServicioObj.transform.SetParent(_panelSub2Root.transform, false);
+            _contenedorOpcionesServicioObj.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            VerticalLayoutGroup opsVlg = _contenedorOpcionesServicioObj.GetComponent<VerticalLayoutGroup>();
+            opsVlg.spacing = 6f;
+            opsVlg.childAlignment = TextAnchor.UpperCenter;
+            opsVlg.childControlWidth = true;
+            opsVlg.childControlHeight = true;
+            opsVlg.childForceExpandWidth = true;
+            opsVlg.childForceExpandHeight = false;
+
+            DefinicionOpcionServicio[] opciones = JuegosDeServicio.CatalogoOpciones;
+            for (int i = 0; i < opciones.Length; i += 2)
+            {
+                GameObject row = new GameObject($"FilaServicio_{i / 2}", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+                row.transform.SetParent(_contenedorOpcionesServicioObj.transform, false);
+                HorizontalLayoutGroup rowHlg = row.GetComponent<HorizontalLayoutGroup>();
+                rowHlg.spacing = 12f;
+                rowHlg.childAlignment = TextAnchor.UpperCenter;
+                rowHlg.childControlWidth = true;
+                rowHlg.childControlHeight = true;
+                rowHlg.childForceExpandWidth = true;
+                rowHlg.childForceExpandHeight = false;
+
+                CrearTarjetaOpcionServicio(row.transform, opciones[i], onToggleOpcionServicio);
+                if (i + 1 < opciones.Length)
+                {
+                    CrearTarjetaOpcionServicio(row.transform, opciones[i + 1], onToggleOpcionServicio);
+                }
+            }
+
+            return _panelSub2Root;
+        }
+
+        private void CrearTarjetaOpcionServicio(
+            Transform parent,
+            DefinicionOpcionServicio def,
+            Action<TipoOpcionServicio> onToggleOpcionServicio)
+        {
+            GameObject card = new GameObject($"Servicio_{def.tipo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement cardLe = card.GetComponent<LayoutElement>();
+            cardLe.minWidth = 0f;
+            cardLe.preferredWidth = 0f;
+            cardLe.flexibleWidth = 1f;
+            cardLe.preferredHeight = 76f;
+            cardLe.minHeight = 76f;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 5, 5);
+            vlg.spacing = 2f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject topRow = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            topRow.transform.SetParent(card.transform, false);
+            topRow.GetComponent<LayoutElement>().preferredHeight = 17f;
+            HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
+            topHlg.spacing = 6f;
+            topHlg.childAlignment = TextAnchor.MiddleLeft;
+            topHlg.childControlWidth = true;
+            topHlg.childControlHeight = true;
+            topHlg.childForceExpandWidth = false;
+            topHlg.childForceExpandHeight = true;
+
+            TextMeshProUGUI lblTitulo = CrearTexto(topRow.transform, "Titulo", def.nombre, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTitulo.enableAutoSizing = true;
+            lblTitulo.fontSizeMin = 9.5f;
+            lblTitulo.fontSizeMax = 12.5f;
+            lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            string metaTxt = $"Año {def.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoImplementacionUSD)}";
+            TextMeshProUGUI lblMeta = CrearTexto(topRow.transform, "Meta", metaTxt, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
+            LayoutElement metaLe = lblMeta.gameObject.AddComponent<LayoutElement>();
+            metaLe.preferredWidth = 116f;
+            metaLe.minWidth = 104f;
+
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", def.descripcion, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblDesc.textWrappingMode = TextWrappingModes.Normal;
+            lblDesc.overflowMode = TextOverflowModes.Ellipsis;
+            LayoutElement descLe = lblDesc.gameObject.AddComponent<LayoutElement>();
+            descLe.preferredHeight = 22f;
+            descLe.minHeight = 22f;
+
+            GameObject btnObj = new GameObject("BtnSwitch", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            btnObj.transform.SetParent(card.transform, false);
+            LayoutElement btnLe = btnObj.GetComponent<LayoutElement>();
+            btnLe.preferredHeight = 22f;
+            btnLe.minHeight = 22f;
+
+            Image btnBg = btnObj.GetComponent<Image>();
+            Button btn = btnObj.GetComponent<Button>();
+            btn.targetGraphic = btnBg;
+            TextMeshProUGUI btnTxt = CrearTexto(btnObj.transform, "Texto", "DESACTIVADO", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            EstirarRect(btnTxt.rectTransform, 8f, 2f, 8f, 2f);
+
+            TipoOpcionServicio tipoCap = def.tipo;
+            btn.onClick.AddListener(() => onToggleOpcionServicio?.Invoke(tipoCap));
+
+            _tarjetasServicio.Add(new TarjetaOpcionServicioUI
+            {
+                tipo = def.tipo,
+                anoDesbloqueo = def.anoDesbloqueo,
+                fondoTarjeta = card.GetComponent<Image>(),
+                textoTitulo = lblTitulo,
+                textoMeta = lblMeta,
+                textoDescripcion = lblDesc,
+                botonSwitch = btn,
+                fondoSwitch = btnBg,
+                textoSwitch = btnTxt
+            });
         }
 
         private void ConstruirBloque(Transform parent, BloqueMecanica bloque, Action<TipoMecanicaSistema> onToggleMecanica)
@@ -350,6 +582,55 @@ namespace GameStudioDeals.UI.MainMenu
             }
         }
 
+        public void RefrescarSubPestana2(DatosJuegoComoServicioProyecto datos, int anoActual)
+        {
+            DatosJuegoComoServicioProyecto actual = datos ?? new DatosJuegoComoServicioProyecto();
+            _servicioActivo = actual.activarJuegoComoServicio;
+
+            if (_txtBtnSwitchPrincipalServicio != null)
+            {
+                _txtBtnSwitchPrincipalServicio.text = _servicioActivo ? "ACTIVADO (+$250K)" : "DESACTIVADO";
+            }
+
+            if (_mensajeServicioDesactivadoObj != null)
+            {
+                _mensajeServicioDesactivadoObj.SetActive(!_servicioActivo);
+            }
+            if (_contenedorOpcionesServicioObj != null)
+            {
+                _contenedorOpcionesServicioObj.SetActive(_servicioActivo);
+            }
+
+            for (int i = 0; i < _tarjetasServicio.Count; i++)
+            {
+                TarjetaOpcionServicioUI t = _tarjetasServicio[i];
+                bool disponible = anoActual >= t.anoDesbloqueo;
+                t.bloqueadoPorAno = !disponible;
+                t.estadoActivo = disponible && actual.EstaActiva(t.tipo);
+
+                if (t.botonSwitch != null)
+                {
+                    t.botonSwitch.interactable = disponible;
+                }
+                if (t.textoSwitch != null)
+                {
+                    if (!disponible)
+                    {
+                        t.textoSwitch.text = $"DISPONIBLE EN {t.anoDesbloqueo}";
+                    }
+                    else
+                    {
+                        t.textoSwitch.text = t.estadoActivo ? "ACTIVADO" : "DESACTIVADO";
+                    }
+                }
+            }
+
+            if (_panelSub2Root != null && _panelSub2Root.activeInHierarchy)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelSub2Root.GetComponent<RectTransform>());
+            }
+        }
+
         public void ReiniciarScrollArriba()
         {
             if (_scrollRect != null)
@@ -405,6 +686,73 @@ namespace GameStudioDeals.UI.MainMenu
                 if (t.textoSwitch != null)
                 {
                     t.textoSwitch.color = t.estadoActivo ? p.paginationActiveText : p.cardUnlockedDescText;
+                }
+            }
+
+            // Tema de Sub-pestaña 2: Juego como Servicio
+            if (_panelSub2Root != null)
+            {
+                if (_bgSwitchPrincipalServicio != null) _bgSwitchPrincipalServicio.color = p.cardUnlockedBg;
+                if (_tituloSwitchPrincipalServicio != null) _tituloSwitchPrincipalServicio.color = p.cardUnlockedTitleText;
+                if (_descSwitchPrincipalServicio != null) _descSwitchPrincipalServicio.color = p.cardUnlockedDescText;
+
+                if (_bgBtnSwitchPrincipalServicio != null) _bgBtnSwitchPrincipalServicio.color = Color.white;
+                if (_btnSwitchPrincipalServicio != null)
+                {
+                    ColorBlock cb = _btnSwitchPrincipalServicio.colors;
+                    cb.normalColor = _servicioActivo ? p.paginationActiveBg : p.cardLockedBg;
+                    cb.highlightedColor = _servicioActivo ? p.paginationActiveHover : p.cardUnlockedHoverBg;
+                    cb.pressedColor = p.cardUnlockedPressedBg;
+                    cb.selectedColor = cb.normalColor;
+                    cb.colorMultiplier = 1f;
+                    cb.fadeDuration = 0.08f;
+                    _btnSwitchPrincipalServicio.colors = cb;
+                }
+                if (_txtBtnSwitchPrincipalServicio != null)
+                {
+                    _txtBtnSwitchPrincipalServicio.color = _servicioActivo ? p.paginationActiveText : p.cardUnlockedDescText;
+                }
+
+                if (_bgMensajeServicioDesactivado != null) _bgMensajeServicioDesactivado.color = bloqueBg;
+                if (_txtMensajeServicioDesactivado != null) _txtMensajeServicioDesactivado.color = p.cardUnlockedDescText;
+
+                for (int i = 0; i < _tarjetasServicio.Count; i++)
+                {
+                    TarjetaOpcionServicioUI t = _tarjetasServicio[i];
+                    if (t.fondoTarjeta != null) t.fondoTarjeta.color = t.bloqueadoPorAno ? p.cardLockedBg : p.cardUnlockedBg;
+                    if (t.textoTitulo != null) t.textoTitulo.color = t.bloqueadoPorAno ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                    if (t.textoMeta != null) t.textoMeta.color = t.bloqueadoPorAno ? p.cardUnlockedDescText : p.topAccentStripColor;
+                    if (t.textoDescripcion != null) t.textoDescripcion.color = p.cardUnlockedDescText;
+
+                    if (t.fondoSwitch != null) t.fondoSwitch.color = Color.white;
+                    if (t.botonSwitch != null)
+                    {
+                        ColorBlock cb = t.botonSwitch.colors;
+                        if (t.bloqueadoPorAno)
+                        {
+                            cb.normalColor = p.cardLockedBg;
+                            cb.highlightedColor = p.cardLockedBg;
+                            cb.pressedColor = p.cardLockedBg;
+                            cb.disabledColor = p.cardLockedBg;
+                        }
+                        else
+                        {
+                            cb.normalColor = t.estadoActivo ? p.paginationActiveBg : p.cardLockedBg;
+                            cb.highlightedColor = t.estadoActivo ? p.paginationActiveHover : p.cardUnlockedHoverBg;
+                            cb.pressedColor = p.cardUnlockedPressedBg;
+                            cb.disabledColor = p.cardLockedBg;
+                        }
+                        cb.selectedColor = cb.normalColor;
+                        cb.colorMultiplier = 1f;
+                        cb.fadeDuration = 0.08f;
+                        t.botonSwitch.colors = cb;
+                    }
+                    if (t.textoSwitch != null)
+                    {
+                        t.textoSwitch.color = (!t.bloqueadoPorAno && t.estadoActivo)
+                            ? p.paginationActiveText
+                            : p.cardUnlockedDescText;
+                    }
                 }
             }
         }

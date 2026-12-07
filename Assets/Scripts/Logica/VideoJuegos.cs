@@ -56,6 +56,7 @@ namespace GameStudioDeals.UI.Gameplay
             public DatosMusicaAudioProyecto musicaAudio = new DatosMusicaAudioProyecto();
             public DatosIdiomasDoblajeProyecto idiomasDoblaje = new DatosIdiomasDoblajeProyecto();
             public DatosMecanicasSistemasProyecto mecanicasSistemas = new DatosMecanicasSistemasProyecto();
+            public DatosJuegoComoServicioProyecto juegoComoServicio = new DatosJuegoComoServicioProyecto();
 
             [Header("Costos en USD, Tiempos y Estado Posterior")]
             public float costoBaseGeneroYDimensionUSD;
@@ -64,6 +65,8 @@ namespace GameStudioDeals.UI.Gameplay
             public float costoMusicaAudioUSD;
             public float costoDoblajeUSD;
             public float costoMecanicasUSD;
+            public float costoJuegoComoServicioUSD;
+            public float costoMantenimientoMensualServicioUSD;
             public float bonusHypeAudioPorcentaje;
             public ResultadoSinergiaMusica sinergiaMusica;
             public float costoExtraClasificacionUSD;
@@ -275,6 +278,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.mecanicasSistemas = new DatosMecanicasSistemasProyecto();
             }
+            if (proyectoActualEnConfiguracion.juegoComoServicio == null)
+            {
+                proyectoActualEnConfiguracion.juegoComoServicio = new DatosJuegoComoServicioProyecto();
+            }
 
             float costoGeneroYDimension = CalcularCostoPrevioGeneroYDimension();
             float costoHistoria = ReglasProduccion.CalcularCostoHistoriaUSD(proyectoActualEnConfiguracion.historia);
@@ -283,6 +290,8 @@ namespace GameStudioDeals.UI.Gameplay
             float costoMusicaAudio = MusicaAudioJuego.CalcularCostoMusicaAudioUSD(proyectoActualEnConfiguracion.musicaAudio, anoActual);
             float costoDoblaje = IdiomaDoblajeJuegos.CalcularCostoDoblajeUSD(proyectoActualEnConfiguracion.idiomasDoblaje);
             float costoMecanicas = MecanicasSistemasJuegos.CalcularCostoMecanicasUSD(proyectoActualEnConfiguracion.mecanicasSistemas);
+            float costoServicio = JuegosDeServicio.CalcularCostoServicioUSD(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
+            float mantMensualServicio = JuegosDeServicio.CalcularMantenimientoMensualUSD(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
 
             proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD = Mathf.Round(costoGeneroYDimension);
             proyectoActualEnConfiguracion.costoHistoriaUSD = Mathf.Round(costoHistoria);
@@ -290,6 +299,8 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.costoMusicaAudioUSD = Mathf.Round(costoMusicaAudio);
             proyectoActualEnConfiguracion.costoDoblajeUSD = Mathf.Round(costoDoblaje);
             proyectoActualEnConfiguracion.costoMecanicasUSD = Mathf.Round(costoMecanicas);
+            proyectoActualEnConfiguracion.costoJuegoComoServicioUSD = Mathf.Round(costoServicio);
+            proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD = Mathf.Round(mantMensualServicio);
 
             ResultadoSinergiaMusica sinMusica = MusicaAudioJuego.EvaluarSinergiaMusica(
                 proyectoActualEnConfiguracion.musicaAudio.composicionMusical,
@@ -303,7 +314,7 @@ namespace GameStudioDeals.UI.Gameplay
                     ? sinMusica.bonoHypePorcentaje
                     : 0f;
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas);
+            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -350,8 +361,11 @@ namespace GameStudioDeals.UI.Gameplay
             int semanasMecanicas = proyectoActualEnConfiguracion != null
                 ? MecanicasSistemasJuegos.CalcularSemanasMecanicas(proyectoActualEnConfiguracion.mecanicasSistemas)
                 : 0;
+            int semanasServicio = proyectoActualEnConfiguracion != null
+                ? JuegosDeServicio.CalcularSemanasServicio(proyectoActualEnConfiguracion.juegoComoServicio, AnoActualJuego)
+                : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas;
+            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -382,6 +396,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 proyectoActualEnConfiguracion.mecanicasSistemas = new DatosMecanicasSistemasProyecto();
             }
+            if (proyectoActualEnConfiguracion.juegoComoServicio == null)
+            {
+                proyectoActualEnConfiguracion.juegoComoServicio = new DatosJuegoComoServicioProyecto();
+            }
 
             TematicasJuegos.DatosTematica tematica = tematicasJuegos != null ? tematicasJuegos.TematicaActualSeleccionada : null;
             GenerosJuegos.DatosGenero genero = ObtenerGeneroSeleccionadoOFallback();
@@ -401,6 +419,7 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.calidadGrafica);
             MusicaAudioJuego.AplicarRestricciones(proyectoActualEnConfiguracion.musicaAudio, anoActual);
             IdiomaDoblajeJuegos.AplicarRestricciones(proyectoActualEnConfiguracion.idiomasDoblaje);
+            JuegosDeServicio.AplicarRestricciones(proyectoActualEnConfiguracion.juegoComoServicio, anoActual);
 
             // 1. Actualizar el costo de producción total en USD (incluyendo Historia y Gráficos)
             float costoTotalUSD = CalcularYActualizarCostoTotalProduccion();
@@ -597,12 +616,17 @@ namespace GameStudioDeals.UI.Gameplay
                 mecanicasSistemas = proyectoActualEnConfiguracion.mecanicasSistemas != null
                     ? proyectoActualEnConfiguracion.mecanicasSistemas.Clonar()
                     : new DatosMecanicasSistemasProyecto(),
+                juegoComoServicio = proyectoActualEnConfiguracion.juegoComoServicio != null
+                    ? proyectoActualEnConfiguracion.juegoComoServicio.Clonar()
+                    : new DatosJuegoComoServicioProyecto(),
                 costoBaseGeneroYDimensionUSD = proyectoActualEnConfiguracion.costoBaseGeneroYDimensionUSD,
                 costoHistoriaUSD = proyectoActualEnConfiguracion.costoHistoriaUSD,
                 costoCalidadGraficaUSD = proyectoActualEnConfiguracion.costoCalidadGraficaUSD,
                 costoMusicaAudioUSD = proyectoActualEnConfiguracion.costoMusicaAudioUSD,
                 costoDoblajeUSD = proyectoActualEnConfiguracion.costoDoblajeUSD,
                 costoMecanicasUSD = proyectoActualEnConfiguracion.costoMecanicasUSD,
+                costoJuegoComoServicioUSD = proyectoActualEnConfiguracion.costoJuegoComoServicioUSD,
+                costoMantenimientoMensualServicioUSD = proyectoActualEnConfiguracion.costoMantenimientoMensualServicioUSD,
                 bonusHypeAudioPorcentaje = proyectoActualEnConfiguracion.bonusHypeAudioPorcentaje,
                 sinergiaMusica = proyectoActualEnConfiguracion.sinergiaMusica,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
