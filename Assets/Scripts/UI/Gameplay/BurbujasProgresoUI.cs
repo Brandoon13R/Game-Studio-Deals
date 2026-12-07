@@ -75,6 +75,8 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
                 desarrolloManager.OnBurbujaGenerada += HandleBurbujaGenerada;
+                desarrolloManager.OnDesarrolloCancelado -= DetenerYLimpiarBurbujas;
+                desarrolloManager.OnDesarrolloCancelado += DetenerYLimpiarBurbujas;
             }
         }
 
@@ -83,8 +85,14 @@ namespace GameStudioDeals.UI.Gameplay
             if (desarrolloManager != null)
             {
                 desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
+                desarrolloManager.OnDesarrolloCancelado -= DetenerYLimpiarBurbujas;
             }
 
+            DetenerYReciclarTodas();
+        }
+
+        public void DetenerYLimpiarBurbujas()
+        {
             DetenerYReciclarTodas();
         }
 

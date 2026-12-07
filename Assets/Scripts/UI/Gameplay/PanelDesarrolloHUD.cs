@@ -141,12 +141,14 @@ namespace GameStudioDeals.UI.Gameplay
             desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar -= HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado -= HandleJuegoLanzado;
+            desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
 
             desarrolloManager.OnDesarrolloIniciado += HandleDesarrolloIniciado;
             desarrolloManager.OnProgresoActualizado += HandleProgresoActualizado;
             desarrolloManager.OnBurbujaGenerada += HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar += HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado += HandleJuegoLanzado;
+            desarrolloManager.OnDesarrolloCancelado += HandleDesarrolloCancelado;
         }
 
         private void DesuscribirEventosDesarrollo()
@@ -157,6 +159,7 @@ namespace GameStudioDeals.UI.Gameplay
             desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar -= HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado -= HandleJuegoLanzado;
+            desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
         }
 
         private void HandleThemeApplied(MenuColorTheme theme, int index)
@@ -169,6 +172,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void HandleBurbujaGenerada(TipoBurbuja tipo, int cantidad) => ActualizarContadoresEnVivo();
         private void HandleListoParaLanzar(VideoJuegos.DatosProyectoVideojuego proyecto) => ActualizarVisibilidadYDatos();
         private void HandleJuegoLanzado(VideoJuegos.DatosProyectoVideojuego proyecto, int diseno, int tech, int bugs) => ActualizarVisibilidadYDatos();
+        private void HandleDesarrolloCancelado() => ActualizarVisibilidadYDatos();
 
         private void OnLanzarJuegoClicked()
         {

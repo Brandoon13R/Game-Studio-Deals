@@ -101,6 +101,8 @@ namespace GameStudioDeals.UI.MainMenu
         /// </summary>
         public void InitializeNewCompany(string ownerName, string companyName)
         {
+            LimpiarDesarrolloYSesionActiva(pausarReloj: false);
+
             _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
             _currentMoneyMxn = StartingMoneyMxn;
@@ -132,6 +134,8 @@ namespace GameStudioDeals.UI.MainMenu
                 InitializeNewCompany("Alex Mercer", "NovaByte Studios");
                 return;
             }
+
+            LimpiarDesarrolloYSesionActiva(pausarReloj: false);
 
             _ownerName = string.IsNullOrWhiteSpace(slot.ownerName) ? "Alex Mercer" : slot.ownerName;
             _companyName = string.IsNullOrWhiteSpace(slot.studioName) ? "NovaByte Studios" : slot.studioName;
@@ -392,6 +396,50 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
+        /// Detiene cualquier desarrollo activo no guardado, limpia contadores y burbujas en pantalla,
+        /// oculta la tarjeta de progreso del HUD y opcionalmente pausa el calendario del juego.
+        /// </summary>
+        public void LimpiarDesarrolloYSesionActiva(bool pausarReloj = true)
+        {
+            if (pausarReloj && timeControlManager != null)
+            {
+                timeControlManager.SetSpeedState(TimeControlManager.TimeSpeedState.Paused);
+            }
+
+            DesarrolloJuegoManager gestorDesarrollo = FindAnyObjectByType<DesarrolloJuegoManager>(FindObjectsInactive.Include);
+            if (gestorDesarrollo != null)
+            {
+                gestorDesarrollo.CancelarYReiniciarDesarrollo(limpiarTopHud: true);
+            }
+
+            BurbujasProgresoUI burbujas = FindAnyObjectByType<BurbujasProgresoUI>(FindObjectsInactive.Include);
+            if (burbujas != null)
+            {
+                burbujas.DetenerYLimpiarBurbujas();
+            }
+
+            PanelDesarrolloHUD panelDesarrollo = FindAnyObjectByType<PanelDesarrolloHUD>(FindObjectsInactive.Include);
+            if (panelDesarrollo != null)
+            {
+                panelDesarrollo.ActualizarVisibilidadYDatos();
+            }
+
+            InterfazMenuProyectos menuProyectos = FindAnyObjectByType<InterfazMenuProyectos>(FindObjectsInactive.Include);
+            if (menuProyectos != null) menuProyectos.CerrarMenuProyectos();
+
+            InterfazProduccionAvanzada prodAvanzada = FindAnyObjectByType<InterfazProduccionAvanzada>(FindObjectsInactive.Include);
+            if (prodAvanzada != null) prodAvanzada.CerrarProduccionAvanzada();
+
+            InterfazEtapaLanzamiento etapaLanz = FindAnyObjectByType<InterfazEtapaLanzamiento>(FindObjectsInactive.Include);
+            if (etapaLanz != null) etapaLanz.CerrarEtapaLanzamiento();
+
+            if (gameHudController != null)
+            {
+                gameHudController.CloseFeatureModal();
+            }
+        }
+
+        /// <summary>
         /// Llamado por el menú desplegable de 3 rayas ("Volver al Menú") para regresar al Menú Principal.
         /// </summary>
         public void ConfirmarVolverAlMenuPrincipal()
@@ -401,6 +449,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void OnReturnToMainMenuClicked()
         {
+            LimpiarDesarrolloYSesionActiva(pausarReloj: true);
             SetOffice3DVisible(false);
             if (mainMenuController != null)
             {

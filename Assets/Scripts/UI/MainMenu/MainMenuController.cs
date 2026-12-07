@@ -154,6 +154,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (studioHudController != null)
             {
+                studioHudController.LimpiarDesarrolloYSesionActiva(pausarReloj: true);
                 studioHudController.SetOffice3DVisible(false);
             }
             UpdateStatusText("Selecciona una opción para comenzar.");
@@ -389,6 +390,7 @@ namespace GameStudioDeals.UI.MainMenu
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
             if (studioHudController != null)
             {
+                studioHudController.LimpiarDesarrolloYSesionActiva(pausarReloj: true);
                 studioHudController.SetOffice3DVisible(false);
             }
             UpdateStatusText("Panel de Ajustes: Tema 60-30-10, Audio, Vídeo y Preferencias. (Esc o Volver para cerrar)");
@@ -414,6 +416,7 @@ namespace GameStudioDeals.UI.MainMenu
             }
             if (studioHudController != null)
             {
+                studioHudController.LimpiarDesarrolloYSesionActiva(pausarReloj: true);
                 studioHudController.SetOffice3DVisible(false);
             }
             if (saveSlotChecker != null)
@@ -429,6 +432,7 @@ namespace GameStudioDeals.UI.MainMenu
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
             if (studioHudController != null)
             {
+                studioHudController.LimpiarDesarrolloYSesionActiva(pausarReloj: true);
                 studioHudController.SetOffice3DVisible(false);
             }
             Debug.Log("[MainMenuController] StartNewGame() -> Abriendo interfaz narrativa Año 2000 (NewGameIntroPanel).");

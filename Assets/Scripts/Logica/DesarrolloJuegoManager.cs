@@ -85,6 +85,7 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<float, FaseDesarrolloJuego> OnProgresoActualizado;
         public event Action<VideoJuegos.DatosProyectoVideojuego> OnDesarrolloListoParaLanzar;
         public event Action<VideoJuegos.DatosProyectoVideojuego, int, int, int> OnJuegoLanzado;
+        public event Action OnDesarrolloCancelado;
 
         private void Awake()
         {
@@ -212,6 +213,12 @@ namespace GameStudioDeals.UI.Gameplay
         private void HandleDateChanged(int day, int month, int year)
         {
             if (!enDesarrollo || listoParaLanzar || _proyectoActual == null)
+            {
+                return;
+            }
+
+            // Nunca generar puntos ni avanzar si el HUD de gameplay está inactivo (ej. Menú Principal)
+            if (studioHudController != null && !studioHudController.gameObject.activeInHierarchy)
             {
                 return;
             }
@@ -398,6 +405,48 @@ namespace GameStudioDeals.UI.Gameplay
             OnProgresoActualizado?.Invoke(0f, faseActual);
             OnJuegoLanzado?.Invoke(lanzado, disenoFinal, techFinal, bugsFinal);
             return true;
+        }
+
+        /// <summary>
+        /// Detiene y descarta completamente el desarrollo en curso (ej. al volver al Menú Principal sin guardar),
+        /// reiniciando todos los contadores, limpiando burbujas activas y ocultando la tarjeta del HUD.
+        /// </summary>
+        public void CancelarYReiniciarDesarrollo(bool limpiarTopHud = true)
+        {
+            ResolverReferencias();
+
+            if (_proyectoActual != null)
+            {
+                _proyectoActual.enDesarrollo = false;
+                _proyectoActual.progresoDesarrollo01 = 0f;
+            }
+
+            _proyectoActual = null;
+            enDesarrollo = false;
+            listoParaLanzar = false;
+            faseActual = FaseDesarrolloJuego.Inactivo;
+            puntosDiseno = 0;
+            puntosTecnologia = 0;
+            bugsActuales = 0;
+            progresoPorcentaje = 0f;
+            semanasTotales = 0;
+            _diasTotales = 1;
+            _diasTranscurridos = 0;
+            _contadorDiasBurbuja = 0;
+
+            BurbujasProgresoUI burbujas = FindAnyObjectByType<BurbujasProgresoUI>(FindObjectsInactive.Include);
+            if (burbujas != null)
+            {
+                burbujas.DetenerYLimpiarBurbujas();
+            }
+
+            if (limpiarTopHud && studioHudController != null)
+            {
+                studioHudController.SetNoActiveProject();
+            }
+
+            OnProgresoActualizado?.Invoke(0f, faseActual);
+            OnDesarrolloCancelado?.Invoke();
         }
     }
 }
