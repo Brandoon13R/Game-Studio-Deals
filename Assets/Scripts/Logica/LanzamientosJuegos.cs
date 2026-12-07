@@ -446,9 +446,18 @@ namespace GameStudioDeals.UI.Gameplay
                 return false;
             }
 
-            // Tomar el contrato vigente más reciente
-            Empresas contrato = exclusividad.ExclusividadFirmadas[exclusividad.ExclusividadFirmadas.Count - 1];
-            if (contrato == null || string.IsNullOrWhiteSpace(contrato.nombreEmpresa)) return false;
+            // Tomar el contrato activo en cartera más reciente (ignorando los ya cumplidos o fallidos)
+            Empresas contrato = null;
+            for (int i = exclusividad.ExclusividadFirmadas.Count - 1; i >= 0; i--)
+            {
+                Empresas candidato = exclusividad.ExclusividadFirmadas[i];
+                if (candidato == null || string.IsNullOrWhiteSpace(candidato.nombreEmpresa)) continue;
+                if (candidato.estado == EstadoContratoExclusividad.Cumplido ||
+                    candidato.estado == EstadoContratoExclusividad.Fallido) continue;
+                contrato = candidato;
+                break;
+            }
+            if (contrato == null) return false;
 
             string emp = contrato.nombreEmpresa.Trim();
             for (int i = 0; i < CatalogoPlataformas.Length; i++)

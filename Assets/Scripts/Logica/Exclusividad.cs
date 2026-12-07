@@ -5,10 +5,53 @@ using UnityEngine;
 
 namespace GameStudioDeals.UI.Gameplay
 {
+    public enum EstadoContratoExclusividad
+    {
+        OfertaPendiente = 0,
+        AceptadoEnCartera = 1,
+        Cumplido = 2,
+        Fallido = 3
+    }
+
+    [Serializable]
+    public class PerfilEmpresaExclusividad
+    {
+        public string nombreEmpresa;
+        public int anoEntrada = 2000;
+        public int umbralMinimoNota = 70;
+        public float umbralMinimoHype = 50f;
+        public List<string> generosPreferidos = new List<string>();
+        public List<string> tematicasPreferidas = new List<string>();
+        [Range(0, 100)] public int relacionActual = 0;
+        public int mesesCooldown = 0;
+
+        public PerfilEmpresaExclusividad()
+        {
+        }
+
+        public PerfilEmpresaExclusividad(
+            string nombreEmpresa,
+            int anoEntrada,
+            int umbralMinimoNota,
+            float umbralMinimoHype,
+            IEnumerable<string> generosPreferidos,
+            IEnumerable<string> tematicasPreferidas)
+        {
+            this.nombreEmpresa = nombreEmpresa;
+            this.anoEntrada = anoEntrada;
+            this.umbralMinimoNota = umbralMinimoNota;
+            this.umbralMinimoHype = umbralMinimoHype;
+            this.generosPreferidos = generosPreferidos != null ? new List<string>(generosPreferidos) : new List<string>();
+            this.tematicasPreferidas = tematicasPreferidas != null ? new List<string>(tematicasPreferidas) : new List<string>();
+            this.relacionActual = 0;
+            this.mesesCooldown = 0;
+        }
+    }
+
     public class Exclusividad : MonoBehaviour
     {
-        // Arreglo con las empresas de consolas
-        private readonly string[] nombresEmpresas = { "Sonymax", "Microbox", "Ninvento", "Segaia" };
+        [Header("Perfiles Históricos de Compañías")]
+        [SerializeField] private List<PerfilEmpresaExclusividad> perfilesEmpresas = new List<PerfilEmpresaExclusividad>();
 
         [Header("Exclusividades")]
         [SerializeField] private List<Empresas> exclusividadDisponibles = new List<Empresas>();
@@ -22,6 +65,15 @@ namespace GameStudioDeals.UI.Gameplay
 
         private float _ultimoPorcentajeHype = 0f;
 
+        public IReadOnlyList<PerfilEmpresaExclusividad> PerfilesEmpresas
+        {
+            get
+            {
+                AsegurarPerfilesInicializados();
+                return perfilesEmpresas;
+            }
+        }
+
         public IReadOnlyList<Empresas> ExclusividadDisponibles => exclusividadDisponibles;
         public IReadOnlyList<Empresas> ExclusividadFirmadas => exclusividadFirmadas;
         public int ConflictosAcumulados => conflictosAcumulados;
@@ -33,12 +85,15 @@ namespace GameStudioDeals.UI.Gameplay
         public float FactorConfianza => Mathf.Max(0.40f, 1f - (conflictosAcumulados * 0.15f));
 
         public const long HypeMaximoFans = 10_000_000L;
+        public const float ProbabilidadEncargoEspecifico = 0.60f;
+        public const int MesesCastigoCooldown = 12;
 
         public event Action OnExclusividadesActualizadas;
 
         private void Awake()
         {
             ResolverReferencias();
+            AsegurarPerfilesInicializados();
         }
 
         private void ResolverReferencias()
@@ -49,35 +104,164 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private void AsegurarPerfilesInicializados()
+        {
+            if (perfilesEmpresas != null && perfilesEmpresas.Count > 0)
+            {
+                return;
+            }
+
+            perfilesEmpresas = new List<PerfilEmpresaExclusividad>
+            {
+                new PerfilEmpresaExclusividad(
+                    nombreEmpresa: "Segaia",
+                    anoEntrada: 2000,
+                    umbralMinimoNota: 70,
+                    umbralMinimoHype: 50f,
+                    generosPreferidos: new[] { "accion", "carreras", "plataformas" },
+                    tematicasPreferidas: new[] { "scifi", "urbano", "aventura" }),
+
+                new PerfilEmpresaExclusividad(
+                    nombreEmpresa: "Microbox",
+                    anoEntrada: 2001,
+                    umbralMinimoNota: 75,
+                    umbralMinimoHype: 55f,
+                    generosPreferidos: new[] { "fps", "accion", "carreras" },
+                    tematicasPreferidas: new[] { "scifi", "guerra", "cyberpunk" }),
+
+                new PerfilEmpresaExclusividad(
+                    nombreEmpresa: "Sonymax",
+                    anoEntrada: 2000,
+                    umbralMinimoNota: 85,
+                    umbralMinimoHype: 65f,
+                    generosPreferidos: new[] { "aventura", "rpg", "soulslike", "accion" },
+                    tematicasPreferidas: new[] { "fantasia_oscura", "postapocaliptico", "misterio" }),
+
+                new PerfilEmpresaExclusividad(
+                    nombreEmpresa: "Ninvento",
+                    anoEntrada: 2000,
+                    umbralMinimoNota: 90,
+                    umbralMinimoHype: 75f,
+                    generosPreferidos: new[] { "plataformas", "aventura", "rpg" },
+                    tematicasPreferidas: new[] { "fantasia", "familiar", "medieval" })
+            };
+        }
+
+        /// <summary>
+        /// Devuelve el perfil de relación e historial de una compañía por nombre (sin distinguir mayúsculas/minúsculas).
+        /// </summary>
+        public PerfilEmpresaExclusividad ObtenerPerfilEmpresa(string nombreEmpresa)
+        {
+            AsegurarPerfilesInicializados();
+
+            if (string.IsNullOrWhiteSpace(nombreEmpresa))
+            {
+                return null;
+            }
+
+            string buscado = nombreEmpresa.Trim();
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
+                if (perfil != null &&
+                    string.Equals(perfil.nombreEmpresa?.Trim(), buscado, StringComparison.OrdinalIgnoreCase))
+                {
+                    return perfil;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reduce en 1 mes el castigo de enfriamiento (cooldown) de todas las empresas penalizadas (mínimo 0).
+        /// </summary>
+        public void AvanzarMesCooldowns()
+        {
+            AsegurarPerfilesInicializados();
+
+            bool huboCambio = false;
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
+                if (perfil != null && perfil.mesesCooldown > 0)
+                {
+                    perfil.mesesCooldown = Mathf.Max(0, perfil.mesesCooldown - 1);
+                    huboCambio = true;
+                }
+            }
+
+            if (huboCambio)
+            {
+                OnExclusividadesActualizadas?.Invoke();
+            }
+        }
+
         public float AyudaHype(long fansEsperando)
         {
             return Mathf.Clamp((fansEsperando / (float)HypeMaximoFans) * 100f, 0f, 100f);
         }
 
-        public void GenerarOfertasPorHype(long fansEsperando)
+        /// <summary>
+        /// Genera ofertas de exclusividad filtrando perfiles históricos por año de entrada, cooldown activo
+        /// y umbral de Hype o nota del último juego; escala recompensas por confianza y relación (0–100)
+        /// y asigna encargos específicos (60%) o contratos libres (40%) con metas de bono por nota.
+        /// </summary>
+        public void GenerarOfertasPorHype(long fansEsperando, int notaUltimoJuego = 80, int anoActual = 2001)
         {
+            AsegurarPerfilesInicializados();
+
             float porcentajeHype = AyudaHype(fansEsperando);
             _ultimoPorcentajeHype = porcentajeHype;
 
             exclusividadDisponibles.Clear();
 
+            // 1. Filtrar compañías elegibles según año, cooldown y hype/nota
+            List<PerfilEmpresaExclusividad> perfilesElegibles = new List<PerfilEmpresaExclusividad>();
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
+                if (perfil == null) continue;
+                if (anoActual < perfil.anoEntrada) continue;
+                if (perfil.mesesCooldown > 0) continue;
+
+                bool cumpleHypeONota = porcentajeHype >= perfil.umbralMinimoHype || notaUltimoJuego >= perfil.umbralMinimoNota;
+                if (!cumpleHypeONota) continue;
+
+                perfilesElegibles.Add(perfil);
+            }
+
+            if (perfilesElegibles.Count == 0)
+            {
+                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoActual}).");
+                OnExclusividadesActualizadas?.Invoke();
+                return;
+            }
+
+            // 2. Determinar escala base según el tramo de Hype
             int minPuntos;
             int maxPuntos;
-
             float minDinero;
             float maxDinero;
-
             int minAnos;
             int maxAnos;
-
             int minOfertas;
             int maxOfertas;
 
             if (porcentajeHype < 50f)
             {
-                Debug.Log("[Exclusividad] No hay suficiente Hype para firmar una exclusividad (mínimo 50%).");
-                OnExclusividadesActualizadas?.Invoke();
-                return;
+                // Elegibles por prestigio/nota del último juego aunque el Hype sea bajo
+                minPuntos = 15;
+                maxPuntos = 25;
+
+                minDinero = 350_000f;
+                maxDinero = 750_000f;
+
+                minAnos = 1;
+                maxAnos = 2;
+
+                minOfertas = 1;
+                maxOfertas = 2;
             }
             else if (porcentajeHype <= 59f)
             {
@@ -133,47 +317,84 @@ namespace GameStudioDeals.UI.Gameplay
                 maxAnos = 0;
 
                 minOfertas = 3;
-                maxOfertas = nombresEmpresas.Length;
+                maxOfertas = perfilesElegibles.Count;
             }
 
-            // Mezclar empresas disponibles para evitar ofertas duplicadas de la misma compañía
-            List<string> empresasDisponibles = new List<string>(nombresEmpresas);
-            for (int i = empresasDisponibles.Count - 1; i > 0; i--)
+            // Mezclar perfiles elegibles para evitar ofertas duplicadas de la misma compañía
+            for (int i = perfilesElegibles.Count - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
-                string temp = empresasDisponibles[i];
-                empresasDisponibles[i] = empresasDisponibles[j];
-                empresasDisponibles[j] = temp;
+                PerfilEmpresaExclusividad temp = perfilesElegibles[i];
+                perfilesElegibles[i] = perfilesElegibles[j];
+                perfilesElegibles[j] = temp;
             }
 
-            int cantidadOfertas = Mathf.Clamp(UnityEngine.Random.Range(minOfertas, maxOfertas + 1), 1, empresasDisponibles.Count);
+            int limiteMin = Mathf.Min(minOfertas, perfilesElegibles.Count);
+            int limiteMax = Mathf.Min(maxOfertas, perfilesElegibles.Count);
+            int cantidadOfertas = Mathf.Clamp(UnityEngine.Random.Range(limiteMin, limiteMax + 1), 1, perfilesElegibles.Count);
             float factorConfianza = FactorConfianza;
 
             for (int i = 0; i < cantidadOfertas; i++)
             {
-                string nombreEmpresa = empresasDisponibles[i];
+                PerfilEmpresaExclusividad perfil = perfilesElegibles[i];
+                float multRelacion = 1f + (Mathf.Clamp(perfil.relacionActual, 0, 100) / 100f);
 
                 int puntosBase = UnityEngine.Random.Range(minPuntos, maxPuntos + 1);
-                int puntosFinales = Mathf.Max(5, Mathf.RoundToInt(puntosBase * factorConfianza));
+                int puntosFinales = Mathf.Max(5, Mathf.RoundToInt(puntosBase * factorConfianza * multRelacion));
 
                 float dineroBase = UnityEngine.Random.Range(minDinero, maxDinero);
                 // Redondear a múltiplos de $10,000 USD para cifras limpias en UI
-                float dineroFinal = Mathf.Round((dineroBase * factorConfianza) / 10_000f) * 10_000f;
+                float dineroFinal = Mathf.Round((dineroBase * factorConfianza * multRelacion) / 10_000f) * 10_000f;
 
                 int duracion = (minAnos == 0 && maxAnos == 0)
                     ? 0
                     : UnityEngine.Random.Range(minAnos, maxAnos + 1);
 
-                Empresas nuevaOferta = new Empresas(nombreEmpresa, puntosFinales, dineroFinal, duracion);
+                Empresas nuevaOferta = new Empresas(perfil.nombreEmpresa, puntosFinales, dineroFinal, duracion)
+                {
+                    notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
+                    incluyeMarketingGratis = true,
+                    estado = EstadoContratoExclusividad.OfertaPendiente,
+                    nombreJuegoVinculado = ""
+                };
+
+                // 60% de probabilidad de encargo específico (género + temática preferida de esa compañía)
+                if (UnityEngine.Random.value < ProbabilidadEncargoEspecifico)
+                {
+                    if (perfil.generosPreferidos != null && perfil.generosPreferidos.Count > 0)
+                    {
+                        nuevaOferta.idGeneroRequerido = perfil.generosPreferidos[UnityEngine.Random.Range(0, perfil.generosPreferidos.Count)];
+                    }
+
+                    if (perfil.tematicasPreferidas != null && perfil.tematicasPreferidas.Count > 0)
+                    {
+                        nuevaOferta.idTematicaRequerida = perfil.tematicasPreferidas[UnityEngine.Random.Range(0, perfil.tematicasPreferidas.Count)];
+                    }
+                }
+
+                // Bono de éxito (30%–50% del pago base redondeado a múltiplos de $10,000 USD y 10–30 PTS)
+                float factorBono = UnityEngine.Random.Range(0.30f, 0.50f);
+                nuevaOferta.bonoExitoUSD = Mathf.Max(10_000f, Mathf.Round((dineroFinal * factorBono) / 10_000f) * 10_000f);
+                nuevaOferta.bonoExitoPTS = UnityEngine.Random.Range(10, 31);
+
                 exclusividadDisponibles.Add(nuevaOferta);
             }
 
-            Debug.Log($"[Exclusividad] Generadas {exclusividadDisponibles.Count} oferta(s) con Hype {porcentajeHype:0.#}% (Confianza: {Mathf.RoundToInt(factorConfianza * 100f)}%).");
+            Debug.Log($"[Exclusividad] Generadas {exclusividadDisponibles.Count} oferta(s) (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoActual}, Confianza: {Mathf.RoundToInt(factorConfianza * 100f)}%).");
             OnExclusividadesActualizadas?.Invoke();
         }
 
+        private static int CalcularNotaMetaBono(int umbralMinimoNota)
+        {
+            if (umbralMinimoNota >= 90) return 90;
+            if (umbralMinimoNota >= 85) return 85;
+            if (umbralMinimoNota >= 75) return 80;
+            return 75;
+        }
+
         /// <summary>
-        /// Acepta una oferta de exclusividad disponible, la mueve a exclusividadFirmadas
+        /// Acepta una oferta de exclusividad disponible, la marca como AceptadoEnCartera,
+        /// la agrega a exclusividadFirmadas (permitiendo múltiples contratos en cartera)
         /// y suma los puntos de investigación y el dinero en USD al estudio.
         /// </summary>
         public bool AceptarExclusividad(int indiceOferta)
@@ -184,9 +405,12 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             ResolverReferencias();
+            AsegurarPerfilesInicializados();
 
             Empresas elegida = exclusividadDisponibles[indiceOferta];
             exclusividadDisponibles.RemoveAt(indiceOferta);
+
+            elegida.estado = EstadoContratoExclusividad.AceptadoEnCartera;
             exclusividadFirmadas.Add(elegida);
 
             if (studioHudController != null)
@@ -195,14 +419,143 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SumarPuntosInvestigacion(elegida.pntInvestigacion);
             }
 
-            Debug.Log($"[Exclusividad] Contrato firmado con {elegida.nombreEmpresa} ({elegida.ObtenerTextoDuracion()}): +${elegida.pagoExclusividadUSD:N0} USD y +{elegida.pntInvestigacion} PTS.");
+            Debug.Log($"[Exclusividad] Contrato firmado con {elegida.nombreEmpresa} ({elegida.ObtenerTextoDuracion()}, Meta: {elegida.notaMetaBono}): +${elegida.pagoExclusividadUSD:N0} USD y +{elegida.pntInvestigacion} PTS.");
             OnExclusividadesActualizadas?.Invoke();
             return true;
         }
 
         /// <summary>
+        /// Valida manualmente si un contrato en cartera puede vincularse al proyecto actual del jugador,
+        /// verificando estado activo, coincidencia de plataforma con la compañía y (si es encargo específico)
+        /// coincidencia de género y temática requeridos.
+        /// </summary>
+        public bool ValidarContratoParaProyecto(
+            Empresas contrato,
+            string idGenero,
+            string idTematica,
+            string plataformaElegida,
+            out string motivoRechazo)
+        {
+            if (contrato == null)
+            {
+                motivoRechazo = "No se seleccionó ningún contrato de exclusividad.";
+                return false;
+            }
+
+            if (contrato.estado != EstadoContratoExclusividad.AceptadoEnCartera)
+            {
+                motivoRechazo = $"El contrato con {contrato.nombreEmpresa} no está activo en cartera (estado actual: {contrato.estado}).";
+                return false;
+            }
+
+            string empresaContrato = (contrato.nombreEmpresa ?? string.Empty).Trim();
+            string plat = (plataformaElegida ?? string.Empty).Trim();
+            bool coincidePlataforma = !string.IsNullOrEmpty(empresaContrato) &&
+                                      !string.IsNullOrEmpty(plat) &&
+                                      (string.Equals(plat, empresaContrato, StringComparison.OrdinalIgnoreCase) ||
+                                       plat.StartsWith(empresaContrato + " ", StringComparison.OrdinalIgnoreCase) ||
+                                       plat.StartsWith(empresaContrato + "•", StringComparison.OrdinalIgnoreCase) ||
+                                       plat.StartsWith(empresaContrato, StringComparison.OrdinalIgnoreCase));
+
+            if (!coincidePlataforma)
+            {
+                motivoRechazo = $"El contrato exige lanzar en la plataforma de {contrato.nombreEmpresa} (elegida: {(string.IsNullOrEmpty(plat) ? "Ninguna" : plat)}).";
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(contrato.idGeneroRequerido))
+            {
+                string gen = (idGenero ?? string.Empty).Trim();
+                if (!string.Equals(gen, contrato.idGeneroRequerido.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    motivoRechazo = $"El encargo de {contrato.nombreEmpresa} exige el género '{contrato.idGeneroRequerido}' (actual: '{gen}').";
+                    return false;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(contrato.idTematicaRequerida))
+            {
+                string tem = (idTematica ?? string.Empty).Trim();
+                if (!string.Equals(tem, contrato.idTematicaRequerida.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    motivoRechazo = $"El encargo de {contrato.nombreEmpresa} exige la temática '{contrato.idTematicaRequerida}' (actual: '{tem}').";
+                    return false;
+                }
+            }
+
+            motivoRechazo = "";
+            return true;
+        }
+
+        /// <summary>
+        /// Evalúa un contrato al lanzar el juego vinculado según su nota final:
+        /// - >= notaMetaBono: Cumplido, +20 relación y pago de bonoExitoUSD + bonoExitoPTS.
+        /// - >= notaMetaBono - 10: Cumplido sin bono, +8 relación.
+        /// - < notaMetaBono - 10: Fallido, -20 relación y 12 meses de cooldown.
+        /// </summary>
+        public void EvaluarResultadoContrato(Empresas contrato, string nombreJuego, int notaFinalObtenida)
+        {
+            if (contrato == null)
+            {
+                return;
+            }
+
+            ResolverReferencias();
+            AsegurarPerfilesInicializados();
+
+            contrato.nombreJuegoVinculado = nombreJuego ?? string.Empty;
+            PerfilEmpresaExclusividad perfil = ObtenerPerfilEmpresa(contrato.nombreEmpresa);
+
+            if (notaFinalObtenida >= contrato.notaMetaBono)
+            {
+                contrato.estado = EstadoContratoExclusividad.Cumplido;
+                if (perfil != null)
+                {
+                    perfil.relacionActual = Mathf.Clamp(perfil.relacionActual + 20, 0, 100);
+                }
+
+                if (studioHudController != null)
+                {
+                    if (contrato.bonoExitoUSD > 0f)
+                    {
+                        studioHudController.SumarDinero((long)Mathf.Round(contrato.bonoExitoUSD));
+                    }
+                    if (contrato.bonoExitoPTS > 0)
+                    {
+                        studioHudController.SumarPuntosInvestigacion(contrato.bonoExitoPTS);
+                    }
+                }
+
+                Debug.Log($"[Exclusividad] ¡Contrato con {contrato.nombreEmpresa} CUMPLIDO CON BONO por '{contrato.nombreJuegoVinculado}' (Nota {notaFinalObtenida}/{contrato.notaMetaBono})! +${contrato.bonoExitoUSD:N0} USD, +{contrato.bonoExitoPTS} PTS y +20 relación.");
+            }
+            else if (notaFinalObtenida >= contrato.notaMetaBono - 10)
+            {
+                contrato.estado = EstadoContratoExclusividad.Cumplido;
+                if (perfil != null)
+                {
+                    perfil.relacionActual = Mathf.Clamp(perfil.relacionActual + 8, 0, 100);
+                }
+
+                Debug.Log($"[Exclusividad] Contrato con {contrato.nombreEmpresa} CUMPLIDO (sin bono) por '{contrato.nombreJuegoVinculado}' (Nota {notaFinalObtenida}/{contrato.notaMetaBono}). +8 relación.");
+            }
+            else
+            {
+                contrato.estado = EstadoContratoExclusividad.Fallido;
+                if (perfil != null)
+                {
+                    perfil.relacionActual = Mathf.Clamp(perfil.relacionActual - 20, 0, 100);
+                    perfil.mesesCooldown = MesesCastigoCooldown;
+                }
+
+                Debug.Log($"[Exclusividad] Contrato con {contrato.nombreEmpresa} FALLIDO por '{contrato.nombreJuegoVinculado}' (Nota {notaFinalObtenida}, meta {contrato.notaMetaBono}). -20 relación y {MesesCastigoCooldown} meses de cooldown.");
+            }
+
+            OnExclusividadesActualizadas?.Invoke();
+        }
+
+        /// <summary>
         /// Cancela una exclusividad ya firmada. Incrementa los conflictos acumulados,
-        /// reduciendo el pago y los puntos de investigación que ofrecerán las empresas en el futuro.
+        /// reduce en -25 la relación con esa compañía y le aplica 12 meses de cooldown.
         /// </summary>
         public bool CancelarExclusividad(int indiceFirmada)
         {
@@ -211,11 +564,20 @@ namespace GameStudioDeals.UI.Gameplay
                 return false;
             }
 
+            AsegurarPerfilesInicializados();
+
             Empresas cancelada = exclusividadFirmadas[indiceFirmada];
             exclusividadFirmadas.RemoveAt(indiceFirmada);
             conflictosAcumulados++;
 
-            Debug.Log($"[Exclusividad] Exclusividad con {cancelada.nombreEmpresa} cancelada. Conflictos acumulados: {conflictosAcumulados} (Confianza comercial: {Mathf.RoundToInt(FactorConfianza * 100f)}%).");
+            PerfilEmpresaExclusividad perfil = ObtenerPerfilEmpresa(cancelada.nombreEmpresa);
+            if (perfil != null)
+            {
+                perfil.relacionActual = Mathf.Clamp(perfil.relacionActual - 25, 0, 100);
+                perfil.mesesCooldown = MesesCastigoCooldown;
+            }
+
+            Debug.Log($"[Exclusividad] Exclusividad con {cancelada.nombreEmpresa} cancelada. Conflictos: {conflictosAcumulados} (Confianza: {Mathf.RoundToInt(FactorConfianza * 100f)}%, Relación: {(perfil != null ? perfil.relacionActual : 0)}, Cooldown: {MesesCastigoCooldown} meses).");
             OnExclusividadesActualizadas?.Invoke();
             return true;
         }
@@ -231,7 +593,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void ProbarHype95() => GenerarOfertasPorHype(9_500_000L);
     }
 
-    // Plataformas en el que saldra
+    // Contratos / ofertas de exclusividad con plataformas
     [Serializable]
     public class Empresas
     {
@@ -240,7 +602,18 @@ namespace GameStudioDeals.UI.Gameplay
         public float pagoExclusividadUSD;
         public int duracionAnos;
 
+        [Header("Encargo y Metas de Contrato")]
+        public string idGeneroRequerido = "";
+        public string idTematicaRequerida = "";
+        public int notaMetaBono = 75;
+        public float bonoExitoUSD = 0f;
+        public int bonoExitoPTS = 0;
+        public bool incluyeMarketingGratis = true;
+        public EstadoContratoExclusividad estado = EstadoContratoExclusividad.OfertaPendiente;
+        public string nombreJuegoVinculado = "";
+
         public bool EsPermanente => duracionAnos <= 0;
+        public bool EsEncargoEspecifico => !string.IsNullOrEmpty(idGeneroRequerido) || !string.IsNullOrEmpty(idTematicaRequerida);
 
         public Empresas(string nombreEmpresa, int pntInvestigacion, float pagoExclusividadUSD, int duracionAnos)
         {
