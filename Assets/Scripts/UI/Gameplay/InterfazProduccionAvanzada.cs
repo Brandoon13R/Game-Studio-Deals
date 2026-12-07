@@ -54,6 +54,8 @@ namespace GameStudioDeals.UI.Gameplay
             public Image fondoSwitch;
             public TextMeshProUGUI textoSwitch;
             public bool estadoActivo;
+            public bool requiereDesbloqueo;
+            public bool desbloqueoAsequible = true;
         }
 
         [Header("Referencias del Sistema")]
@@ -811,19 +813,19 @@ namespace GameStudioDeals.UI.Gameplay
             idiVlg.childForceExpandHeight = false;
 
             CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_1", out Transform idR1Izq, out Transform idR1Der);
-            _switchIdiomaIngles = CrearFilaSwitch(idR1Izq, "Inglés", () => ToggleIdiomaDoblaje(d => d.ingles = !d.ingles));
-            _switchIdiomaEspanol = CrearFilaSwitch(idR1Der, "Español", () => ToggleIdiomaDoblaje(d => d.espanol = !d.espanol));
+            _switchIdiomaIngles = CrearFilaSwitch(idR1Izq, "Inglés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Ingles));
+            _switchIdiomaEspanol = CrearFilaSwitch(idR1Der, "Español", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Espanol));
 
             CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_2", out Transform idR2Izq, out Transform idR2Der);
-            _switchIdiomaJapones = CrearFilaSwitch(idR2Izq, "Japonés", () => ToggleIdiomaDoblaje(d => d.japones = !d.japones));
-            _switchIdiomaChino = CrearFilaSwitch(idR2Der, "Chino Mandarín", () => ToggleIdiomaDoblaje(d => d.chinoMandarin = !d.chinoMandarin));
+            _switchIdiomaJapones = CrearFilaSwitch(idR2Izq, "Japonés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Japones));
+            _switchIdiomaChino = CrearFilaSwitch(idR2Der, "Chino Mandarín", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.ChinoMandarin));
 
             CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_3", out Transform idR3Izq, out Transform idR3Der);
-            _switchIdiomaFrances = CrearFilaSwitch(idR3Izq, "Francés", () => ToggleIdiomaDoblaje(d => d.frances = !d.frances));
-            _switchIdiomaAleman = CrearFilaSwitch(idR3Der, "Alemán", () => ToggleIdiomaDoblaje(d => d.aleman = !d.aleman));
+            _switchIdiomaFrances = CrearFilaSwitch(idR3Izq, "Francés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Frances));
+            _switchIdiomaAleman = CrearFilaSwitch(idR3Der, "Alemán", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Aleman));
 
             CrearFilaDosColumnas(_contenedorIdiomasObj.transform, "Fila_Idiomas_4", out Transform idR4Izq, out _);
-            _switchIdiomaPortugues = CrearFilaSwitch(idR4Izq, "Portugués", () => ToggleIdiomaDoblaje(d => d.portugues = !d.portugues));
+            _switchIdiomaPortugues = CrearFilaSwitch(idR4Izq, "Portugués", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Portugues));
         }
 
         private void ConstruirTarjetaEstadisticasDoblaje(Transform parent)
@@ -1372,6 +1374,34 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        private void OnDesbloquearSFXClicked(NivelEfectosSonidoSFX sfx)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearSFX(sfx, out string mensaje);
+            _mensajeFeedbackTemporal = mensaje;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnIdiomaDoblajeClicked(IdiomaDoblaje idioma)
+        {
+            var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
+            if (dob == null || logicaVideoJuegos == null) return;
+
+            if (!IdiomaDoblajeJuegos.EstaIdiomaDesbloqueado(idioma))
+            {
+                logicaVideoJuegos.IntentarDesbloquearIdiomaDoblaje(idioma, out string mensaje);
+                _mensajeFeedbackTemporal = mensaje;
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedbackTemporal = "";
+            bool nuevoEstado = !IdiomaDoblajeJuegos.EstaIdiomaActivo(dob, idioma);
+            IdiomaDoblajeJuegos.EstablecerIdiomaActivo(dob, idioma, nuevoEstado);
+            IdiomaDoblajeJuegos.AplicarRestricciones(dob);
+            RefrescarDatosYVisual();
+        }
+
         private void ToggleActivarDoblaje()
         {
             var dob = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.idiomasDoblaje;
@@ -1474,7 +1504,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 var dob = logicaVideoJuegos.ProyectoActualEnConfiguracion?.idiomasDoblaje;
                 aviso = (dob != null && dob.activarDoblaje)
-                    ? "Primer idioma incluido en el costo base • Cada idioma adicional suma +35% del costo base y +1 semana."
+                    ? "Inglés gratis • Otros idiomas: 5 PTS c/u (permanente) • Cada idioma adicional suma +35% del costo base y +1 semana."
                     : "";
             }
 
@@ -1690,7 +1720,26 @@ namespace GameStudioDeals.UI.Gameplay
                 EstablecerBotonDesbloqueoFila(_filaTecnologiaAudio, false, "", true, null);
             }
 
-            ActualizarFilaConLimite(_filaEfectosSFX, MusicaAudioJuego.FormatearSFX(a.efectosSonidoSFX), (int)a.efectosSonidoSFX, 0, 2);
+            // 4. Efectos de Sonido (SFX) — sin bloqueo por año; Foley (10 PTS + $40K) y Diseño AAA (15 PTS + $180K)
+            ActualizarFilaConLimite(_filaEfectosSFX, MusicaAudioJuego.FormatearSFX(a.efectosSonidoSFX), (int)a.efectosSonidoSFX, 0, 2, bloquearSiMaximoCero: false);
+            EstadoDesbloqueoOpcion estadoSfx = MusicaAudioJuego.EvaluarEstadoSFX(a.efectosSonidoSFX);
+            _filaEfectosSFX.estadoDesbloqueo = estadoSfx;
+            if (estadoSfx == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                MusicaAudioJuego.ObtenerCostoDesbloqueoSFX(a.efectosSonidoSFX, out int costoPtsSfx, out long costoUsdSfx);
+                bool asequibleSfx = logicaVideoJuegos.TieneRecursosParaDesbloquear(costoPtsSfx, costoUsdSfx);
+                NivelEfectosSonidoSFX sfxCap = a.efectosSonidoSFX;
+                EstablecerBotonDesbloqueoFila(
+                    _filaEfectosSFX,
+                    true,
+                    $"DESBLOQUEAR ({costoPtsSfx} PTS • {IdiomaDoblajeJuegos.FormatearCostoCorto(costoUsdSfx)})",
+                    asequibleSfx,
+                    () => OnDesbloquearSFXClicked(sfxCap));
+            }
+            else
+            {
+                EstablecerBotonDesbloqueoFila(_filaEfectosSFX, false, "", true, null);
+            }
 
             _switchAcusticaDinamica.estadoActivo = a.activarAcusticaDinamica;
             _switchAcusticaDinamica.textoSwitch.text = a.activarAcusticaDinamica ? "ACTIVADO (+$550K)" : "DESACTIVADO";
@@ -1792,13 +1841,13 @@ namespace GameStudioDeals.UI.Gameplay
                 _contenedorIdiomasObj.SetActive(dob.activarDoblaje);
             }
 
-            ActualizarSwitchSimple(_switchIdiomaIngles, dob.ingles);
-            ActualizarSwitchSimple(_switchIdiomaEspanol, dob.espanol);
-            ActualizarSwitchSimple(_switchIdiomaJapones, dob.japones);
-            ActualizarSwitchSimple(_switchIdiomaChino, dob.chinoMandarin);
-            ActualizarSwitchSimple(_switchIdiomaFrances, dob.frances);
-            ActualizarSwitchSimple(_switchIdiomaAleman, dob.aleman);
-            ActualizarSwitchSimple(_switchIdiomaPortugues, dob.portugues);
+            ActualizarSwitchIdioma(_switchIdiomaIngles, IdiomaDoblaje.Ingles, dob.ingles);
+            ActualizarSwitchIdioma(_switchIdiomaEspanol, IdiomaDoblaje.Espanol, dob.espanol);
+            ActualizarSwitchIdioma(_switchIdiomaJapones, IdiomaDoblaje.Japones, dob.japones);
+            ActualizarSwitchIdioma(_switchIdiomaChino, IdiomaDoblaje.ChinoMandarin, dob.chinoMandarin);
+            ActualizarSwitchIdioma(_switchIdiomaFrances, IdiomaDoblaje.Frances, dob.frances);
+            ActualizarSwitchIdioma(_switchIdiomaAleman, IdiomaDoblaje.Aleman, dob.aleman);
+            ActualizarSwitchIdioma(_switchIdiomaPortugues, IdiomaDoblaje.Portugues, dob.portugues);
 
             if (_panelesDoblaje[0] != null && _panelesDoblaje[0].activeInHierarchy)
             {
@@ -1896,11 +1945,24 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        private static void ActualizarSwitchSimple(FilaSwitchUI sw, bool activo)
+        private void ActualizarSwitchIdioma(FilaSwitchUI sw, IdiomaDoblaje idioma, bool activo)
         {
             if (sw == null) return;
-            sw.estadoActivo = activo;
-            sw.textoSwitch.text = activo ? "ACTIVADO" : "DESACTIVADO";
+            if (IdiomaDoblajeJuegos.EstaIdiomaDesbloqueado(idioma))
+            {
+                sw.requiereDesbloqueo = false;
+                sw.desbloqueoAsequible = true;
+                sw.estadoActivo = activo;
+                sw.textoSwitch.text = activo ? "ACTIVADO" : "DESACTIVADO";
+            }
+            else
+            {
+                int costoPts = IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaPTS;
+                sw.requiereDesbloqueo = true;
+                sw.estadoActivo = false;
+                sw.desbloqueoAsequible = logicaVideoJuegos != null && logicaVideoJuegos.TieneRecursosParaDesbloquear(costoPts, 0L);
+                sw.textoSwitch.text = $"DESBLOQUEAR ({costoPts} PTS)";
+            }
         }
 
         private static void ActualizarFilaConLimite(
@@ -2046,13 +2108,31 @@ namespace GameStudioDeals.UI.Gameplay
             for (int i = 0; i < _todosLosSwitches.Count; i++)
             {
                 FilaSwitchUI sw = _todosLosSwitches[i];
-                sw.fondoFila.color = p.cardUnlockedBg;
-                sw.etiquetaTitulo.color = p.cardUnlockedTitleText;
-                EstiloBoton(sw.botonSwitch, sw.fondoSwitch, sw.textoSwitch,
-                    sw.estadoActivo ? p.paginationActiveBg : p.cardLockedBg,
-                    sw.estadoActivo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
-                    p.cardUnlockedPressedBg,
-                    sw.estadoActivo ? p.paginationActiveText : p.cardUnlockedDescText);
+                if (sw.requiereDesbloqueo)
+                {
+                    sw.fondoFila.color = p.cardLockedBg;
+                    sw.etiquetaTitulo.color = p.cardUnlockedDescText;
+                    if (sw.desbloqueoAsequible)
+                    {
+                        EstiloBoton(sw.botonSwitch, sw.fondoSwitch, sw.textoSwitch,
+                            p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.topAccentStripColor);
+                    }
+                    else
+                    {
+                        EstiloBoton(sw.botonSwitch, sw.fondoSwitch, sw.textoSwitch,
+                            p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                    }
+                }
+                else
+                {
+                    sw.fondoFila.color = p.cardUnlockedBg;
+                    sw.etiquetaTitulo.color = p.cardUnlockedTitleText;
+                    EstiloBoton(sw.botonSwitch, sw.fondoSwitch, sw.textoSwitch,
+                        sw.estadoActivo ? p.paginationActiveBg : p.cardLockedBg,
+                        sw.estadoActivo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
+                        p.cardUnlockedPressedBg,
+                        sw.estadoActivo ? p.paginationActiveText : p.cardUnlockedDescText);
+                }
             }
 
             // Footer

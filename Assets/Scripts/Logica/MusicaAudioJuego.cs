@@ -71,6 +71,10 @@ namespace GameStudioDeals.UI.Gameplay
         public const int CostoDesbloqueoComposicionPTS = 10;
         public const int CostoDesbloqueoTecnologiaPTS = 10;
         public const int CostoDesbloqueoTramoPistasPTS = 5;
+        public const int CostoDesbloqueoFoleyPTS = 10;
+        public const long CostoDesbloqueoFoleyUSD = 40_000L;
+        public const int CostoDesbloqueoDisenoAAAPTS = 15;
+        public const long CostoDesbloqueoDisenoAAAUSD = 180_000L;
 
         public const int AnoEstereo20 = 2000;
         public const int AnoEnvolvente51 = 2001;
@@ -94,6 +98,48 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static string ObtenerIdTecnologia(TecnologiaAudio tech)
             => $"audio_tech_{(int)tech}";
+
+        public static string ObtenerIdSFX(NivelEfectosSonidoSFX sfx)
+            => $"audio_sfx_{(int)sfx}";
+
+        public static void ObtenerCostoDesbloqueoSFX(NivelEfectosSonidoSFX sfx, out int costoPTS, out long costoUSD)
+        {
+            switch (sfx)
+            {
+                case NivelEfectosSonidoSFX.GrabacionFoleyPropia:
+                    costoPTS = CostoDesbloqueoFoleyPTS;
+                    costoUSD = CostoDesbloqueoFoleyUSD;
+                    break;
+                case NivelEfectosSonidoSFX.DisenoSonoroAAA:
+                    costoPTS = CostoDesbloqueoDisenoAAAPTS;
+                    costoUSD = CostoDesbloqueoDisenoAAAUSD;
+                    break;
+                default:
+                    costoPTS = 0;
+                    costoUSD = 0L;
+                    break;
+            }
+        }
+
+        public static bool EstaSFXDesbloqueado(NivelEfectosSonidoSFX sfx)
+        {
+            if (sfx == NivelEfectosSonidoSFX.LibreriaBasica) return true;
+            return DesbloqueosAudio.Contains(ObtenerIdSFX(sfx));
+        }
+
+        public static EstadoDesbloqueoOpcion EvaluarEstadoSFX(NivelEfectosSonidoSFX sfx)
+        {
+            // Sin bloqueo por año: disponible desde el año 2000 tras investigar
+            return EstaSFXDesbloqueado(sfx)
+                ? EstadoDesbloqueoOpcion.Desbloqueado
+                : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+        }
+
+        public static void MarcarSFXDesbloqueado(NivelEfectosSonidoSFX sfx)
+        {
+            if (sfx == NivelEfectosSonidoSFX.LibreriaBasica) return;
+            DesbloqueosAudio.Add(ObtenerIdSFX(sfx));
+        }
 
         public static bool EstaComposicionDesbloqueada(NivelComposicionMusical nivel)
         {
@@ -265,6 +311,12 @@ namespace GameStudioDeals.UI.Gameplay
                 pendientes.Add($"{FormatearTecnologiaAudio(datos.tecnologiaAudio)} (Falta desbloquear: {CostoDesbloqueoTecnologiaPTS} PTS)");
             }
 
+            if (!EstaSFXDesbloqueado(datos.efectosSonidoSFX))
+            {
+                ObtenerCostoDesbloqueoSFX(datos.efectosSonidoSFX, out int sfxPts, out long sfxUsd);
+                pendientes.Add($"{FormatearSFX(datos.efectosSonidoSFX)} (Falta desbloquear: {sfxPts} PTS • {IdiomaDoblajeJuegos.FormatearCostoCorto(sfxUsd)})");
+            }
+
             return pendientes;
         }
 
@@ -430,13 +482,16 @@ namespace GameStudioDeals.UI.Gameplay
                 };
             }
 
-            // 4. Efectos de sonido (SFX)
-            total += datos.efectosSonidoSFX switch
+            // 4. Efectos de sonido (SFX) — solo suma costo de producción si está desbloqueado
+            if (!filtrarDesbloqueo || EstaSFXDesbloqueado(datos.efectosSonidoSFX))
             {
-                NivelEfectosSonidoSFX.GrabacionFoleyPropia => 420_000f,
-                NivelEfectosSonidoSFX.DisenoSonoroAAA => 2_400_000f,
-                _ => 30_000f
-            };
+                total += datos.efectosSonidoSFX switch
+                {
+                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 420_000f,
+                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 2_400_000f,
+                    _ => 30_000f
+                };
+            }
 
             // 5. Acústica dinámica (eco y reverberación por entorno)
             if (datos.activarAcusticaDinamica)
@@ -490,12 +545,15 @@ namespace GameStudioDeals.UI.Gameplay
                 };
             }
 
-            semanas += datos.efectosSonidoSFX switch
+            if (!filtrarDesbloqueo || EstaSFXDesbloqueado(datos.efectosSonidoSFX))
             {
-                NivelEfectosSonidoSFX.GrabacionFoleyPropia => 3,
-                NivelEfectosSonidoSFX.DisenoSonoroAAA => 6,
-                _ => 1
-            };
+                semanas += datos.efectosSonidoSFX switch
+                {
+                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 3,
+                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 6,
+                    _ => 1
+                };
+            }
 
             if (datos.activarAcusticaDinamica)
             {
@@ -567,9 +625,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static string ObtenerDescripcionSFX(NivelEfectosSonidoSFX sfx) => sfx switch
         {
-            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación propia de pisadas, golpes y objetos reales en estudio.",
-            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Motores reales, armas en campo abierto y paisajes sonoros complejos.",
-            _ => "Sonidos genéricos de librería listos para producción económica."
+            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación propia de pisadas, golpes y objetos reales en estudio (Desbloqueo: 10 PTS • $40K).",
+            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Motores reales, armas en campo abierto y paisajes sonoros complejos (Desbloqueo: 15 PTS • $180K).",
+            _ => "Sonidos genéricos de librería incluidos gratis desde el inicio."
         };
 
         public static string ObtenerAvisoTecnologiaAudio(int anoActual)

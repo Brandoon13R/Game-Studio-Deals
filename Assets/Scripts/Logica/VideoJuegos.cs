@@ -766,6 +766,62 @@ namespace GameStudioDeals.UI.Gameplay
             return true;
         }
 
+        public bool IntentarDesbloquearSFX(NivelEfectosSonidoSFX sfx, out string mensaje)
+        {
+            ResolverReferencias();
+            string nombre = MusicaAudioJuego.FormatearSFX(sfx);
+            if (MusicaAudioJuego.EstaSFXDesbloqueado(sfx))
+            {
+                mensaje = $"{nombre} ya está desbloqueado.";
+                return true;
+            }
+
+            MusicaAudioJuego.ObtenerCostoDesbloqueoSFX(sfx, out int costoPTS, out long costoUSD);
+            if (!TryGastarRecursosInvestigacion(costoPTS, costoUSD, out mensaje))
+            {
+                return false;
+            }
+
+            MusicaAudioJuego.MarcarSFXDesbloqueado(sfx);
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS • -{IdiomaDoblajeJuegos.FormatearCostoCorto(costoUSD)})";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
+        public bool IntentarDesbloquearIdiomaDoblaje(IdiomaDoblaje idioma, out string mensaje)
+        {
+            ResolverReferencias();
+            string nombre = IdiomaDoblajeJuegos.FormatearNombreIdioma(idioma);
+            if (IdiomaDoblajeJuegos.EstaIdiomaDesbloqueado(idioma))
+            {
+                mensaje = $"El idioma {nombre} ya está desbloqueado.";
+                return true;
+            }
+
+            int costoPTS = IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaPTS;
+            long costoUSD = IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaUSD;
+            if (!TryGastarRecursosInvestigacion(costoPTS, costoUSD, out mensaje))
+            {
+                return false;
+            }
+
+            IdiomaDoblajeJuegos.MarcarIdiomaDesbloqueado(idioma);
+            if (proyectoActualEnConfiguracion?.idiomasDoblaje != null)
+            {
+                IdiomaDoblajeJuegos.EstablecerIdiomaActivo(proyectoActualEnConfiguracion.idiomasDoblaje, idioma, true);
+                IdiomaDoblajeJuegos.AplicarRestricciones(proyectoActualEnConfiguracion.idiomasDoblaje);
+            }
+            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
+            SincronizarDatosProyectoEnConfiguracion();
+
+            mensaje = $"¡Idioma {nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
+            Debug.Log($"[VideoJuegos] {mensaje}");
+            return true;
+        }
+
         public bool ValidarOpcionesDesbloqueadasParaDesarrollo(out string mensajeBloqueo)
         {
             List<string> pendientes = new List<string>();
