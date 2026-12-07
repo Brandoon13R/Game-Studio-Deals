@@ -22,7 +22,8 @@ namespace GameStudioDeals.UI.Gameplay
             CalidadGrafica = 1,
             MusicaYAudio = 2,
             IdiomasDoblaje = 3,
-            MecanicasYSistemas = 4
+            MecanicasYSistemas = 4,
+            CalidadTecnica = 5
         }
 
         private class FilaSelectorUI
@@ -91,14 +92,17 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnTabMecanicas;
         private Image _bgTabMecanicas;
         private TextMeshProUGUI _txtTabMecanicas;
+        private Button _btnTabTecnica;
+        private Image _bgTabTecnica;
+        private TextMeshProUGUI _txtTabTecnica;
 
-        // Barra lateral (hasta 3 sub-pestañas; Música/Audio, Idiomas/Doblaje y Mecánicas usan 2)
+        // Barra lateral (hasta 3 sub-pestañas; Audio, Doblaje, Mecánicas y Calidad Técnica usan 2)
         private Image _sidebarFondoImage;
         private readonly Button[] _btnsSubTab = new Button[3];
         private readonly Image[] _bgsSubTab = new Image[3];
         private readonly TextMeshProUGUI[] _txtsSubTab = new TextMeshProUGUI[3];
 
-        // Paneles de contenido (3 Historia + 3 Gráficos + 2 Música y Audio + 2 Idiomas y Doblaje + 2 Mecánicas/Servicio)
+        // Paneles de contenido (3 Historia + 3 Gráficos + 2 Audio + 2 Doblaje + 2 Mecánicas + 2 Calidad Técnica)
         private readonly GameObject[] _panelesHistoria = new GameObject[3];
         private readonly GameObject[] _panelesGraficos = new GameObject[3];
         private readonly GameObject[] _panelesAudio = new GameObject[2];
@@ -106,6 +110,9 @@ namespace GameStudioDeals.UI.Gameplay
         private InterfazMecanicasSistemas _interfazMecanicas;
         private GameObject _panelMecanicasSub1;
         private GameObject _panelMecanicasSub2;
+        private InterfazCalidadTecnica _interfazTecnica;
+        private GameObject _panelTecnicaSub1;
+        private GameObject _panelTecnicaSub2;
         private TextMeshProUGUI _avisoReglasText;
 
         // Controles Historia
@@ -208,6 +215,7 @@ namespace GameStudioDeals.UI.Gameplay
         private int _subPestanaAudio = 0;
         private int _subPestanaDoblaje = 0;
         private int _subPestanaMecanicas = 0;
+        private int _subPestanaTecnica = 0;
         private TMP_FontAsset _fuenteUI;
         private string _mensajeFeedbackTemporal = "";
         private bool _uiConstruida;
@@ -351,7 +359,8 @@ namespace GameStudioDeals.UI.Gameplay
             else if (_pestanaActual == PestanaPrincipal.CalidadGrafica) _subPestanaGraficos = Mathf.Clamp(indice, 0, 2);
             else if (_pestanaActual == PestanaPrincipal.MusicaYAudio) _subPestanaAudio = Mathf.Clamp(indice, 0, 1);
             else if (_pestanaActual == PestanaPrincipal.IdiomasDoblaje) _subPestanaDoblaje = Mathf.Clamp(indice, 0, 1);
-            else _subPestanaMecanicas = Mathf.Clamp(indice, 0, 1);
+            else if (_pestanaActual == PestanaPrincipal.MecanicasYSistemas) _subPestanaMecanicas = Mathf.Clamp(indice, 0, 1);
+            else _subPestanaTecnica = Mathf.Clamp(indice, 0, 1);
 
             ActualizarVisibilidadSubPaneles();
             RefrescarAvisoReglas();
@@ -365,12 +374,14 @@ namespace GameStudioDeals.UI.Gameplay
             bool esAudio = _pestanaActual == PestanaPrincipal.MusicaYAudio;
             bool esDoblaje = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
             bool esMecanicas = _pestanaActual == PestanaPrincipal.MecanicasYSistemas;
+            bool esTecnica = _pestanaActual == PestanaPrincipal.CalidadTecnica;
 
-            int totalSubTabs = (esAudio || esDoblaje || esMecanicas) ? 2 : 3;
+            int totalSubTabs = (esHistoria || esGraficos) ? 3 : 2;
             int subActiva = esHistoria ? _subPestanaHistoria
                 : (esGraficos ? _subPestanaGraficos
                 : (esAudio ? _subPestanaAudio
-                : (esDoblaje ? _subPestanaDoblaje : _subPestanaMecanicas)));
+                : (esDoblaje ? _subPestanaDoblaje
+                : (esMecanicas ? _subPestanaMecanicas : _subPestanaTecnica))));
 
             for (int i = 0; i < 3; i++)
             {
@@ -382,14 +393,10 @@ namespace GameStudioDeals.UI.Gameplay
                 if (i < _panelesDoblaje.Length && _panelesDoblaje[i] != null) _panelesDoblaje[i].SetActive(esDoblaje && i == subActiva);
             }
 
-            if (_panelMecanicasSub1 != null)
-            {
-                _panelMecanicasSub1.SetActive(esMecanicas && _subPestanaMecanicas == 0);
-            }
-            if (_panelMecanicasSub2 != null)
-            {
-                _panelMecanicasSub2.SetActive(esMecanicas && _subPestanaMecanicas == 1);
-            }
+            if (_panelMecanicasSub1 != null) _panelMecanicasSub1.SetActive(esMecanicas && _subPestanaMecanicas == 0);
+            if (_panelMecanicasSub2 != null) _panelMecanicasSub2.SetActive(esMecanicas && _subPestanaMecanicas == 1);
+            if (_panelTecnicaSub1 != null) _panelTecnicaSub1.SetActive(esTecnica && _subPestanaTecnica == 0);
+            if (_panelTecnicaSub2 != null) _panelTecnicaSub2.SetActive(esTecnica && _subPestanaTecnica == 1);
         }
 
         private void HandleThemeApplied(MenuColorTheme theme, int index)
@@ -500,10 +507,15 @@ namespace GameStudioDeals.UI.Gameplay
             ConfigurarAutoSizeTab(_txtTabDoblaje);
             _btnTabDoblaje.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.IdiomasDoblaje));
 
-            CrearBoton(tabsBar.transform, "TabMecanicas", "5. MECÁNICAS Y SISTEMAS", 11.5f, FontStyles.Bold,
+            CrearBoton(tabsBar.transform, "TabMecanicas", "5. MECÁNICAS", 11.5f, FontStyles.Bold,
                 out _btnTabMecanicas, out _bgTabMecanicas, out _txtTabMecanicas);
             ConfigurarAutoSizeTab(_txtTabMecanicas);
             _btnTabMecanicas.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.MecanicasYSistemas));
+
+            CrearBoton(tabsBar.transform, "TabTecnica", "6. CALIDAD TÉCNICA", 11.5f, FontStyles.Bold,
+                out _btnTabTecnica, out _bgTabTecnica, out _txtTabTecnica);
+            ConfigurarAutoSizeTab(_txtTabTecnica);
+            _btnTabTecnica.onClick.AddListener(() => CambiarPestanaPrincipal(PestanaPrincipal.CalidadTecnica));
 
             // Área Central dividida: Columna Izquierda (3 Sub-Pestañas) + Columna Derecha (Contenido)
             GameObject areaCentral = new GameObject("AreaCentralDividida", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -577,6 +589,26 @@ namespace GameStudioDeals.UI.Gameplay
             _interfazMecanicas = new InterfazMecanicasSistemas();
             _panelMecanicasSub1 = _interfazMecanicas.ConstruirPanelSubPestana1(contenedorSubPaneles.transform, _fuenteUI, OnToggleMecanicaSistema);
             _panelMecanicasSub2 = _interfazMecanicas.ConstruirPanelSubPestana2(contenedorSubPaneles.transform, _fuenteUI, OnToggleJuegoComoServicio, OnToggleOpcionServicio);
+
+            _interfazTecnica = new InterfazCalidadTecnica();
+            _interfazTecnica.ConstruirSubPaneles(
+                contenedorSubPaneles.transform,
+                _fuenteUI,
+                CambiarTestingQA,
+                ToggleParcheDia1,
+                ToggleAntiCheat,
+                CambiarNivelAntiCheat,
+                TogglePruebasEstres,
+                CambiarDRM,
+                () => OnSwitchTecnicoClicked(TipoSwitchTecnico.TelemetriaCrashes),
+                CambiarResolucionObjetivo,
+                CambiarRendimientoFPS,
+                CambiarOptimizacionHardware,
+                () => OnSwitchTecnicoClicked(TipoSwitchTecnico.ReescaladoDLSSFSR),
+                () => OnSwitchTecnicoClicked(TipoSwitchTecnico.AccesibilidadVisualAuditiva),
+                () => OnSwitchTecnicoClicked(TipoSwitchTecnico.AccesibilidadJugabilidad));
+            _panelTecnicaSub1 = _interfazTecnica.PanelSub1;
+            _panelTecnicaSub2 = _interfazTecnica.PanelSub2;
 
             // Barra Inferior (Footer)
             GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -1534,6 +1566,129 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        // --- Acciones Pestaña 6: Calidad Técnica ---
+        private void CambiarTestingQA(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.nivelTestingQA = (NivelTestingQA)Mathf.Clamp((int)t.nivelTestingQA + delta, 0, 5);
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleParcheDia1()
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null || logicaVideoJuegos == null) return;
+            if (!CalidadTecnicaJuegos.EstaDisponibleParcheDia1(logicaVideoJuegos.AnoActualJuego)) return;
+            _mensajeFeedbackTemporal = "";
+            t.activarParcheDia1 = !t.activarParcheDia1;
+            RefrescarDatosYVisual();
+        }
+
+        private void ToggleAntiCheat()
+        {
+            var proy = logicaVideoJuegos?.ProyectoActualEnConfiguracion;
+            if (proy?.calidadTecnica == null) return;
+            if (!CalidadTecnicaJuegos.PermiteAntiCheat(proy.mecanicasSistemas)) return;
+            _mensajeFeedbackTemporal = "";
+            proy.calidadTecnica.activarAntiCheat = !proy.calidadTecnica.activarAntiCheat;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarNivelAntiCheat(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.nivelAntiCheat = (NivelAntiCheat)Mathf.Clamp((int)t.nivelAntiCheat + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void TogglePruebasEstres()
+        {
+            var proy = logicaVideoJuegos?.ProyectoActualEnConfiguracion;
+            if (proy?.calidadTecnica == null) return;
+            if (!CalidadTecnicaJuegos.PermitePruebasEstres(proy.mecanicasSistemas, proy.juegoComoServicio)) return;
+            _mensajeFeedbackTemporal = "";
+            proy.calidadTecnica.activarPruebasEstres = !proy.calidadTecnica.activarPruebasEstres;
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarDRM(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.proteccionDRM = (NivelProteccionDRM)Mathf.Clamp((int)t.proteccionDRM + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarResolucionObjetivo(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.resolucionObjetivo = (ResolucionObjetivo)Mathf.Clamp((int)t.resolucionObjetivo + delta, 0, 4);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarRendimientoFPS(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.rendimientoFPS = (RendimientoFPS)Mathf.Clamp((int)t.rendimientoFPS + delta, 0, 3);
+            RefrescarDatosYVisual();
+        }
+
+        private void CambiarOptimizacionHardware(int delta)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null) return;
+            _mensajeFeedbackTemporal = "";
+            t.optimizacionHardware = (NivelOptimizacionHardware)Mathf.Clamp((int)t.optimizacionHardware + delta, 0, 2);
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearResolucionClicked(ResolucionObjetivo res)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearResolucion(res, out string msg);
+            _mensajeFeedbackTemporal = msg;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnDesbloquearFPSClicked(RendimientoFPS fps)
+        {
+            if (logicaVideoJuegos == null) return;
+            logicaVideoJuegos.IntentarDesbloquearFPS(fps, out string msg);
+            _mensajeFeedbackTemporal = msg;
+            RefrescarDatosYVisual();
+        }
+
+        private void OnSwitchTecnicoClicked(TipoSwitchTecnico sw)
+        {
+            var t = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadTecnica;
+            if (t == null || logicaVideoJuegos == null) return;
+
+            EstadoDesbloqueoOpcion estado = CalidadTecnicaJuegos.EvaluarEstadoSwitch(sw, logicaVideoJuegos.AnoActualJuego);
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno) return;
+
+            if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                logicaVideoJuegos.IntentarDesbloquearSwitchTecnico(sw, out string msg);
+                _mensajeFeedbackTemporal = msg;
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            _mensajeFeedbackTemporal = "";
+            bool actual = CalidadTecnicaJuegos.EstaSwitchActivo(t, sw);
+            CalidadTecnicaJuegos.EstablecerSwitchActivo(t, sw, !actual);
+            RefrescarDatosYVisual();
+        }
+
         private static void ConfigurarAutoSizeTab(TextMeshProUGUI txt)
         {
             if (txt == null) return;
@@ -1585,7 +1740,7 @@ namespace GameStudioDeals.UI.Gameplay
                     ? "Inglés gratis • Otros idiomas: 5 PTS c/u (permanente) • Cada idioma adicional suma +35% del costo base y +1 semana."
                     : "";
             }
-            else
+            else if (_pestanaActual == PestanaPrincipal.MecanicasYSistemas)
             {
                 if (_subPestanaMecanicas == 1)
                 {
@@ -1619,6 +1774,15 @@ namespace GameStudioDeals.UI.Gameplay
                         aviso = $"Mecánicas activas: {activas} / {MecanicasSistemasJuegos.CatalogoMecanicas.Length} • +Sinergia activas: {ev.sinergiasActivas} (+{ev.bonoHypePorcentaje:0}% Hype)";
                     }
                 }
+            }
+            else
+            {
+                var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
+                ResumenCalidadTecnica resTec = datosProy != null ? datosProy.resumenCalidadTecnica : default;
+                int anoActual = logicaVideoJuegos.AnoActualJuego;
+                aviso = _subPestanaTecnica == 0
+                    ? $"Año {anoActual} • Reducción de bugs al lanzamiento: -{resTec.reduccionBugsPorcentaje:0}% • Bono crítica QA: +{resTec.bonoNotaCritica:0} pts."
+                    : $"Año {anoActual} • Optimización y accesibilidad: +{resTec.bonoReputacion:0} reputación • +{resTec.bonoFansPorcentaje:0}% alcance de fans.";
             }
 
             _avisoReglasText.gameObject.SetActive(!string.IsNullOrEmpty(aviso));
@@ -1975,6 +2139,16 @@ namespace GameStudioDeals.UI.Gameplay
             _interfazMecanicas?.Refrescar(datos.mecanicasSistemas, datos.idGenero, datos.idTematica);
             _interfazMecanicas?.RefrescarSubPestana2(datos.juegoComoServicio, anoActualJuego, datos.idGenero, datos.idTematica);
 
+            // Calidad Técnica (Pestaña 6 — Sub 1 y Sub 2)
+            _interfazTecnica?.Refrescar(
+                datos.calidadTecnica,
+                datos.mecanicasSistemas,
+                datos.juegoComoServicio,
+                anoActualJuego,
+                pts => logicaVideoJuegos != null && logicaVideoJuegos.TieneRecursosParaDesbloquear(pts, 0L),
+                OnDesbloquearResolucionClicked,
+                OnDesbloquearFPSClicked);
+
             // Regla de seguridad: deshabilitar INICIAR DESARROLLO si hay alguna opción seleccionada sin desbloquear
             bool puedeIniciarDesarrollo = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
             if (_btnIniciarDesarrollo != null)
@@ -1986,7 +2160,7 @@ namespace GameStudioDeals.UI.Gameplay
             float costoMecYServicio = datos.costoMecanicasUSD + datos.costoJuegoComoServicioUSD;
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}   •   TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD";
             _resumenDesgloseText.text =
-                $"Historia: +${datos.costoHistoriaUSD:N0} | Gráficos: +${datos.costoCalidadGraficaUSD:N0} | Audio: +${datos.costoMusicaAudioUSD:N0} | Doblaje: +${datos.costoDoblajeUSD:N0} | Mec./Serv.: +${costoMecYServicio:N0} | {datos.semanasTotalesEstimadas} sem.";
+                $"Hist: +${datos.costoHistoriaUSD:N0} | Gráf: +${datos.costoCalidadGraficaUSD:N0} | Audio: +${datos.costoMusicaAudioUSD:N0} | Dobl: +${datos.costoDoblajeUSD:N0} | Mec: +${costoMecYServicio:N0} | Téc: +${datos.costoCalidadTecnicaUSD:N0} | {datos.semanasTotalesEstimadas}s";
 
             RefrescarAvisoReglas();
             AplicarTemaVisual();
@@ -2121,6 +2295,7 @@ namespace GameStudioDeals.UI.Gameplay
             bool audioActiva = _pestanaActual == PestanaPrincipal.MusicaYAudio;
             bool doblajeActiva = _pestanaActual == PestanaPrincipal.IdiomasDoblaje;
             bool mecActiva = _pestanaActual == PestanaPrincipal.MecanicasYSistemas;
+            bool tecActiva = _pestanaActual == PestanaPrincipal.CalidadTecnica;
 
             EstiloBoton(_btnTabHistoria, _bgTabHistoria, _txtTabHistoria,
                 histActiva ? p.paginationActiveBg : p.paginationInactiveBg,
@@ -2152,6 +2327,12 @@ namespace GameStudioDeals.UI.Gameplay
                 p.cardUnlockedPressedBg,
                 mecActiva ? p.paginationActiveText : p.paginationInactiveText);
 
+            EstiloBoton(_btnTabTecnica, _bgTabTecnica, _txtTabTecnica,
+                tecActiva ? p.paginationActiveBg : p.paginationInactiveBg,
+                tecActiva ? p.paginationActiveHover : p.paginationInactiveHover,
+                p.cardUnlockedPressedBg,
+                tecActiva ? p.paginationActiveText : p.paginationInactiveText);
+
             // Sidebar + Sub-pestañas
             _sidebarFondoImage.color = p.isCoffeeCreamTheme
                 ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
@@ -2160,7 +2341,8 @@ namespace GameStudioDeals.UI.Gameplay
             int subActiva = histActiva ? _subPestanaHistoria
                 : (grafActiva ? _subPestanaGraficos
                 : (audioActiva ? _subPestanaAudio
-                : (doblajeActiva ? _subPestanaDoblaje : _subPestanaMecanicas)));
+                : (doblajeActiva ? _subPestanaDoblaje
+                : (mecActiva ? _subPestanaMecanicas : _subPestanaTecnica))));
             for (int i = 0; i < 3; i++)
             {
                 bool activa = i == subActiva;
@@ -2172,6 +2354,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             _interfazMecanicas?.AplicarTema(p);
+            _interfazTecnica?.AplicarTema(p);
 
             // Sinopsis + Tarjetas informativas (Tono/Edad, Música/Audio y Doblaje)
             _etiquetaSinopsis.color = p.headerSubtitleColor;

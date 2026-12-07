@@ -1,0 +1,756 @@
+using System;
+using System.Collections.Generic;
+using GameStudioDeals.UI.Gameplay;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameStudioDeals.UI.MainMenu
+{
+    /// <summary>
+    /// Diseño e interfaz de la Pestaña 6: Calidad Técnica.
+    /// 6 opciones por sub-pestaña en exactamente 3 filas x 2 columnas:
+    /// - Sub-pestaña 1: Fila 1 (Nivel QA | Parche Día 1), Fila 2 (Anti-Cheat | Pruebas de Estrés), Fila 3 (DRM | Telemetría)
+    /// - Sub-pestaña 2: Fila 1 (Resolución | FPS), Fila 2 (Optimización Hardware | Reescalado DLSS/FSR), Fila 3 (Accesib. Visual/Auditiva | Accesib. Jugabilidad)
+    /// </summary>
+    public class InterfazCalidadTecnica
+    {
+        private class TarjetaSelectorTecnicoUI
+        {
+            public Image fondoTarjeta;
+            public TextMeshProUGUI titulo;
+            public TextMeshProUGUI subtexto;
+            public TextMeshProUGUI valor;
+            public Button btnPrev;
+            public Image bgPrev;
+            public TextMeshProUGUI txtPrev;
+            public Button btnNext;
+            public Image bgNext;
+            public TextMeshProUGUI txtNext;
+            public Button btnDesbloquear;
+            public Image bgDesbloquear;
+            public TextMeshProUGUI txtDesbloquear;
+            public Action onDesbloquear;
+            public EstadoDesbloqueoOpcion estado = EstadoDesbloqueoOpcion.Desbloqueado;
+            public bool asequible = true;
+        }
+
+        private class TarjetaSwitchTecnicoUI
+        {
+            public Image fondoTarjeta;
+            public TextMeshProUGUI titulo;
+            public TextMeshProUGUI descripcion;
+            public Button boton;
+            public Image bgBoton;
+            public TextMeshProUGUI txtBoton;
+            public bool bloqueado;
+            public bool requiereDesbloqueo;
+            public bool asequible = true;
+            public bool activo;
+        }
+
+        private class TarjetaAntiCheatUI
+        {
+            public Image fondoTarjeta;
+            public TextMeshProUGUI titulo;
+            public TextMeshProUGUI descripcion;
+            public Button btnSwitch;
+            public Image bgSwitch;
+            public TextMeshProUGUI txtSwitch;
+            public GameObject filaSelectorObj;
+            public Button btnPrev;
+            public Image bgPrev;
+            public TextMeshProUGUI txtPrev;
+            public TextMeshProUGUI valorNivel;
+            public Button btnNext;
+            public Image bgNext;
+            public TextMeshProUGUI txtNext;
+            public bool bloqueadoPorDependencia;
+            public bool activo;
+            public EstadoDesbloqueoOpcion estadoNivel = EstadoDesbloqueoOpcion.Desbloqueado;
+        }
+
+        private GameObject _panelSub1;
+        private GameObject _panelSub2;
+        private TMP_FontAsset _fuenteUI;
+
+        // Sub-pestaña 1 (3 filas x 2 columnas)
+        private TarjetaSelectorTecnicoUI _filaQA;
+        private TarjetaSwitchTecnicoUI _swParcheDia1;
+        private TarjetaAntiCheatUI _tarjetaAntiCheat;
+        private TarjetaSwitchTecnicoUI _swPruebasEstres;
+        private TarjetaSelectorTecnicoUI _filaDRM;
+        private TarjetaSwitchTecnicoUI _swTelemetria;
+
+        // Sub-pestaña 2 (3 filas x 2 columnas)
+        private TarjetaSelectorTecnicoUI _filaResolucion;
+        private TarjetaSelectorTecnicoUI _filaFPS;
+        private TarjetaSelectorTecnicoUI _filaOptimizacion;
+        private TarjetaSwitchTecnicoUI _swReescalado;
+        private TarjetaSwitchTecnicoUI _swAccVisual;
+        private TarjetaSwitchTecnicoUI _swAccJugabilidad;
+
+        private readonly List<TarjetaSelectorTecnicoUI> _todosSelectores = new List<TarjetaSelectorTecnicoUI>();
+        private readonly List<TarjetaSwitchTecnicoUI> _todosSwitches = new List<TarjetaSwitchTecnicoUI>();
+
+        public GameObject PanelSub1 => _panelSub1;
+        public GameObject PanelSub2 => _panelSub2;
+
+        public void ConstruirSubPaneles(
+            Transform parent,
+            TMP_FontAsset fuenteUI,
+            Action<int> onCambiarQA,
+            Action onToggleParcheDia1,
+            Action onToggleAntiCheat,
+            Action<int> onCambiarNivelAntiCheat,
+            Action onTogglePruebasEstres,
+            Action<int> onCambiarDRM,
+            Action onClickTelemetria,
+            Action<int> onCambiarResolucion,
+            Action<int> onCambiarFPS,
+            Action<int> onCambiarOptimizacion,
+            Action onClickReescalado,
+            Action onClickAccVisual,
+            Action onClickAccJugabilidad)
+        {
+            _fuenteUI = fuenteUI;
+            _todosSelectores.Clear();
+            _todosSwitches.Clear();
+
+            // SUB-PESTAÑA 1: Testing QA, Estabilidad y Seguridad (3 filas exactas x 2 columnas)
+            _panelSub1 = CrearSubPanelVertical(parent, "Tecnica_Sub1_QASeguridad");
+
+            // Fila 1: Nivel de Testing QA | Parche Día 1
+            Transform f1 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R1");
+            _filaQA = CrearTarjetaSelector(f1, "Nivel de Testing QA",
+                "Reduce bugs al lanzamiento y mejora la nota de la crítica.",
+                () => onCambiarQA?.Invoke(-1), () => onCambiarQA?.Invoke(1), conBotonDesbloqueo: false);
+            _swParcheDia1 = CrearTarjetaSwitch(f1, "Parche Día 1 (2006)",
+                "Elimina un bloque extra de bugs justo al salir (+$120K • +2 sem.).",
+                onToggleParcheDia1);
+
+            // Fila 2: Sistema Anti-Cheat (Switch + Selector) | Pruebas de Estrés
+            Transform f2 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R2");
+            _tarjetaAntiCheat = CrearTarjetaAntiCheat(f2, onToggleAntiCheat, onCambiarNivelAntiCheat);
+            _swPruebasEstres = CrearTarjetaSwitch(f2, "Pruebas de Estrés (Servidores)",
+                "Evita caídas de servidores el día del estreno (+$160K • +1 sem.).",
+                onTogglePruebasEstres);
+
+            // Fila 3: Protección Antipiratería (DRM) | Telemetría y Reporte de Crashes
+            Transform f3 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R3");
+            _filaDRM = CrearTarjetaSelector(f3, "Protección Antipiratería (DRM)",
+                "Sin DRM gratis, activación online o nivel Denuvo (2014).",
+                () => onCambiarDRM?.Invoke(-1), () => onCambiarDRM?.Invoke(1), conBotonDesbloqueo: false);
+            _swTelemetria = CrearTarjetaSwitch(f3, "Telemetría y Reporte de Crashes",
+                "Recopila fallos en vivo para parches rápidos (2008 • 5 PTS).",
+                onClickTelemetria);
+
+            // SUB-PESTAÑA 2: Optimización y Accesibilidad (3 filas exactas x 2 columnas)
+            _panelSub2 = CrearSubPanelVertical(parent, "Tecnica_Sub2_OptimizacionAccesibilidad");
+
+            // Fila 1: Resolución Objetivo | Rendimiento Objetivo (FPS)
+            Transform s2f1 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R1");
+            _filaResolucion = CrearTarjetaSelector(s2f1, "Resolución Objetivo",
+                "De 480p gratis hasta 4K UHD (desbloqueo histórico + PTS).",
+                () => onCambiarResolucion?.Invoke(-1), () => onCambiarResolucion?.Invoke(1), conBotonDesbloqueo: true);
+            _filaFPS = CrearTarjetaSelector(s2f1, "Rendimiento Objetivo (FPS)",
+                "De 30 FPS gratis hasta 240 Hz desbloqueados (histórico + PTS).",
+                () => onCambiarFPS?.Invoke(-1), () => onCambiarFPS?.Invoke(1), conBotonDesbloqueo: true);
+
+            // Fila 2: Optimización de Hardware | Reescalado Inteligente (DLSS / FSR)
+            Transform s2f2 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R2");
+            _filaOptimizacion = CrearTarjetaSelector(s2f2, "Optimización de Hardware",
+                "Estándar, Gama Media-Baja o Carga SSD Ultra Optimizada (2018).",
+                () => onCambiarOptimizacion?.Invoke(-1), () => onCambiarOptimizacion?.Invoke(1), conBotonDesbloqueo: false);
+            _swReescalado = CrearTarjetaSwitch(s2f2, "Reescalado Inteligente (DLSS / FSR)",
+                "Compensa gráficos Ultra y Ray Tracing sin perder FPS (2019 • 15 PTS).",
+                onClickReescalado);
+
+            // Fila 3: Accesibilidad Visual y Auditiva | Accesibilidad de Jugabilidad
+            Transform s2f3 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R3");
+            _swAccVisual = CrearTarjetaSwitch(s2f3, "Accesibilidad Visual y Auditiva",
+                "Daltonismo, alto contraste y subtítulos escalables. Suma reputación y fans (2005 • 5 PTS).",
+                onClickAccVisual);
+            _swAccJugabilidad = CrearTarjetaSwitch(s2f3, "Accesibilidad de Jugabilidad",
+                "Remapeo completo, vibración ajustable y modo asistido. Reduce abandono casual (2000 • 5 PTS).",
+                onClickAccJugabilidad);
+        }
+
+        public void Refrescar(
+            DatosCalidadTecnicaProyecto t,
+            DatosMecanicasSistemasProyecto mec,
+            DatosJuegoComoServicioProyecto srv,
+            int anoActual,
+            Func<int, bool> tienePuntos,
+            Action<ResolucionObjetivo> onDesbloquearRes,
+            Action<RendimientoFPS> onDesbloquearFps)
+        {
+            if (t == null) return;
+
+            // --- SUB-PESTAÑA 1 ---
+            // 1. Nivel de Testing QA
+            EstadoDesbloqueoOpcion estQA = CalidadTecnicaJuegos.EvaluarEstadoTestingQA(t.nivelTestingQA, anoActual);
+            string txtQA = estQA == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearTestingQA(t.nivelTestingQA)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoTestingQA(t.nivelTestingQA)}"
+                : CalidadTecnicaJuegos.FormatearTestingQA(t.nivelTestingQA);
+            ActualizarSelector(_filaQA, txtQA, (int)t.nivelTestingQA, 0, 5, estQA, false, "", true, null);
+
+            // 2. Parche Día 1 (2006)
+            bool dispParche = CalidadTecnicaJuegos.EstaDisponibleParcheDia1(anoActual);
+            _swParcheDia1.bloqueado = !dispParche;
+            _swParcheDia1.requiereDesbloqueo = false;
+            _swParcheDia1.activo = dispParche && t.activarParcheDia1;
+            _swParcheDia1.boton.interactable = dispParche;
+            _swParcheDia1.txtBoton.text = !dispParche
+                ? $"DISPONIBLE EN {CalidadTecnicaJuegos.AnoParcheDia1}"
+                : (_swParcheDia1.activo ? "ACTIVADO (+$120K)" : "DESACTIVADO");
+
+            // 3. Anti-Cheat (requiere PvP / Battle Royale en Pestaña 5)
+            bool permiteAC = CalidadTecnicaJuegos.PermiteAntiCheat(mec);
+            _tarjetaAntiCheat.bloqueadoPorDependencia = !permiteAC;
+            _tarjetaAntiCheat.activo = permiteAC && t.activarAntiCheat;
+            _tarjetaAntiCheat.btnSwitch.interactable = permiteAC;
+            _tarjetaAntiCheat.txtSwitch.text = !permiteAC
+                ? "REQUIERE PVP / BR"
+                : (_tarjetaAntiCheat.activo ? "ACTIVADO" : "DESACTIVADO");
+
+            _tarjetaAntiCheat.filaSelectorObj.SetActive(_tarjetaAntiCheat.activo);
+            EstadoDesbloqueoOpcion estAC = CalidadTecnicaJuegos.EvaluarEstadoAntiCheat(t.nivelAntiCheat, anoActual);
+            _tarjetaAntiCheat.estadoNivel = estAC;
+            _tarjetaAntiCheat.valorNivel.text = estAC == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearAntiCheat(t.nivelAntiCheat)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoAntiCheat(t.nivelAntiCheat)}"
+                : CalidadTecnicaJuegos.FormatearAntiCheat(t.nivelAntiCheat);
+            _tarjetaAntiCheat.btnPrev.interactable = (int)t.nivelAntiCheat > 0;
+            _tarjetaAntiCheat.btnNext.interactable = (int)t.nivelAntiCheat < 2;
+
+            // 4. Pruebas de Estrés (requiere Co-op, PvP o Live Service en Pestaña 5)
+            bool permiteEstres = CalidadTecnicaJuegos.PermitePruebasEstres(mec, srv);
+            _swPruebasEstres.bloqueado = !permiteEstres;
+            _swPruebasEstres.requiereDesbloqueo = false;
+            _swPruebasEstres.activo = permiteEstres && t.activarPruebasEstres;
+            _swPruebasEstres.boton.interactable = permiteEstres;
+            _swPruebasEstres.txtBoton.text = !permiteEstres
+                ? "REQUIERE ONLINE / LIVE SERVICE"
+                : (_swPruebasEstres.activo ? "ACTIVADO (+$160K)" : "DESACTIVADO");
+
+            // 5. Protección DRM
+            EstadoDesbloqueoOpcion estDRM = CalidadTecnicaJuegos.EvaluarEstadoDRM(t.proteccionDRM, anoActual);
+            string txtDRM = estDRM == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearDRM(t.proteccionDRM)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoDRM(t.proteccionDRM)}"
+                : CalidadTecnicaJuegos.FormatearDRM(t.proteccionDRM);
+            ActualizarSelector(_filaDRM, txtDRM, (int)t.proteccionDRM, 0, 2, estDRM, false, "", true, null);
+
+            // 6. Telemetría (2008 • 5 PTS)
+            ActualizarSwitchConDesbloqueo(_swTelemetria, TipoSwitchTecnico.TelemetriaCrashes, t.activarTelemetriaCrashes, anoActual, tienePuntos);
+
+            // --- SUB-PESTAÑA 2 ---
+            // 1. Resolución Objetivo (5 niveles, 3 estados)
+            EstadoDesbloqueoOpcion estRes = CalidadTecnicaJuegos.EvaluarEstadoResolucion(t.resolucionObjetivo, anoActual);
+            string txtRes = estRes == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearResolucion(t.resolucionObjetivo)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoResolucion(t.resolucionObjetivo)}"
+                : CalidadTecnicaJuegos.FormatearResolucion(t.resolucionObjetivo);
+            int ptsRes = CalidadTecnicaJuegos.ObtenerCostoPTSResolucion(t.resolucionObjetivo);
+            ResolucionObjetivo resCap = t.resolucionObjetivo;
+            ActualizarSelector(_filaResolucion, txtRes, (int)t.resolucionObjetivo, 0, 4, estRes,
+                estRes == EstadoDesbloqueoOpcion.ListoParaInvestigar,
+                $"DESBLOQUEAR ({ptsRes} PTS)",
+                tienePuntos != null && tienePuntos(ptsRes),
+                () => onDesbloquearRes?.Invoke(resCap));
+
+            // 2. Rendimiento Objetivo FPS (4 niveles, 3 estados)
+            EstadoDesbloqueoOpcion estFps = CalidadTecnicaJuegos.EvaluarEstadoFPS(t.rendimientoFPS, anoActual);
+            string txtFps = estFps == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearFPS(t.rendimientoFPS)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoFPS(t.rendimientoFPS)}"
+                : CalidadTecnicaJuegos.FormatearFPS(t.rendimientoFPS);
+            int ptsFps = CalidadTecnicaJuegos.ObtenerCostoPTSFPS(t.rendimientoFPS);
+            RendimientoFPS fpsCap = t.rendimientoFPS;
+            ActualizarSelector(_filaFPS, txtFps, (int)t.rendimientoFPS, 0, 3, estFps,
+                estFps == EstadoDesbloqueoOpcion.ListoParaInvestigar,
+                $"DESBLOQUEAR ({ptsFps} PTS)",
+                tienePuntos != null && tienePuntos(ptsFps),
+                () => onDesbloquearFps?.Invoke(fpsCap));
+
+            // 3. Optimización de Hardware (3 niveles, SSD en 2018)
+            EstadoDesbloqueoOpcion estOpt = CalidadTecnicaJuegos.EvaluarEstadoOptimizacionHardware(t.optimizacionHardware, anoActual);
+            string txtOpt = estOpt == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                ? $"{CalidadTecnicaJuegos.FormatearOptimizacionHardware(t.optimizacionHardware)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoOptimizacionHardware(t.optimizacionHardware)}"
+                : CalidadTecnicaJuegos.FormatearOptimizacionHardware(t.optimizacionHardware);
+            ActualizarSelector(_filaOptimizacion, txtOpt, (int)t.optimizacionHardware, 0, 2, estOpt, false, "", true, null);
+
+            // 4. Reescalado Inteligente DLSS/FSR (2019 • 15 PTS)
+            ActualizarSwitchConDesbloqueo(_swReescalado, TipoSwitchTecnico.ReescaladoDLSSFSR, t.activarReescaladoInteligente, anoActual, tienePuntos);
+
+            // 5. Accesibilidad Visual y Auditiva (2005 • 5 PTS)
+            ActualizarSwitchConDesbloqueo(_swAccVisual, TipoSwitchTecnico.AccesibilidadVisualAuditiva, t.activarAccesibilidadVisualAuditiva, anoActual, tienePuntos);
+
+            // 6. Accesibilidad de Jugabilidad (2000 • 5 PTS)
+            ActualizarSwitchConDesbloqueo(_swAccJugabilidad, TipoSwitchTecnico.AccesibilidadJugabilidad, t.activarAccesibilidadJugabilidad, anoActual, tienePuntos);
+
+            if (_panelSub1 != null && _panelSub1.activeInHierarchy)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelSub1.GetComponent<RectTransform>());
+            if (_panelSub2 != null && _panelSub2.activeInHierarchy)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelSub2.GetComponent<RectTransform>());
+        }
+
+        private static void ActualizarSelector(
+            TarjetaSelectorTecnicoUI ui,
+            string textoValor,
+            int actual,
+            int min,
+            int max,
+            EstadoDesbloqueoOpcion estado,
+            bool mostrarUnlock,
+            string textoUnlock,
+            bool asequible,
+            Action onUnlock)
+        {
+            if (ui == null) return;
+            ui.estado = estado;
+            ui.asequible = asequible;
+            ui.onDesbloquear = onUnlock;
+            ui.valor.text = textoValor;
+            ui.btnPrev.interactable = actual > min;
+            ui.btnNext.interactable = actual < max;
+
+            if (ui.btnDesbloquear != null)
+            {
+                ui.btnDesbloquear.gameObject.SetActive(mostrarUnlock);
+                if (mostrarUnlock && ui.txtDesbloquear != null)
+                {
+                    ui.txtDesbloquear.text = textoUnlock;
+                }
+            }
+        }
+
+        private static void ActualizarSwitchConDesbloqueo(
+            TarjetaSwitchTecnicoUI sw,
+            TipoSwitchTecnico tipo,
+            bool activo,
+            int anoActual,
+            Func<int, bool> tienePuntos)
+        {
+            if (sw == null) return;
+            EstadoDesbloqueoOpcion estado = CalidadTecnicaJuegos.EvaluarEstadoSwitch(tipo, anoActual);
+            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+            {
+                sw.bloqueado = true;
+                sw.requiereDesbloqueo = false;
+                sw.activo = false;
+                sw.boton.interactable = false;
+                sw.txtBoton.text = $"DISPONIBLE EN {CalidadTecnicaJuegos.ObtenerAnoSwitch(tipo)}";
+            }
+            else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+            {
+                int costoPts = CalidadTecnicaJuegos.ObtenerCostoPTSSwitch(tipo);
+                sw.bloqueado = false;
+                sw.requiereDesbloqueo = true;
+                sw.activo = false;
+                sw.asequible = tienePuntos != null && tienePuntos(costoPts);
+                sw.boton.interactable = true;
+                sw.txtBoton.text = $"DESBLOQUEAR ({costoPts} PTS)";
+            }
+            else
+            {
+                sw.bloqueado = false;
+                sw.requiereDesbloqueo = false;
+                sw.activo = activo;
+                sw.boton.interactable = true;
+                sw.txtBoton.text = activo ? "ACTIVADO" : "DESACTIVADO";
+            }
+        }
+
+        public void AplicarTema(GameCreationModalPalette p)
+        {
+            for (int i = 0; i < _todosSelectores.Count; i++)
+            {
+                TarjetaSelectorTecnicoUI s = _todosSelectores[i];
+                bool blq = s.estado == EstadoDesbloqueoOpcion.BloqueadoPorAno;
+                s.fondoTarjeta.color = blq ? p.cardLockedBg : p.cardUnlockedBg;
+                s.titulo.color = blq ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                s.subtexto.color = p.cardUnlockedDescText;
+                s.valor.color = blq ? p.cardUnlockedDescText : p.topAccentStripColor;
+
+                EstiloBoton(s.btnPrev, s.bgPrev, s.txtPrev, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+                EstiloBoton(s.btnNext, s.bgNext, s.txtNext, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+                if (s.btnDesbloquear != null)
+                {
+                    if (s.asequible)
+                        EstiloBoton(s.btnDesbloquear, s.bgDesbloquear, s.txtDesbloquear, p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+                    else
+                        EstiloBoton(s.btnDesbloquear, s.bgDesbloquear, s.txtDesbloquear, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                }
+            }
+
+            for (int i = 0; i < _todosSwitches.Count; i++)
+            {
+                TarjetaSwitchTecnicoUI sw = _todosSwitches[i];
+                bool cardDim = sw.bloqueado || sw.requiereDesbloqueo;
+                sw.fondoTarjeta.color = cardDim ? p.cardLockedBg : p.cardUnlockedBg;
+                sw.titulo.color = cardDim ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                sw.descripcion.color = p.cardUnlockedDescText;
+
+                if (sw.bloqueado)
+                {
+                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                }
+                else if (sw.requiereDesbloqueo)
+                {
+                    if (sw.asequible)
+                        EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.topAccentStripColor);
+                    else
+                        EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                }
+                else
+                {
+                    EstiloBoton(sw.boton, sw.bgBoton, sw.txtBoton,
+                        sw.activo ? p.paginationActiveBg : p.cardLockedBg,
+                        sw.activo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
+                        p.cardUnlockedPressedBg,
+                        sw.activo ? p.paginationActiveText : p.cardUnlockedDescText);
+                }
+            }
+
+            if (_tarjetaAntiCheat != null)
+            {
+                var ac = _tarjetaAntiCheat;
+                bool dim = ac.bloqueadoPorDependencia;
+                ac.fondoTarjeta.color = dim ? p.cardLockedBg : p.cardUnlockedBg;
+                ac.titulo.color = dim ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
+                ac.descripcion.color = p.cardUnlockedDescText;
+
+                if (dim)
+                {
+                    EstiloBoton(ac.btnSwitch, ac.bgSwitch, ac.txtSwitch, p.cardLockedBg, p.cardLockedBg, p.cardLockedBg, p.cardUnlockedDescText);
+                }
+                else
+                {
+                    EstiloBoton(ac.btnSwitch, ac.bgSwitch, ac.txtSwitch,
+                        ac.activo ? p.paginationActiveBg : p.cardLockedBg,
+                        ac.activo ? p.paginationActiveHover : p.cardUnlockedHoverBg,
+                        p.cardUnlockedPressedBg,
+                        ac.activo ? p.paginationActiveText : p.cardUnlockedDescText);
+                }
+
+                bool nivelBlq = ac.estadoNivel == EstadoDesbloqueoOpcion.BloqueadoPorAno;
+                ac.valorNivel.color = nivelBlq ? p.cardUnlockedDescText : p.topAccentStripColor;
+                EstiloBoton(ac.btnPrev, ac.bgPrev, ac.txtPrev, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+                EstiloBoton(ac.btnNext, ac.bgNext, ac.txtNext, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            }
+        }
+
+        // =====================================================================
+        // BUILDERS UI (3 FILAS EXACTAS x 2 COLUMNAS, ALINEACIÓN 50/50)
+        // =====================================================================
+
+        private static GameObject CrearSubPanelVertical(Transform parent, string nombre)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup));
+            obj.transform.SetParent(parent, false);
+            EstirarRect(obj.GetComponent<RectTransform>());
+            VerticalLayoutGroup vlg = obj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 8f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            return obj;
+        }
+
+        private static Transform CrearFilaDosColumnas(Transform parent, string nombre)
+        {
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            row.transform.SetParent(parent, false);
+            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.UpperCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = false;
+            return row.transform;
+        }
+
+        private TarjetaSelectorTecnicoUI CrearTarjetaSelector(
+            Transform parent,
+            string titulo,
+            string subtexto,
+            Action onPrev,
+            Action onNext,
+            bool conBotonDesbloqueo)
+        {
+            GameObject card = new GameObject($"Selector_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 104f;
+            le.minHeight = 104f;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 6, 6);
+            vlg.spacing = 3f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+
+            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblSub.textWrappingMode = TextWrappingModes.Normal;
+            lblSub.overflowMode = TextOverflowModes.Ellipsis;
+            lblSub.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+
+            GameObject selRow = new GameObject("FilaSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            selRow.transform.SetParent(card.transform, false);
+            selRow.GetComponent<LayoutElement>().preferredHeight = 26f;
+            HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            CrearBoton(selRow.transform, "BtnPrev", "<", 13f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            bPrev.onClick.AddListener(() => onPrev?.Invoke());
+
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 12f, FontStyles.Bold, TextAlignmentOptions.Center);
+            lblVal.enableAutoSizing = true;
+            lblVal.fontSizeMin = 9f;
+            lblVal.fontSizeMax = 12f;
+            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CrearBoton(selRow.transform, "BtnNext", ">", 13f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            bNext.onClick.AddListener(() => onNext?.Invoke());
+
+            Button bUnlock = null;
+            Image bgU = null;
+            TextMeshProUGUI tU = null;
+            if (conBotonDesbloqueo)
+            {
+                CrearBoton(card.transform, "BtnDesbloquear", "DESBLOQUEAR", 10.5f, FontStyles.Bold, out bUnlock, out bgU, out tU);
+                bUnlock.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+                bUnlock.gameObject.SetActive(false);
+            }
+
+            var ui = new TarjetaSelectorTecnicoUI
+            {
+                fondoTarjeta = card.GetComponent<Image>(),
+                titulo = lblTit,
+                subtexto = lblSub,
+                valor = lblVal,
+                btnPrev = bPrev,
+                bgPrev = bgP,
+                txtPrev = tP,
+                btnNext = bNext,
+                bgNext = bgN,
+                txtNext = tN,
+                btnDesbloquear = bUnlock,
+                bgDesbloquear = bgU,
+                txtDesbloquear = tU
+            };
+            if (bUnlock != null)
+            {
+                bUnlock.onClick.AddListener(() => ui.onDesbloquear?.Invoke());
+            }
+            _todosSelectores.Add(ui);
+            return ui;
+        }
+
+        private TarjetaSwitchTecnicoUI CrearTarjetaSwitch(Transform parent, string titulo, string desc, Action onClick)
+        {
+            GameObject card = new GameObject($"Switch_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 104f;
+            le.minHeight = 104f;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 6, 6);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblDesc.textWrappingMode = TextWrappingModes.Normal;
+            lblDesc.overflowMode = TextOverflowModes.Ellipsis;
+            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+
+            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 11.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
+            btn.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var sw = new TarjetaSwitchTecnicoUI
+            {
+                fondoTarjeta = card.GetComponent<Image>(),
+                titulo = lblTit,
+                descripcion = lblDesc,
+                boton = btn,
+                bgBoton = bg,
+                txtBoton = txt
+            };
+            _todosSwitches.Add(sw);
+            return sw;
+        }
+
+        private TarjetaAntiCheatUI CrearTarjetaAntiCheat(Transform parent, Action onToggle, Action<int> onCambiarNivel)
+        {
+            GameObject card = new GameObject("Tarjeta_AntiCheat", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement le = card.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = 1f;
+            le.preferredHeight = 104f;
+            le.minHeight = 104f;
+
+            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 6, 6);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject topRow = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            topRow.transform.SetParent(card.transform, false);
+            topRow.GetComponent<LayoutElement>().preferredHeight = 24f;
+            HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
+            topHlg.spacing = 8f;
+            topHlg.childAlignment = TextAnchor.MiddleLeft;
+            topHlg.childControlWidth = true;
+            topHlg.childControlHeight = true;
+            topHlg.childForceExpandWidth = false;
+            topHlg.childForceExpandHeight = true;
+
+            TextMeshProUGUI lblTit = CrearTexto(topRow.transform, "Titulo", "Sistema Anti-Cheat", 13f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTit.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CrearBoton(topRow.transform, "BtnSwitchAC", "DESACTIVADO", 10.5f, FontStyles.Bold, out Button btnSw, out Image bgSw, out TextMeshProUGUI txtSw);
+            LayoutElement swLe = btnSw.gameObject.AddComponent<LayoutElement>();
+            swLe.preferredWidth = 148f;
+            swLe.minWidth = 140f;
+            btnSw.onClick.AddListener(() => onToggle?.Invoke());
+
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion",
+                "Solo disponible con PvP / Battle Royale (Pestaña 5). Básico, Servidor o Kernel (2015).",
+                9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            lblDesc.textWrappingMode = TextWrappingModes.Normal;
+            lblDesc.overflowMode = TextOverflowModes.Ellipsis;
+            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+
+            GameObject selRow = new GameObject("SelectorNivelAC", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            selRow.transform.SetParent(card.transform, false);
+            selRow.GetComponent<LayoutElement>().preferredHeight = 26f;
+            HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            CrearBoton(selRow.transform, "BtnPrev", "<", 13f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            bPrev.onClick.AddListener(() => onCambiarNivel?.Invoke(-1));
+
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "Básico (+$80K)", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            lblVal.enableAutoSizing = true;
+            lblVal.fontSizeMin = 9f;
+            lblVal.fontSizeMax = 11.5f;
+            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CrearBoton(selRow.transform, "BtnNext", ">", 13f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            bNext.onClick.AddListener(() => onCambiarNivel?.Invoke(1));
+
+            return new TarjetaAntiCheatUI
+            {
+                fondoTarjeta = card.GetComponent<Image>(),
+                titulo = lblTit,
+                descripcion = lblDesc,
+                btnSwitch = btnSw,
+                bgSwitch = bgSw,
+                txtSwitch = txtSw,
+                filaSelectorObj = selRow,
+                btnPrev = bPrev,
+                bgPrev = bgP,
+                txtPrev = tP,
+                valorNivel = lblVal,
+                btnNext = bNext,
+                bgNext = bgN,
+                txtNext = tN
+            };
+        }
+
+        private TextMeshProUGUI CrearTexto(Transform parent, string nombre, string contenido, float tamano, FontStyles estilo, TextAlignmentOptions alineacion)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
+            obj.transform.SetParent(parent, false);
+            TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+            if (_fuenteUI != null) tmp.font = _fuenteUI;
+            tmp.text = contenido;
+            tmp.fontSize = tamano;
+            tmp.fontStyle = estilo;
+            tmp.alignment = alineacion;
+            tmp.raycastTarget = false;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            return tmp;
+        }
+
+        private void CrearBoton(Transform parent, string nombre, string texto, float tamano, FontStyles estilo, out Button btn, out Image bg, out TextMeshProUGUI lbl)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(parent, false);
+            bg = obj.GetComponent<Image>();
+            btn = obj.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            lbl = CrearTexto(obj.transform, "Texto", texto, tamano, estilo, TextAlignmentOptions.Center);
+            EstirarRect(lbl.rectTransform, 6f, 2f, 6f, 2f);
+        }
+
+        private static void EstiloBoton(Button btn, Image bg, TextMeshProUGUI lbl, Color normal, Color hover, Color pressed, Color textCol)
+        {
+            if (bg != null) bg.color = Color.white;
+            if (btn != null)
+            {
+                ColorBlock cb = btn.colors;
+                cb.normalColor = normal;
+                cb.highlightedColor = hover;
+                cb.pressedColor = pressed;
+                cb.selectedColor = normal;
+                cb.disabledColor = normal;
+                cb.colorMultiplier = 1f;
+                cb.fadeDuration = 0.08f;
+                btn.colors = cb;
+            }
+            if (lbl != null) lbl.color = textCol;
+        }
+
+        private static void EstirarRect(RectTransform rt, float izq = 0f, float arr = 0f, float der = 0f, float abj = 0f)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(izq, abj);
+            rt.offsetMax = new Vector2(-der, -arr);
+        }
+    }
+}
