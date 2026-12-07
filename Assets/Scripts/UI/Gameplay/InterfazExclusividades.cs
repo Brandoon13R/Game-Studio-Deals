@@ -228,6 +228,11 @@ namespace GameStudioDeals.UI.Gameplay
             _modalCanvasGroup.interactable = true;
             _modalCanvasGroup.blocksRaycasts = true;
 
+            if (logicaExclusividad != null)
+            {
+                logicaExclusividad.LimpiarOfertasDeEmpresasInactivas();
+            }
+
             ActualizarMensajeEstado("Revisa las exclusividades ofrecidas por las plataformas o consulta tus contratos activos.");
             CambiarPestana(PestanaExclusividad.Ofrecidas);
         }
@@ -275,9 +280,10 @@ namespace GameStudioDeals.UI.Gameplay
             long fansPrueba = FansSimulacionPrueba[_cicloSimulacionHype % FansSimulacionPrueba.Length];
             _cicloSimulacionHype++;
 
-            logicaExclusividad.GenerarOfertasPorHype(fansPrueba);
+            int anoActual = logicaExclusividad.ObtenerAnoActualJuego();
+            logicaExclusividad.GenerarOfertasPorHype(fansPrueba, notaUltimoJuego: 80, anoActual: anoActual);
             float hypePct = logicaExclusividad.AyudaHype(fansPrueba);
-            ActualizarMensajeEstado($"Nuevas ofertas recibidas con {hypePct:0}% de Hype ({fansPrueba:N0} fans).");
+            ActualizarMensajeEstado($"Nuevas ofertas recibidas ({anoActual}) con {hypePct:0}% de Hype ({fansPrueba:N0} fans).");
         }
 
         private void OnAceptarOfertaClicked(int indiceOferta)

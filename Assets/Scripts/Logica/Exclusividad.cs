@@ -18,6 +18,8 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public string nombreEmpresa;
         public int anoEntrada = 2000;
+        [Tooltip("Año en que la compañía sale del mercado de consolas (0 = sigue activa).")]
+        public int anoSalidaMercado = 0;
         public int umbralMinimoNota = 70;
         public float umbralMinimoHype = 50f;
         public List<string> generosPreferidos = new List<string>();
@@ -25,6 +27,13 @@ namespace GameStudioDeals.UI.Gameplay
         public bool exigeGraficosAltosO60FPS = false;
         [Range(0, 100)] public int relacionActual = 0;
         public int mesesCooldown = 0;
+
+        public bool EstaActivaEnMercado(int ano)
+        {
+            if (ano < anoEntrada) return false;
+            if (anoSalidaMercado > 0 && ano >= anoSalidaMercado) return false;
+            return true;
+        }
 
         public PerfilEmpresaExclusividad()
         {
@@ -37,10 +46,12 @@ namespace GameStudioDeals.UI.Gameplay
             float umbralMinimoHype,
             IEnumerable<string> generosPreferidos,
             IEnumerable<string> tematicasPreferidas,
-            bool exigeGraficosAltosO60FPS = false)
+            bool exigeGraficosAltosO60FPS = false,
+            int anoSalidaMercado = 0)
         {
             this.nombreEmpresa = nombreEmpresa;
             this.anoEntrada = anoEntrada;
+            this.anoSalidaMercado = anoSalidaMercado;
             this.umbralMinimoNota = umbralMinimoNota;
             this.umbralMinimoHype = umbralMinimoHype;
             this.generosPreferidos = generosPreferidos != null ? new List<string>(generosPreferidos) : new List<string>();
@@ -65,8 +76,11 @@ namespace GameStudioDeals.UI.Gameplay
 
         [Header("Referencias del Sistema")]
         [SerializeField] private StudioHUDController studioHudController;
+        [SerializeField] private TimeControlManager timeControlManager;
+        [SerializeField] private ConsolasJuego consolasJuego;
 
         private float _ultimoPorcentajeHype = 0f;
+        private int _ultimoAnoRevisado = -1;
 
         public IReadOnlyList<PerfilEmpresaExclusividad> PerfilesEmpresas
         {
@@ -99,11 +113,100 @@ namespace GameStudioDeals.UI.Gameplay
             AsegurarPerfilesInicializados();
         }
 
+        private void OnEnable()
+        {
+            ResolverReferencias();
+            AsegurarPerfilesInicializados();
+            if (timeControlManager != null)
+            {
+                timeControlManager.OnDateChanged -= HandleDateChanged;
+                timeControlManager.OnDateChanged += HandleDateChanged;
+                LimpiarOfertasDeEmpresasInactivas(timeControlManager.CurrentYear);
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (timeControlManager != null)
+            {
+                timeControlManager.OnDateChanged -= HandleDateChanged;
+            }
+        }
+
+        private void HandleDateChanged(int day, int month, int year)
+        {
+            if (year != _ultimoAnoRevisado)
+            {
+                _ultimoAnoRevisado = year;
+                LimpiarOfertasDeEmpresasInactivas(year);
+            }
+        }
+
         private void ResolverReferencias()
         {
             if (studioHudController == null)
             {
-                studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>();
+                studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+            }
+            if (timeControlManager == null)
+            {
+                timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>(FindObjectsInactive.Include);
+            }
+            if (consolasJuego == null)
+            {
+                consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+            }
+        }
+
+        public int ObtenerAnoActualJuego()
+        {
+            ResolverReferencias();
+            return timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+        }
+
+        /// <summary>
+        /// Verifica si una compañía está activa en el mercado en el año indicado,
+        /// respetando tanto su año de entrada y salida de mercado (ej. Microbox 2001+, Segaia sale en 2002, Vortex 2010+)
+        /// como su hardware activo en ConsolasJuego.cs.
+        /// </summary>
+        public bool EstaEmpresaActivaEnAno(PerfilEmpresaExclusividad perfil, int ano)
+        {
+            if (perfil == null) return false;
+            if (!perfil.EstaActivaEnMercado(ano)) return false;
+
+            if (consolasJuego != null && !consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, ano))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Elimina ofertas pendientes de compañías que ya salieron del mercado o aún no debutan en el año actual.
+        /// </summary>
+        public void LimpiarOfertasDeEmpresasInactivas(int ano = -1)
+        {
+            AsegurarPerfilesInicializados();
+            if (exclusividadDisponibles == null || exclusividadDisponibles.Count == 0) return;
+
+            int anoEfectivo = ano >= 1990 ? ano : ObtenerAnoActualJuego();
+            bool huboCambios = false;
+
+            for (int i = exclusividadDisponibles.Count - 1; i >= 0; i--)
+            {
+                Empresas oferta = exclusividadDisponibles[i];
+                PerfilEmpresaExclusividad perfil = oferta != null ? ObtenerPerfilEmpresa(oferta.nombreEmpresa) : null;
+                if (perfil == null || !EstaEmpresaActivaEnAno(perfil, anoEfectivo))
+                {
+                    exclusividadDisponibles.RemoveAt(i);
+                    huboCambios = true;
+                }
+            }
+
+            if (huboCambios)
+            {
+                OnExclusividadesActualizadas?.Invoke();
             }
         }
 
@@ -111,6 +214,33 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (perfilesEmpresas != null && perfilesEmpresas.Count > 0)
             {
+                // Garantizar migración de datos históricos si la escena tenía perfiles serializados previos
+                bool tieneVortex = false;
+                for (int i = 0; i < perfilesEmpresas.Count; i++)
+                {
+                    PerfilEmpresaExclusividad p = perfilesEmpresas[i];
+                    if (p == null) continue;
+                    if (string.Equals(p.nombreEmpresa?.Trim(), "Segaia", StringComparison.OrdinalIgnoreCase) && p.anoSalidaMercado <= 0)
+                    {
+                        p.anoSalidaMercado = 2002;
+                    }
+                    if (string.Equals(p.nombreEmpresa?.Trim(), "Vortex Systems", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tieneVortex = true;
+                    }
+                }
+                if (!tieneVortex)
+                {
+                    perfilesEmpresas.Add(new PerfilEmpresaExclusividad(
+                        nombreEmpresa: "Vortex Systems",
+                        anoEntrada: 2010,
+                        umbralMinimoNota: 78,
+                        umbralMinimoHype: 60f,
+                        generosPreferidos: new[] { "carreras", "accion", "fps" },
+                        tematicasPreferidas: new[] { "scifi", "cyberpunk" },
+                        exigeGraficosAltosO60FPS: true,
+                        anoSalidaMercado: 0));
+                }
                 return;
             }
 
@@ -122,7 +252,9 @@ namespace GameStudioDeals.UI.Gameplay
                     umbralMinimoNota: 70,
                     umbralMinimoHype: 50f,
                     generosPreferidos: new[] { "accion", "carreras", "plataformas" },
-                    tematicasPreferidas: new[] { "scifi", "urbano", "aventura" }),
+                    tematicasPreferidas: new[] { "scifi", "urbano", "aventura" },
+                    exigeGraficosAltosO60FPS: false,
+                    anoSalidaMercado: 2002),
 
                 new PerfilEmpresaExclusividad(
                     nombreEmpresa: "Microbox",
@@ -240,23 +372,27 @@ namespace GameStudioDeals.UI.Gameplay
         public void GenerarOfertasPorHype(
             long fansEsperando,
             int notaUltimoJuego = 80,
-            int anoActual = 2001,
+            int anoActual = -1,
             EscalaProduccion escalaProyecto = EscalaProduccion.TripleA)
         {
+            ResolverReferencias();
             AsegurarPerfilesInicializados();
+
+            int anoEfectivo = anoActual >= 1990 ? anoActual : ObtenerAnoActualJuego();
+            _ultimoAnoRevisado = anoEfectivo;
 
             float porcentajeHype = AyudaHype(fansEsperando, escalaProyecto);
             _ultimoPorcentajeHype = porcentajeHype;
 
             exclusividadDisponibles.Clear();
 
-            // 1. Filtrar compañías elegibles según año, cooldown y hype/nota
+            // 1. Filtrar compañías elegibles según año de entrada/salida del mercado, cooldown y hype/nota
             List<PerfilEmpresaExclusividad> perfilesElegibles = new List<PerfilEmpresaExclusividad>();
             for (int i = 0; i < perfilesEmpresas.Count; i++)
             {
                 PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
                 if (perfil == null) continue;
-                if (anoActual < perfil.anoEntrada) continue;
+                if (!EstaEmpresaActivaEnAno(perfil, anoEfectivo)) continue;
                 if (perfil.mesesCooldown > 0) continue;
 
                 bool cumpleHypeONota = porcentajeHype >= perfil.umbralMinimoHype || notaUltimoJuego >= perfil.umbralMinimoNota;
@@ -267,7 +403,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (perfilesElegibles.Count == 0)
             {
-                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoActual}).");
+                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoEfectivo}).");
                 OnExclusividadesActualizadas?.Invoke();
                 return;
             }
@@ -415,7 +551,7 @@ namespace GameStudioDeals.UI.Gameplay
                 exclusividadDisponibles.Add(nuevaOferta);
             }
 
-            Debug.Log($"[Exclusividad] Generadas {exclusividadDisponibles.Count} oferta(s) (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoActual}, Confianza: {Mathf.RoundToInt(factorConfianza * 100f)}%).");
+            Debug.Log($"[Exclusividad] Generadas {exclusividadDisponibles.Count} oferta(s) (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Año: {anoEfectivo}, Confianza: {Mathf.RoundToInt(factorConfianza * 100f)}%).");
             OnExclusividadesActualizadas?.Invoke();
         }
 
