@@ -458,7 +458,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (botonCerrarTematicas != null)
             {
                 botonCerrarTematicas.onClick.RemoveAllListeners();
-                botonCerrarTematicas.onClick.AddListener(CerrarSelectorTematicas);
+                botonCerrarTematicas.onClick.AddListener(VolverAMenuProyectosDesdeTematicas);
             }
 
             if (botonConfirmarTematica != null)
@@ -558,6 +558,18 @@ namespace GameStudioDeals.UI.Gameplay
             if (panelTematicasRoot != null)
             {
                 panelTematicasRoot.SetActive(false);
+            }
+        }
+
+        private void VolverAMenuProyectosDesdeTematicas()
+        {
+            CerrarSelectorTematicas();
+
+            InterfazMenuProyectos menuProyectos = GetComponent<InterfazMenuProyectos>()
+                ?? FindAnyObjectByType<InterfazMenuProyectos>(FindObjectsInactive.Include);
+            if (menuProyectos != null)
+            {
+                menuProyectos.AbrirMenuProyectos();
             }
         }
 

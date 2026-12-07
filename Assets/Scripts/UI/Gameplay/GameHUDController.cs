@@ -38,7 +38,8 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private StudioHUDController studioHudController;
 
-        [Header("New Game Creation Flow (Temáticas)")]
+        [Header("New Game Creation Flow (Paso 0: Menú de Proyectos y Paso 1: Temáticas)")]
+        [SerializeField] private InterfazMenuProyectos interfazMenuProyectos;
         [SerializeField] private TematicasJuegos tematicasJuegos;
 
         [Header("Personal & Contratación (Ojeadores)")]
@@ -124,6 +125,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (studioHudController == null)
             {
                 studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>();
+            }
+            if (interfazMenuProyectos == null)
+            {
+                interfazMenuProyectos = GetComponent<InterfazMenuProyectos>() ?? FindAnyObjectByType<InterfazMenuProyectos>();
             }
             if (tematicasJuegos == null)
             {
@@ -586,6 +591,10 @@ namespace GameStudioDeals.UI.Gameplay
         public void OnStaffActionButtonClicked()
         {
             CloseFeatureModal();
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto)
+            {
+                interfazMenuProyectos.CerrarMenuProyectos();
+            }
             if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
             {
                 interfazExclusividades.CerrarInterfazExclusividades();
@@ -611,6 +620,10 @@ namespace GameStudioDeals.UI.Gameplay
         public void OnExclusivesActionButtonClicked()
         {
             CloseFeatureModal();
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto)
+            {
+                interfazMenuProyectos.CerrarMenuProyectos();
+            }
             if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
@@ -648,23 +661,30 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
             }
-
-            if (tematicasJuegos == null)
+            if (tematicasJuegos != null && tematicasJuegos.EstaAbierto)
             {
-                tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
+                tematicasJuegos.CerrarSelectorTematicas();
             }
 
-            if (tematicasJuegos != null && tematicasJuegos.TienePanelAsignado)
+            if (interfazMenuProyectos == null)
             {
-                tematicasJuegos.AbrirSelectorTematicas();
-                return;
+                interfazMenuProyectos = GetComponent<InterfazMenuProyectos>() ?? FindAnyObjectByType<InterfazMenuProyectos>(FindObjectsInactive.Include);
+            }
+            if (interfazMenuProyectos == null)
+            {
+                interfazMenuProyectos = gameObject.AddComponent<InterfazMenuProyectos>();
             }
 
-            OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto.");
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazMenuProyectos.AbrirMenuProyectos(fuente);
         }
 
         public void OpenFeatureModal(string sectionName, string description = "")
         {
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto)
+            {
+                interfazMenuProyectos.CerrarMenuProyectos();
+            }
             if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
