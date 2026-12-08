@@ -82,9 +82,7 @@ namespace GameStudioDeals.UI.Gameplay
         // Pestaña 1: Exclusividades Ofrecidas
         private GameObject _panelOfrecidasObj;
         private TextMeshProUGUI _tituloSeccionOfrecidas;
-        private Button _btnSimularOfertas;
-        private Image _bgBtnSimularOfertas;
-        private TextMeshProUGUI _txtBtnSimularOfertas;
+        private TextMeshProUGUI _estadoFansOfrecidasText;
         private GameObject _estadoVacioOfrecidasObj;
         private Image _estadoVacioOfrecidasBg;
         private TextMeshProUGUI _estadoVacioOfrecidasText;
@@ -112,11 +110,8 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _txtBtnCerrar;
 
         private PestanaExclusividad _pestanaActiva = PestanaExclusividad.Ofrecidas;
-        private int _cicloSimulacionHype = 0;
         private bool _uiConstruida;
         private bool _estaAbierto;
-
-        private static readonly long[] FansSimulacionPrueba = { 5_500_000L, 6_500_000L, 7_500_000L, 9_500_000L };
 
         public bool EstaAbierto => _estaAbierto;
 
@@ -270,31 +265,6 @@ namespace GameStudioDeals.UI.Gameplay
 
             RefrescarContenidoCompleto();
             AplicarTemaVisual();
-        }
-
-        private void OnSimularOfertasClicked()
-        {
-            ResolverReferencias();
-            if (logicaExclusividad == null) return;
-
-            long fansPrueba = FansSimulacionPrueba[_cicloSimulacionHype % FansSimulacionPrueba.Length];
-            _cicloSimulacionHype++;
-
-            int anoActual = logicaExclusividad.ObtenerAnoActualJuego();
-            StudioHUDController hud = FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
-            long fansEstudio = hud != null ? hud.FansTotalesEstudio : 0L;
-
-            logicaExclusividad.GenerarOfertasPorHype(fansPrueba, notaUltimoJuego: 80, anoActual: anoActual, fansEstudioOverride: fansEstudio);
-            float hypePct = logicaExclusividad.AyudaHype(fansPrueba);
-
-            if (logicaExclusividad.ExclusividadDisponibles.Count == 0 && fansEstudio < 10_000L)
-            {
-                ActualizarMensajeEstado($"Sin ofertas ({anoActual}): necesitas al menos 10,000 fans permanentes del estudio (actual: {fansEstudio:N0}).");
-            }
-            else
-            {
-                ActualizarMensajeEstado($"Ofertas actualizadas ({anoActual}) • Fans Estudio: {fansEstudio:N0} • Hype: {hypePct:0}% ({logicaExclusividad.ExclusividadDisponibles.Count} ofertas).");
-            }
         }
 
         private void OnAceptarOfertaClicked(int indiceOferta)
@@ -622,7 +592,7 @@ namespace GameStudioDeals.UI.Gameplay
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Cabecera de Ofrecidas + botón de prueba/búsqueda por Hype
+            // Cabecera de Ofrecidas + indicador real de fans permanentes del estudio (sin botón manual)
             GameObject headerRow = new GameObject("CabeceraOfrecidas", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             headerRow.transform.SetParent(_panelOfrecidasObj.transform, false);
             LayoutElement hrLe = headerRow.GetComponent<LayoutElement>();
@@ -642,10 +612,8 @@ namespace GameStudioDeals.UI.Gameplay
             _tituloSeccionOfrecidas.characterSpacing = 1.8f;
             _tituloSeccionOfrecidas.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            CrearBoton(headerRow.transform, "BtnSimularOfertas", "Buscar ofertas (Hype)", 12f, FontStyles.Bold,
-                out _btnSimularOfertas, out _bgBtnSimularOfertas, out _txtBtnSimularOfertas);
-            _btnSimularOfertas.gameObject.AddComponent<LayoutElement>().preferredWidth = 176f;
-            _btnSimularOfertas.onClick.AddListener(OnSimularOfertasClicked);
+            _estadoFansOfrecidasText = CrearTexto(headerRow.transform, "EstadoFansOfrecidas", "Fans del estudio: 0", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineRight, usarBold: true);
+            _estadoFansOfrecidasText.gameObject.AddComponent<LayoutElement>().preferredWidth = 240f;
 
             // Zona de tarjetas ofrecidas
             GameObject zonaLista = new GameObject("ZonaMosaicoOfrecidas", typeof(RectTransform), typeof(LayoutElement));
@@ -663,7 +631,7 @@ namespace GameStudioDeals.UI.Gameplay
             _estadoVacioOfrecidasText = CrearTexto(
                 _estadoVacioOfrecidasObj.transform,
                 "TextoVacioOfrecidas",
-                "Aún no tienes ofertas de exclusividad.\nCuando tu proyecto alcance al menos 50% de Hype (5,000,000 fans), las plataformas te enviarán propuestas.\nPuedes pulsar 'Buscar ofertas (Hype)' arriba para simular propuestas.",
+                "Aún no tienes ofertas de exclusividad.\nLas fabricantes de consolas te contactarán de forma espontánea cuando tu estudio alcance sus requisitos de fans permanentes.",
                 13.5f, FontStyles.Normal, TextAlignmentOptions.Center, usarBold: false);
             _estadoVacioOfrecidasText.textWrappingMode = TextWrappingModes.Normal;
             RectTransform eoRt = _estadoVacioOfrecidasText.rectTransform;
@@ -986,18 +954,40 @@ namespace GameStudioDeals.UI.Gameplay
                 _txtTabFirmadas.text = $"FIRMADAS ({firmadas.Count})\n<size=11>Contratos activos</size>";
             }
 
-            // 1. Refrescar Ofrecidas
+            // 1. Refrescar Ofrecidas (estrictamente basadas en fans permanentes reales del estudio)
+            long fansEstudio = logicaExclusividad.ObtenerFansEstudioActuales();
             if (_tituloSeccionOfrecidas != null)
             {
-                string sufijoHype = logicaExclusividad.UltimoPorcentajeHype >= 50f
-                    ? $"  •  HYPE {logicaExclusividad.UltimoPorcentajeHype:0}%"
-                    : "";
-                _tituloSeccionOfrecidas.text = $"EXCLUSIVIDADES OFRECIDAS ({ofrecidas.Count}){sufijoHype}";
+                _tituloSeccionOfrecidas.text = $"EXCLUSIVIDADES OFRECIDAS ({ofrecidas.Count})";
+            }
+            if (_estadoFansOfrecidasText != null)
+            {
+                _estadoFansOfrecidasText.text = $"Fans del estudio: {fansEstudio:N0}";
             }
 
             bool hayOfrecidas = ofrecidas.Count > 0;
             _estadoVacioOfrecidasObj.SetActive(!hayOfrecidas);
             _scrollOfrecidasObj.SetActive(hayOfrecidas);
+
+            if (!hayOfrecidas && _estadoVacioOfrecidasText != null)
+            {
+                long proxUmbral = Exclusividad.ObtenerProximoUmbralFans(fansEstudio, out string proxEmpresas);
+                List<string> elegibles = logicaExclusividad.ObtenerNombresEmpresasElegiblesActualmente();
+
+                if (elegibles.Count == 0)
+                {
+                    _estadoVacioOfrecidasText.text =
+                        $"Aún no tienes ofertas de exclusividad.\nLas fabricantes de consolas te contactarán de forma aleatoria cuando ganes más fans permanentes lanzando juegos.\n\nFans actuales: {fansEstudio:N0}  •  Próximo umbral: {proxUmbral:N0} fans ({proxEmpresas}).";
+                }
+                else
+                {
+                    string textoProx = proxUmbral > 0L
+                        ? $"\nPróximo umbral: {proxUmbral:N0} fans ({proxEmpresas})."
+                        : "\nYa cumples el requisito de fans de todas las fabricantes.";
+                    _estadoVacioOfrecidasText.text =
+                        $"No hay propuestas pendientes en este momento.\nCon {fansEstudio:N0} fans permanentes, compañías como {string.Join(", ", elegibles)} pueden contactarte de forma espontánea, especialmente meses antes de lanzar una nueva consola.{textoProx}";
+                }
+            }
 
             while (_tarjetasOfrecidas.Count < ofrecidas.Count)
             {
@@ -1012,9 +1002,12 @@ namespace GameStudioDeals.UI.Gameplay
                     Empresas datos = ofrecidas[i];
                     card.root.SetActive(true);
                     int bonoExpoPct = Mathf.RoundToInt(datos.bonoExposicionMarketingPorcentaje * 100f);
+                    string encargoTxt = datos.EsEncargoEspecifico
+                        ? $" • Pide: {(!string.IsNullOrEmpty(datos.idGeneroRequerido) ? datos.idGeneroRequerido : "Libre")}"
+                        : "";
                     card.etiquetaEstado.text = datos.esProximaConsolaDevKit
-                        ? "DEVKIT / TÍTULO DE LANZAMIENTO"
-                        : $"OFERTA • +{bonoExpoPct}% EXPO • {datos.ObtenerResumenRequisitosTecnicos()}";
+                        ? $"DEVKIT / LANZAMIENTO{encargoTxt}"
+                        : $"OFERTA • +{bonoExpoPct}% EXPO{encargoTxt}";
                     card.nombreEmpresaText.text = !string.IsNullOrWhiteSpace(datos.nombreConsolaObjetivo)
                         ? $"{datos.nombreEmpresa} — {datos.nombreConsolaObjetivo}"
                         : datos.nombreEmpresa;
@@ -1112,8 +1105,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Pestaña 1: Ofrecidas
             _tituloSeccionOfrecidas.color = p.headerSubtitleColor;
-            EstiloBoton(_btnSimularOfertas, _bgBtnSimularOfertas, _txtBtnSimularOfertas,
-                p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            if (_estadoFansOfrecidasText != null) _estadoFansOfrecidasText.color = p.topAccentStripColor;
             _estadoVacioOfrecidasBg.color = panelContenedorSutil;
             _estadoVacioOfrecidasText.color = p.headerSubtitleColor;
             _scrollOfrecidasBg.color = panelContenedorSutil;

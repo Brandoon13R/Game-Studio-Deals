@@ -142,6 +142,20 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazExclusividades = GetComponent<InterfazExclusividades>() ?? FindAnyObjectByType<InterfazExclusividades>();
             }
+            // Asegurar que EmpresasConsolas, ConsolasJuego y Exclusividad existan desde el arranque
+            // para que los contactos orgánicos de exclusividad y las consolas reaccionen al calendario desde el día 1.
+            if (FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<EmpresasConsolas>();
+            }
+            if (FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<ConsolasJuego>();
+            }
+            if (FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<Exclusividad>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

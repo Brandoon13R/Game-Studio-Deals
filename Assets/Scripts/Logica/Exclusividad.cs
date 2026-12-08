@@ -85,6 +85,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         private float _ultimoPorcentajeHype = 0f;
         private FechaCalendario _ultimaFechaRevisada = FechaCalendario.SinFecha;
+        private int _ultimoMesEvaluado = -1;
+        private int _ultimoAnoEvaluado = -1;
 
         public IReadOnlyList<PerfilEmpresaExclusividad> PerfilesEmpresas
         {
@@ -108,8 +110,13 @@ namespace GameStudioDeals.UI.Gameplay
         public const long HypeMaximoFans = 10_000_000L;
         public const float ProbabilidadEncargoEspecifico = 0.60f;
         public const int MesesCastigoCooldown = 12;
+        public const int MaxOfertasPendientes = 3;
+        public const int MesesVigenciaOferta = 5;
+        public const float ProbabilidadMensualContactoNormal = 0.16f;
+        public const float ProbabilidadMensualContactoDevKit = 0.34f;
 
         public event Action OnExclusividadesActualizadas;
+        public event Action<Empresas> OnNuevaOfertaRecibida;
 
         private void Awake()
         {
@@ -155,10 +162,32 @@ namespace GameStudioDeals.UI.Gameplay
         private void HandleDateChanged(int day, int month, int year)
         {
             FechaCalendario f = new FechaCalendario(day, month, year);
-            if (f != _ultimaFechaRevisada)
+            if (f == _ultimaFechaRevisada) return;
+
+            bool esRebobinado = _ultimaFechaRevisada.EsValida && f < _ultimaFechaRevisada;
+            _ultimaFechaRevisada = f;
+            LimpiarOfertasDeEmpresasInactivas(f);
+
+            if (esRebobinado || _ultimoMesEvaluado < 0)
             {
-                _ultimaFechaRevisada = f;
-                LimpiarOfertasDeEmpresasInactivas(f);
+                _ultimoMesEvaluado = month;
+                _ultimoAnoEvaluado = year;
+                return;
+            }
+
+            // Al cambiar de mes en gameplay activo: reducir cooldowns, caducar ofertas viejas y evaluar contacto aleatorio
+            if (month != _ultimoMesEvaluado || year != _ultimoAnoEvaluado)
+            {
+                _ultimoMesEvaluado = month;
+                _ultimoAnoEvaluado = year;
+
+                bool gameplayActivo = studioHudController == null || studioHudController.gameObject.activeInHierarchy;
+                if (gameplayActivo)
+                {
+                    AvanzarMesCooldowns();
+                    AvanzarVigenciaOfertasPendientes();
+                    EvaluarContactoEspontaneoMensual(f);
+                }
             }
         }
 
@@ -263,7 +292,16 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 Empresas oferta = exclusividadDisponibles[i];
                 PerfilEmpresaExclusividad perfil = oferta != null ? ObtenerPerfilEmpresa(oferta.nombreEmpresa) : null;
-                if (perfil == null || !EstaEmpresaActivaEnFecha(perfil, fechaEfectiva, incluirVentanaDevKit: oferta.esProximaConsolaDevKit))
+                bool consolaRetirada = false;
+                if (oferta != null && !string.IsNullOrWhiteSpace(oferta.idConsolaObjetivo))
+                {
+                    DatosConsola cObj = ConsolasJuego.ObtenerConsolaGlobalPorId(oferta.idConsolaObjetivo, consolasJuego);
+                    if (cObj != null && cObj.EvaluarEstadoEnFecha(fechaEfectiva) == EstadoCicloConsola.Retirada)
+                    {
+                        consolaRetirada = true;
+                    }
+                }
+                if (perfil == null || consolaRetirada || !EstaEmpresaActivaEnFecha(perfil, fechaEfectiva, incluirVentanaDevKit: oferta.esProximaConsolaDevKit))
                 {
                     exclusividadDisponibles.RemoveAt(i);
                     huboCambios = true;
@@ -382,6 +420,9 @@ namespace GameStudioDeals.UI.Gameplay
             exclusividadFirmadas.Clear();
             conflictosAcumulados = 0;
             _ultimoPorcentajeHype = 0f;
+            _ultimaFechaRevisada = FechaCalendario.SinFecha;
+            _ultimoMesEvaluado = -1;
+            _ultimoAnoEvaluado = -1;
 
             AsegurarPerfilesInicializados();
             for (int i = 0; i < perfilesEmpresas.Count; i++)
@@ -392,6 +433,361 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             OnExclusividadesActualizadas?.Invoke();
+        }
+
+        public long ObtenerFansEstudioActuales()
+        {
+            ResolverReferencias();
+            return studioHudController != null ? Math.Max(0L, studioHudController.FansTotalesEstudio) : 0L;
+        }
+
+        private int ObtenerNotaUltimoJuegoEstudio()
+        {
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            var hist = vj?.HistorialResenas?.HistorialLanzamientos;
+            if (hist != null && hist.Count > 0)
+            {
+                return Mathf.Clamp(hist[hist.Count - 1].notaFinal, 0, 100);
+            }
+            return 0;
+        }
+
+        private bool TieneOfertaOContratoActivoConEmpresa(string nombreEmpresa)
+        {
+            if (string.IsNullOrWhiteSpace(nombreEmpresa)) return false;
+            string norm = EmpresasConsolas.NormalizarClave(nombreEmpresa);
+
+            for (int i = 0; i < exclusividadDisponibles.Count; i++)
+            {
+                if (exclusividadDisponibles[i] != null &&
+                    EmpresasConsolas.NormalizarClave(exclusividadDisponibles[i].nombreEmpresa) == norm)
+                {
+                    return true;
+                }
+            }
+            for (int i = 0; i < exclusividadFirmadas.Count; i++)
+            {
+                Empresas c = exclusividadFirmadas[i];
+                if (c != null &&
+                    c.estado == EstadoContratoExclusividad.AceptadoEnCartera &&
+                    EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == norm)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void AvanzarVigenciaOfertasPendientes()
+        {
+            if (exclusividadDisponibles == null || exclusividadDisponibles.Count == 0) return;
+            bool huboCambios = false;
+            for (int i = exclusividadDisponibles.Count - 1; i >= 0; i--)
+            {
+                Empresas of = exclusividadDisponibles[i];
+                if (of == null)
+                {
+                    exclusividadDisponibles.RemoveAt(i);
+                    huboCambios = true;
+                    continue;
+                }
+                if (of.mesesVigenciaRestantes > 0)
+                {
+                    of.mesesVigenciaRestantes--;
+                    if (of.mesesVigenciaRestantes <= 0)
+                    {
+                        exclusividadDisponibles.RemoveAt(i);
+                        huboCambios = true;
+                    }
+                }
+            }
+            if (huboCambios)
+            {
+                OnExclusividadesActualizadas?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Evalúa de forma orgánica y aleatoria (en cada cambio de mes) si alguna fabricante de consolas
+        /// contacta al estudio para enviarle una propuesta de exclusividad:
+        /// - Sigue ESTRICTAMENTE el requisito de fans permanentes del estudio:
+        ///   Segaia/Microbox >= 10K | Aleatorias >= 25K | Sonymax >= 50K | Ninvento >= 100K.
+        /// - Prioriza compañías cuya próxima consola está a <= 18 meses (DevKit / Título de Lanzamiento)
+        ///   para que puedan contactarnos meses antes de lanzar su consola y pedirnos un título de estreno.
+        /// - Retorna true si llegó una nueva oferta en este mes.
+        /// </summary>
+        public bool EvaluarContactoEspontaneoMensual(
+            FechaCalendario fecha,
+            long fansEstudioOverride = -1L,
+            float? tiradaAleatoriaOpcional = null)
+        {
+            ResolverReferencias();
+            AsegurarPerfilesInicializados();
+            SincronizarPerfilesConEmpresasConsolas();
+
+            if (exclusividadDisponibles.Count >= MaxOfertasPendientes)
+            {
+                return false;
+            }
+
+            long fansEstudio = fansEstudioOverride >= 0L ? fansEstudioOverride : ObtenerFansEstudioActuales();
+            if (fansEstudio < 10_000L)
+            {
+                return false;
+            }
+
+            List<(PerfilEmpresaExclusividad perfil, DatosConsola consola)> candidatasDevKit = new List<(PerfilEmpresaExclusividad, DatosConsola)>();
+            List<(PerfilEmpresaExclusividad perfil, DatosConsola consola)> candidatasVigentes = new List<(PerfilEmpresaExclusividad, DatosConsola)>();
+
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
+                if (perfil == null) continue;
+                if (perfil.mesesCooldown > 0) continue;
+                if (fansEstudio < perfil.fansMinimosEstudio) continue;
+                if (TieneOfertaOContratoActivoConEmpresa(perfil.nombreEmpresa)) continue;
+                if (empresasConsolas != null && !empresasConsolas.EstaEmpresaEnPartida(perfil.nombreEmpresa)) continue;
+
+                DatosConsola proxima = consolasJuego != null
+                    ? consolasJuego.ObtenerProximaConsolaDeEmpresa(perfil.nombreEmpresa, fecha)
+                    : null;
+                if (proxima != null)
+                {
+                    candidatasDevKit.Add((perfil, proxima));
+                }
+
+                DatosConsola vigente = consolasJuego != null
+                    ? consolasJuego.ObtenerConsolaPrincipalDeEmpresa(perfil.nombreEmpresa, fecha)
+                    : null;
+                if (vigente != null)
+                {
+                    candidatasVigentes.Add((perfil, vigente));
+                }
+            }
+
+            if (candidatasDevKit.Count == 0 && candidatasVigentes.Count == 0)
+            {
+                return false;
+            }
+
+            int notaUltimoJuego = ObtenerNotaUltimoJuegoEstudio();
+            float bonoPrestigioProb = notaUltimoJuego >= 85 ? 0.08f : (notaUltimoJuego >= 75 ? 0.04f : 0f);
+            float tirada = tiradaAleatoriaOpcional ?? UnityEngine.Random.value;
+
+            PerfilEmpresaExclusividad elegidaPerfil = null;
+            DatosConsola elegidaConsola = null;
+            bool esDevKit = false;
+
+            // 1. Prioridad natural para próximas consolas a <= 18 meses (ej. Microbox meses antes de su consola)
+            if (candidatasDevKit.Count > 0)
+            {
+                var cand = candidatasDevKit[UnityEngine.Random.Range(0, candidatasDevKit.Count)];
+                float probDevKit = Mathf.Clamp(
+                    ProbabilidadMensualContactoDevKit + bonoPrestigioProb + (cand.perfil.relacionActual * 0.001f),
+                    0.15f, 0.55f);
+
+                if (tirada < probDevKit)
+                {
+                    elegidaPerfil = cand.perfil;
+                    elegidaConsola = cand.consola;
+                    esDevKit = true;
+                }
+            }
+
+            // 2. Si no hubo contacto DevKit, evaluar contacto orgánico para consola vigente
+            if (elegidaPerfil == null && candidatasVigentes.Count > 0)
+            {
+                var cand = candidatasVigentes[UnityEngine.Random.Range(0, candidatasVigentes.Count)];
+                float probNormal = Mathf.Clamp(
+                    ProbabilidadMensualContactoNormal + bonoPrestigioProb + (cand.perfil.relacionActual * 0.001f),
+                    0.08f, 0.32f);
+
+                if (tirada < probNormal)
+                {
+                    elegidaPerfil = cand.perfil;
+                    elegidaConsola = cand.consola;
+                    esDevKit = false;
+                }
+            }
+
+            if (elegidaPerfil == null || elegidaConsola == null)
+            {
+                return false;
+            }
+
+            // Escala de oferta acorde a los fans reales del estudio y la nota de su último lanzamiento
+            Empresas nuevaOferta = ConstruirOfertaOrganica(elegidaPerfil, elegidaConsola, esDevKit, fansEstudio, notaUltimoJuego);
+            exclusividadDisponibles.Add(nuevaOferta);
+
+            Debug.Log($"[Exclusividad] ¡Contacto espontáneo ({fecha})! {nuevaOferta.nombreEmpresa} propone exclusividad para {nuevaOferta.ObtenerEtiquetaObjetivo()} (+${nuevaOferta.pagoExclusividadUSD:N0} USD, +{nuevaOferta.pntInvestigacion} PTS, {nuevaOferta.ObtenerResumenRequisitosTecnicos()}).");
+            OnNuevaOfertaRecibida?.Invoke(nuevaOferta);
+            OnExclusividadesActualizadas?.Invoke();
+            return true;
+        }
+
+        private Empresas ConstruirOfertaOrganica(
+            PerfilEmpresaExclusividad perfil,
+            DatosConsola consolaObjetivo,
+            bool esProximaDevKit,
+            long fansEstudio,
+            int notaUltimoJuego)
+        {
+            int minPuntos, maxPuntos, minAnos, maxAnos;
+            float minDinero, maxDinero;
+
+            if (fansEstudio >= 500_000L || (fansEstudio >= 250_000L && notaUltimoJuego >= 90))
+            {
+                minPuntos = 55; maxPuntos = 85;
+                minDinero = 12_000_000f; maxDinero = 40_000_000f;
+                minAnos = 2; maxAnos = 4;
+            }
+            else if (fansEstudio >= 100_000L)
+            {
+                minPuntos = 35; maxPuntos = 55;
+                minDinero = 3_000_000f; maxDinero = 12_000_000f;
+                minAnos = 2; maxAnos = 3;
+            }
+            else if (fansEstudio >= 25_000L)
+            {
+                minPuntos = 20; maxPuntos = 38;
+                minDinero = 800_000f; maxDinero = 3_500_000f;
+                minAnos = 1; maxAnos = 2;
+            }
+            else
+            {
+                // Estudio emergente (10K – 24.9K fans: Segaia / Microbox)
+                minPuntos = 15; maxPuntos = 28;
+                minDinero = 350_000f; maxDinero = 1_200_000f;
+                minAnos = 1; maxAnos = 2;
+            }
+
+            float multDevKit = esProximaDevKit ? 1.20f : 1.0f;
+            return ConstruirOfertaParaPerfil(
+                perfil, consolaObjetivo, esProximaDevKit,
+                minPuntos, maxPuntos,
+                minDinero * multDevKit, maxDinero * multDevKit,
+                minAnos, maxAnos,
+                FactorConfianza);
+        }
+
+        private Empresas ConstruirOfertaParaPerfil(
+            PerfilEmpresaExclusividad perfil,
+            DatosConsola consolaObjetivo,
+            bool esProximaDevKit,
+            int minPuntos,
+            int maxPuntos,
+            float minDinero,
+            float maxDinero,
+            int minAnos,
+            int maxAnos,
+            float factorConfianza)
+        {
+            float multRelacion = 1f + (Mathf.Clamp(perfil.relacionActual, 0, 100) / 100f);
+
+            int puntosBase = UnityEngine.Random.Range(minPuntos, maxPuntos + 1);
+            int puntosFinales = Mathf.Max(5, Mathf.RoundToInt(puntosBase * factorConfianza * multRelacion));
+
+            float dineroBase = UnityEngine.Random.Range(minDinero, maxDinero);
+            float dineroFinal = Mathf.Round((dineroBase * factorConfianza * multRelacion) / 10_000f) * 10_000f;
+
+            int duracion = (minAnos == 0 && maxAnos == 0)
+                ? 0
+                : UnityEngine.Random.Range(minAnos, maxAnos + 1);
+
+            ConsolasJuego.ObtenerRequisitosTecnicosPorEpoca(
+                consolaObjetivo,
+                perfil.exigeGraficosAltosO60FPS,
+                out ResolucionObjetivo resMin,
+                out RendimientoFPS fpsMin);
+
+            float bonoExposicionMkt = Mathf.Round(UnityEngine.Random.Range(
+                SistemaHype.BonoExposicionExclusividadMin,
+                SistemaHype.BonoExposicionExclusividadMax) * 100f) / 100f;
+
+            Empresas nuevaOferta = new Empresas(perfil.nombreEmpresa, puntosFinales, dineroFinal, duracion)
+            {
+                idConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.idConsola : "",
+                nombreConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.nombreConsola : perfil.nombreEmpresa,
+                esProximaConsolaDevKit = esProximaDevKit,
+                bonoExposicionMarketingPorcentaje = bonoExposicionMkt,
+                resolucionMinimaRequerida = resMin,
+                fpsMinimosRequeridos = fpsMin,
+                mesesVigenciaRestantes = MesesVigenciaOferta,
+                notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
+                incluyeMarketingGratis = true,
+                exigeGraficosAltosO60FPS = perfil.exigeGraficosAltosO60FPS,
+                estado = EstadoContratoExclusividad.OfertaPendiente,
+                nombreJuegoVinculado = ""
+            };
+
+            // 60% de probabilidad de encargo específico (o 80% en DevKit de lanzamiento, donde piden el juego que quieren)
+            float probEncargo = esProximaDevKit ? 0.80f : ProbabilidadEncargoEspecifico;
+            if (UnityEngine.Random.value < probEncargo)
+            {
+                if (perfil.generosPreferidos != null && perfil.generosPreferidos.Count > 0)
+                {
+                    nuevaOferta.idGeneroRequerido = perfil.generosPreferidos[UnityEngine.Random.Range(0, perfil.generosPreferidos.Count)];
+                }
+                if (perfil.tematicasPreferidas != null && perfil.tematicasPreferidas.Count > 0)
+                {
+                    nuevaOferta.idTematicaRequerida = perfil.tematicasPreferidas[UnityEngine.Random.Range(0, perfil.tematicasPreferidas.Count)];
+                }
+            }
+
+            float factorBono = UnityEngine.Random.Range(0.30f, 0.50f);
+            nuevaOferta.bonoExitoUSD = Mathf.Max(10_000f, Mathf.Round((dineroFinal * factorBono) / 10_000f) * 10_000f);
+            nuevaOferta.bonoExitoPTS = UnityEngine.Random.Range(10, 31);
+
+            return nuevaOferta;
+        }
+
+        /// <summary>
+        /// Devuelve el siguiente umbral de fans permanentes necesario para desbloquear nuevas compañías
+        /// (0 si el estudio ya supera el máximo de 100,000 fans).
+        /// </summary>
+        public static long ObtenerProximoUmbralFans(long fansEstudioActuales, out string descripcionEmpresas)
+        {
+            if (fansEstudioActuales < 10_000L)
+            {
+                descripcionEmpresas = "Segaia / Microbox";
+                return 10_000L;
+            }
+            if (fansEstudioActuales < 25_000L)
+            {
+                descripcionEmpresas = "Empresas aleatorias de la partida";
+                return 25_000L;
+            }
+            if (fansEstudioActuales < 50_000L)
+            {
+                descripcionEmpresas = "Sonymax";
+                return 50_000L;
+            }
+            if (fansEstudioActuales < 100_000L)
+            {
+                descripcionEmpresas = "Ninvento";
+                return 100_000L;
+            }
+            descripcionEmpresas = "Todas las fabricantes";
+            return 0L;
+        }
+
+        public List<string> ObtenerNombresEmpresasElegiblesActualmente()
+        {
+            ResolverReferencias();
+            AsegurarPerfilesInicializados();
+            List<string> nombres = new List<string>();
+            long fansEstudio = ObtenerFansEstudioActuales();
+            FechaCalendario fecha = ObtenerFechaActualJuego();
+
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                var p = perfilesEmpresas[i];
+                if (p == null) continue;
+                if (fansEstudio < p.fansMinimosEstudio) continue;
+                if (!EstaEmpresaActivaEnFecha(p, fecha, incluirVentanaDevKit: true)) continue;
+                nombres.Add(p.nombreEmpresa);
+            }
+            return nombres;
         }
 
         /// <summary>
@@ -606,69 +1002,14 @@ namespace GameStudioDeals.UI.Gameplay
             for (int i = 0; i < cantidadOfertas; i++)
             {
                 PerfilEmpresaExclusividad perfil = perfilesElegibles[i];
-                float multRelacion = 1f + (Mathf.Clamp(perfil.relacionActual, 0, 100) / 100f);
-
-                int puntosBase = UnityEngine.Random.Range(minPuntos, maxPuntos + 1);
-                int puntosFinales = Mathf.Max(5, Mathf.RoundToInt(puntosBase * factorConfianza * multRelacion));
-
-                float dineroBase = UnityEngine.Random.Range(minDinero, maxDinero);
-                // Redondear a múltiplos de $10,000 USD para cifras limpias en UI
-                float dineroFinal = Mathf.Round((dineroBase * factorConfianza * multRelacion) / 10_000f) * 10_000f;
-
-                int duracion = (minAnos == 0 && maxAnos == 0)
-                    ? 0
-                    : UnityEngine.Random.Range(minAnos, maxAnos + 1);
-
-                // Seleccionar consola específica objetivo (vigente más reciente o próxima a <= 18 meses DevKit)
                 bool esProximaDevKit = false;
                 DatosConsola consolaObjetivo = consolasJuego != null
                     ? consolasJuego.SeleccionarConsolaObjetivoParaExclusividad(perfil.nombreEmpresa, fechaEfectiva, out esProximaDevKit)
                     : null;
 
-                ConsolasJuego.ObtenerRequisitosTecnicosPorEpoca(
-                    consolaObjetivo,
-                    perfil.exigeGraficosAltosO60FPS,
-                    out ResolucionObjetivo resMin,
-                    out RendimientoFPS fpsMin);
-
-                float bonoExposicionMkt = Mathf.Round(UnityEngine.Random.Range(
-                    SistemaHype.BonoExposicionExclusividadMin,
-                    SistemaHype.BonoExposicionExclusividadMax) * 100f) / 100f;
-
-                Empresas nuevaOferta = new Empresas(perfil.nombreEmpresa, puntosFinales, dineroFinal, duracion)
-                {
-                    idConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.idConsola : "",
-                    nombreConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.nombreConsola : perfil.nombreEmpresa,
-                    esProximaConsolaDevKit = esProximaDevKit,
-                    bonoExposicionMarketingPorcentaje = bonoExposicionMkt,
-                    resolucionMinimaRequerida = resMin,
-                    fpsMinimosRequeridos = fpsMin,
-                    notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
-                    incluyeMarketingGratis = true,
-                    exigeGraficosAltosO60FPS = perfil.exigeGraficosAltosO60FPS,
-                    estado = EstadoContratoExclusividad.OfertaPendiente,
-                    nombreJuegoVinculado = ""
-                };
-
-                // 60% de probabilidad de encargo específico (género + temática preferida de esa compañía)
-                if (UnityEngine.Random.value < ProbabilidadEncargoEspecifico)
-                {
-                    if (perfil.generosPreferidos != null && perfil.generosPreferidos.Count > 0)
-                    {
-                        nuevaOferta.idGeneroRequerido = perfil.generosPreferidos[UnityEngine.Random.Range(0, perfil.generosPreferidos.Count)];
-                    }
-
-                    if (perfil.tematicasPreferidas != null && perfil.tematicasPreferidas.Count > 0)
-                    {
-                        nuevaOferta.idTematicaRequerida = perfil.tematicasPreferidas[UnityEngine.Random.Range(0, perfil.tematicasPreferidas.Count)];
-                    }
-                }
-
-                // Bono de éxito (30%–50% del pago base redondeado a múltiplos de $10,000 USD y 10–30 PTS)
-                float factorBono = UnityEngine.Random.Range(0.30f, 0.50f);
-                nuevaOferta.bonoExitoUSD = Mathf.Max(10_000f, Mathf.Round((dineroFinal * factorBono) / 10_000f) * 10_000f);
-                nuevaOferta.bonoExitoPTS = UnityEngine.Random.Range(10, 31);
-
+                Empresas nuevaOferta = ConstruirOfertaParaPerfil(
+                    perfil, consolaObjetivo, esProximaDevKit,
+                    minPuntos, maxPuntos, minDinero, maxDinero, minAnos, maxAnos, factorConfianza);
                 exclusividadDisponibles.Add(nuevaOferta);
             }
 
@@ -1047,16 +1388,6 @@ namespace GameStudioDeals.UI.Gameplay
             OnExclusividadesActualizadas?.Invoke();
             return true;
         }
-
-        // Botones de prueba rápida en el Inspector (clic derecho en el componente)
-        [ContextMenu("Probar Hype 55% (5.5M fans)")]
-        private void ProbarHype55() => GenerarOfertasPorHype(5_500_000L);
-
-        [ContextMenu("Probar Hype 75% (7.5M fans)")]
-        private void ProbarHype75() => GenerarOfertasPorHype(7_500_000L);
-
-        [ContextMenu("Probar Hype 95% (9.5M fans)")]
-        private void ProbarHype95() => GenerarOfertasPorHype(9_500_000L);
     }
 
     // Contratos / ofertas de exclusividad con plataformas
@@ -1079,6 +1410,7 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Encargo y Metas de Contrato")]
         public string idGeneroRequerido = "";
         public string idTematicaRequerida = "";
+        public int mesesVigenciaRestantes = Exclusividad.MesesVigenciaOferta;
         public int notaMetaBono = 75;
         public float bonoExitoUSD = 0f;
         public int bonoExitoPTS = 0;
