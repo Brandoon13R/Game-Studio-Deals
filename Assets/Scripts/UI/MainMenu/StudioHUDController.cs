@@ -111,6 +111,12 @@ namespace GameStudioDeals.UI.MainMenu
                 gestorExcl.ReiniciarParaNuevaPartida();
             }
 
+            GotyJuego gestorGoty = FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
+            if (gestorGoty != null)
+            {
+                gestorGoty.ReiniciarParaNuevaPartida();
+            }
+
             _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
             _currentMoneyMxn = StartingMoneyMxn;
@@ -209,6 +215,24 @@ namespace GameStudioDeals.UI.MainMenu
                     catch (Exception ex)
                     {
                         Debug.LogWarning($"[StudioHUDController] No se pudo restaurar historial de reseñas: {ex.Message}");
+                    }
+                }
+            }
+
+            GotyJuego gotyCargado = FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
+            if (gotyCargado != null)
+            {
+                gotyCargado.ReiniciarParaNuevaPartida();
+                if (!string.IsNullOrWhiteSpace(slot.datosGotyJson))
+                {
+                    try
+                    {
+                        DatosPersistenciaGoty datosGoty = JsonUtility.FromJson<DatosPersistenciaGoty>(slot.datosGotyJson);
+                        gotyCargado.HistorialTrofeos.ImportarDatos(datosGoty);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[StudioHUDController] No se pudo restaurar trofeos GOTY: {ex.Message}");
                     }
                 }
             }

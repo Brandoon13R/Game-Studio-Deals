@@ -940,6 +940,11 @@ namespace GameStudioDeals.UI.Gameplay
                 ? JsonUtility.ToJson(vj.HistorialResenas.ExportarDatos())
                 : "";
 
+            GotyJuego goty = FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
+            string gotyJson = goty != null
+                ? JsonUtility.ToJson(goty.HistorialTrofeos.ExportarDatos())
+                : "";
+
             return new SaveSlotData
             {
                 slotId = slotId,
@@ -957,7 +962,8 @@ namespace GameStudioDeals.UI.Gameplay
                 lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
                 idsEmpresasConsolas = empresasPartida,
                 idsDesbloqueados = RecopilarTodosLosDesbloqueosActuales(),
-                datosResenasJson = resenasJson
+                datosResenasJson = resenasJson,
+                datosGotyJson = gotyJson
             };
         }
 

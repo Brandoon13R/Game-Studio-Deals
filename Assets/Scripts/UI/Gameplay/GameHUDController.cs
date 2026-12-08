@@ -156,6 +156,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<Exclusividad>();
             }
+            if (FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<GotyJuego>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

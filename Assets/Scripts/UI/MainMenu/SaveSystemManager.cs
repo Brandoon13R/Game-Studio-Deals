@@ -24,6 +24,7 @@ namespace GameStudioDeals.UI.MainMenu
         public List<string> idsEmpresasConsolas = new List<string>();
         public List<string> idsDesbloqueados = new List<string>();
         public string datosResenasJson = "";
+        public string datosGotyJson = "";
     }
 
     /// <summary>
