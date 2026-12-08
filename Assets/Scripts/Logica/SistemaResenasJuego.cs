@@ -392,6 +392,25 @@ namespace GameStudioDeals.UI.Gameplay
             // 5. PlayerVoice: Hype vs. Calidad entregada, Escala y Modelo de Venta / Monetización
             float enfoquePlayerVoice = EvaluarEnfoquePlayerVoice(proy, calidadGeneral, ano);
 
+            // --- Contexto y banderas situacionales para el Generador de Comentarios ---
+            ContextoProyectoComentario ctxComentario = new ContextoProyectoComentario
+            {
+                nombreJuego = proy.nombreVideojuego,
+                genero = proy.nombreGenero,
+                tematica = proy.nombreTematica,
+                nombreConsolaPrincipal = ObtenerNombreConsolaPrincipal(proy, p.consolasJuego, out bool esUltimoTituloConsola)
+            };
+            BanderasSituacionalesResena banderasBase = new BanderasSituacionalesResena
+            {
+                tieneFatiga = fatigaGlobal > 0,
+                tieneSobrecargaZonaRoja = sobrecarga.zona == ZonaSobrecargaMecanicas.Roja,
+                muchosBugs = bugs >= 8,
+                sinergiaAlta = proy.sinergiaTematicaGenero.nivel == NivelSinergia.Excelente,
+                hypeAltoNotaBaja = false,
+                esUltimoTituloConsola = esUltimoTituloConsola
+            };
+            float hypeProyecto = Mathf.Clamp(proy.porcentajeHypeProyecto, 0f, 100f);
+
             // --- Generación de las 5 calificaciones (50% General + 50% Enfoque + ±3 aleatorio - Fatiga Global) ---
             System.Random rng = p.semillaAleatoriaOpcional.HasValue
                 ? new System.Random(p.semillaAleatoriaOpcional.Value)
@@ -399,11 +418,11 @@ namespace GameStudioDeals.UI.Gameplay
 
             List<ResenaIndividual> resenas = new List<ResenaIndividual>(5)
             {
-                ConstruirResena(EmpresaResena.PixelCritics, "PixelCritics", "Crítica General Equilibrada", calidadGeneral, enfoquePixelCritics, fatigaGlobal, rng),
-                ConstruirResena(EmpresaResena.ArcadePulse,  "ArcadePulse",  "Mecánicas, Mundo y Diseño",   calidadGeneral, enfoqueArcadePulse,  fatigaGlobal, rng),
-                ConstruirResena(EmpresaResena.LoreMaster,   "LoreMaster",   "Historia, Doblaje y Audio",   calidadGeneral, enfoqueLoreMaster,   fatigaGlobal, rng),
-                ConstruirResena(EmpresaResena.TechForge,    "TechForge",    "Tecnología, Gráficos y QA",   calidadGeneral, enfoqueTechForge,    fatigaGlobal, rng),
-                ConstruirResena(EmpresaResena.PlayerVoice,  "PlayerVoice",  "Comunidad, Hype y Valor",     calidadGeneral, enfoquePlayerVoice,  fatigaGlobal, rng)
+                ConstruirResena(EmpresaResena.PixelCritics, "PixelCritics", "Crítica General Equilibrada", calidadGeneral, enfoquePixelCritics, fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
+                ConstruirResena(EmpresaResena.ArcadePulse,  "ArcadePulse",  "Mecánicas, Mundo y Diseño",   calidadGeneral, enfoqueArcadePulse,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
+                ConstruirResena(EmpresaResena.LoreMaster,   "LoreMaster",   "Historia, Doblaje y Audio",   calidadGeneral, enfoqueLoreMaster,   fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
+                ConstruirResena(EmpresaResena.TechForge,    "TechForge",    "Tecnología, Gráficos y QA",   calidadGeneral, enfoqueTechForge,    fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
+                ConstruirResena(EmpresaResena.PlayerVoice,  "PlayerVoice",  "Comunidad, Hype y Valor",     calidadGeneral, enfoquePlayerVoice,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto)
             };
 
             // Nota Final = Promedio exacto de las 5 calificaciones, redondeado a entero (0–100)
@@ -539,7 +558,10 @@ namespace GameStudioDeals.UI.Gameplay
             float calidadGeneral,
             float puntajeEnfoqueBruto,
             int fatigaGlobal,
-            System.Random rng)
+            System.Random rng,
+            ContextoProyectoComentario ctxComentario,
+            BanderasSituacionalesResena banderas,
+            float hypeProyecto)
         {
             float enfoqueClamped = Mathf.Clamp(puntajeEnfoqueBruto, 0f, 100f);
             int variacion = rng != null ? rng.Next(-3, 4) : UnityEngine.Random.Range(-3, 4);
@@ -558,53 +580,51 @@ namespace GameStudioDeals.UI.Gameplay
                 variacionAleatoria = variacion,
                 penalizacionFatigaAplicada = fatigaGlobal,
                 calificacionFinal = nota,
-                comentario = GenerarComentarioBrevePlaceholder(empresa, nota)
+                comentario = GeneradorComentariosResena.Generar(
+                    empresa,
+                    nota,
+                    ctxComentario,
+                    ConAjusteHype(banderas, hypeProyecto, nota),
+                    rng)
             };
         }
 
-        private static string GenerarComentarioBrevePlaceholder(EmpresaResena empresa, int nota)
+        private static BanderasSituacionalesResena ConAjusteHype(BanderasSituacionalesResena b, float hype, int nota)
         {
-            if (nota >= 90)
+            b.hypeAltoNotaBaja = hype >= 70f && nota <= 70;
+            return b;
+        }
+
+        private static string ObtenerNombreConsolaPrincipal(
+            VideoJuegos.DatosProyectoVideojuego proy,
+            ConsolasJuego consolasJuego,
+            out bool esUltimoTitulo)
+        {
+            esUltimoTitulo = false;
+            if (proy == null) return "";
+
+            if (proy.resultadosConsolasAlLanzar != null)
             {
-                return empresa switch
+                for (int i = 0; i < proy.resultadosConsolasAlLanzar.Count; i++)
                 {
-                    EmpresaResena.PixelCritics => "Un referente sobresaliente en todos los frentes.",
-                    EmpresaResena.ArcadePulse  => "Jugabilidad adictiva y diseño de mundo ejemplar.",
-                    EmpresaResena.LoreMaster   => "Narrativa y dirección sonora memorables.",
-                    EmpresaResena.TechForge    => "Portento técnico impecable y sin tropiezos.",
-                    _                          => "Superó con creces todas las expectativas de la comunidad."
-                };
+                    if (proy.resultadosConsolasAlLanzar[i].ultimoTituloConsola)
+                    {
+                        esUltimoTitulo = true;
+                        return proy.resultadosConsolasAlLanzar[i].nombreConsola;
+                    }
+                }
             }
-            if (nota >= 75)
+
+            if (proy.lanzamiento != null && proy.lanzamiento.idsConsolasSeleccionadas != null)
             {
-                return empresa switch
+                for (int i = 0; i < proy.lanzamiento.idsConsolasSeleccionadas.Count; i++)
                 {
-                    EmpresaResena.PixelCritics => "Propuesta muy sólida y bien ejecutada.",
-                    EmpresaResena.ArcadePulse  => "Mecánicas divertidas con buen ritmo de progresión.",
-                    EmpresaResena.LoreMaster   => "Buena ambientación y acabado audiovisual cuidado.",
-                    EmpresaResena.TechForge    => "Rendimiento estable y apartado técnico competente.",
-                    _                          => "Los jugadores recomiendan la compra sin dudarlo."
-                };
+                    DatosConsola c = ConsolasJuego.ObtenerConsolaGlobalPorId(proy.lanzamiento.idsConsolasSeleccionadas[i], consolasJuego);
+                    if (c != null) return c.nombreConsola;
+                }
             }
-            if (nota >= 60)
-            {
-                return empresa switch
-                {
-                    EmpresaResena.PixelCritics => "Entretenido, pero con margen claro de mejora.",
-                    EmpresaResena.ArcadePulse  => "Cumple en lo básico, aunque le falta chispa.",
-                    EmpresaResena.LoreMaster   => "Correcto en historia y audio, sin brillar demasiado.",
-                    EmpresaResena.TechForge    => "Algunos detalles técnicos y pulido mejorable.",
-                    _                          => "Opiniones divididas entre los compradores."
-                };
-            }
-            return empresa switch
-            {
-                EmpresaResena.PixelCritics => "Un tropiezo evidente que necesita más trabajo.",
-                EmpresaResena.ArcadePulse  => "Sistemas desarticulados y falta de enfoque jugable.",
-                EmpresaResena.LoreMaster   => "Apartado narrativo y sonoro muy por debajo del nivel.",
-                EmpresaResena.TechForge    => "Lastrado por errores y falta de optimización.",
-                _                          => "Fuerte decepción entre quienes esperaban el estreno."
-            };
+
+            return "";
         }
 
         private static PesosGeneroResena ObtenerPesosPorGenero(string idGenero, PerfilReglasProduccion perfil)

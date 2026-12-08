@@ -428,7 +428,7 @@ namespace GameStudioDeals.UI.Gameplay
             pRt.anchorMin = new Vector2(0.5f, 0.5f);
             pRt.anchorMax = new Vector2(0.5f, 0.5f);
             pRt.pivot = new Vector2(0.5f, 0.5f);
-            pRt.sizeDelta = new Vector2(960f, 640f);
+            pRt.sizeDelta = new Vector2(1040f, 780f);
             pRt.anchoredPosition = Vector2.zero;
             _panelPrincipalImage = panel.GetComponent<Image>();
 
@@ -545,8 +545,8 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject card = new GameObject($"ResenaCard_{idx + 1}", typeof(RectTransform), typeof(Image), typeof(CanvasGroup), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             card.transform.SetParent(parent, false);
             LayoutElement le = card.GetComponent<LayoutElement>();
-            le.preferredHeight = 68f;
-            le.minHeight = 68f;
+            le.preferredHeight = 84f;
+            le.minHeight = 84f;
 
             HorizontalLayoutGroup hlg = card.GetComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(0, 14, 0, 0);
@@ -587,9 +587,16 @@ namespace GameStudioDeals.UI.Gameplay
             TextMeshProUGUI enfTxt = CrearTexto(filaTop.transform, "Enfoque", "Enfoque", 11.5f, FontStyles.Italic, TextAlignmentOptions.MidlineLeft);
             enfTxt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            TextMeshProUGUI comTxt = CrearTexto(textos.transform, "Comentario", "", 12f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-            comTxt.overflowMode = TextOverflowModes.Ellipsis;
-            comTxt.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+            TextMeshProUGUI comTxt = CrearTexto(textos.transform, "Comentario", "", 12f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            comTxt.textWrappingMode = TextWrappingModes.Normal;
+            comTxt.overflowMode = TextOverflowModes.Overflow;
+            comTxt.enableAutoSizing = true;
+            comTxt.fontSizeMin = 10f;
+            comTxt.fontSizeMax = 12.5f;
+            LayoutElement comLe = comTxt.gameObject.AddComponent<LayoutElement>();
+            comLe.preferredHeight = 38f;
+            comLe.minHeight = 34f;
+            comLe.flexibleHeight = 1f;
 
             GameObject badgeNota = new GameObject("BadgeNota", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             badgeNota.transform.SetParent(card.transform, false);
