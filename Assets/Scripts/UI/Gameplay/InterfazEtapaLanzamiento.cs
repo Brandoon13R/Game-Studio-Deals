@@ -405,19 +405,21 @@ namespace GameStudioDeals.UI.Gameplay
             if (l == null || logicaVideoJuegos == null || consolasJuego == null) return;
 
             FechaCalendario fecha = logicaVideoJuegos.FechaActualJuego;
-            DatosConsola consola = consolasJuego.ObtenerConsolaPorId(idConsola);
-            if (consola == null || !consolasJuego.EstaConsolaAbiertaParaLanzamiento(idConsola, fecha))
+            if (!LanzamientosJuegos.EstaConsolaAbiertaOConDevKit(idConsola, consolasJuego, fecha, exclusividadManager, out DatosConsola consola, out _))
             {
                 _mensajeFeedback = "Esta consola ya cerró para nuevos lanzamientos o aún no ha salido al mercado.";
                 RefrescarDatosYVisual();
                 return;
             }
 
-            if (LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string emp))
+            if (LanzamientosJuegos.ObtenerContratoExclusivoActivo(exclusividadManager, out Empresas contratoActivo))
             {
-                if (!consola.PerteneceAEmpresa(emp))
+                bool cumpleContrato = !string.IsNullOrWhiteSpace(contratoActivo.idConsolaObjetivo)
+                    ? consola.CoincideId(contratoActivo.idConsolaObjetivo)
+                    : consola.PerteneceAEmpresa(contratoActivo.nombreEmpresa);
+                if (!cumpleContrato)
                 {
-                    _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en consolas de {emp}.";
+                    _mensajeFeedback = $"Contrato de exclusividad activo para {contratoActivo.ObtenerEtiquetaObjetivo()}: solo puedes lanzar en esa consola.";
                     RefrescarDatosYVisual();
                     return;
                 }
@@ -756,9 +758,24 @@ namespace GameStudioDeals.UI.Gameplay
                 ? consolasJuego.ObtenerConsolasDisponiblesParaLanzamiento(fecha)
                 : new List<DatosConsola>();
 
+            HashSet<string> idsAgregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < consolasActivas.Count; i++)
             {
                 entradas.Add(new EntradaPlataformaUI { esConsola = true, consola = consolasActivas[i] });
+                idsAgregados.Add(consolasActivas[i].idConsola);
+            }
+
+            // Habilitar anticipadamente consolas futuras cubiertas por contratos DevKit / Título de Lanzamiento
+            if (exclusividadManager != null)
+            {
+                List<DatosConsola> consolasDevKit = exclusividadManager.ObtenerConsolasDevKitHabilitadas(consolasJuego, fecha);
+                for (int i = 0; i < consolasDevKit.Count; i++)
+                {
+                    if (idsAgregados.Add(consolasDevKit[i].idConsola))
+                    {
+                        entradas.Add(new EntradaPlataformaUI { esConsola = true, consola = consolasDevKit[i] });
+                    }
+                }
             }
 
             if (ano >= 2008)
@@ -806,8 +823,8 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            bool tieneExcl = LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string empExcl);
-            string normExcl = EmpresasConsolas.NormalizarClave(empExcl);
+            bool tieneExcl = LanzamientosJuegos.ObtenerContratoExclusivoActivo(exclusividadManager, out Empresas contratoExcl);
+            string empExcl = tieneExcl ? contratoExcl.nombreEmpresa : "";
 
             for (int i = 0; i < entradas.Count && i < _switchesPlataformasDinamicos.Count; i++)
             {
@@ -817,11 +834,22 @@ namespace GameStudioDeals.UI.Gameplay
                 if (e.esConsola && e.consola != null)
                 {
                     DatosConsola c = e.consola;
-                    bool proximaASalir = LanzamientosJuegos.EstaProximaASalirDelMercado(c, fecha);
-                    bool finDeCiclo = c.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.FinDeCicloProximo;
-                    sw.titulo.text = c.nombreConsola;
-                    sw.meta.text = $"{c.nombreEmpresa} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
-                    if (proximaASalir)
+                    bool esDevKit = exclusividadManager != null && exclusividadManager.TieneDevKitActivoParaConsola(c.idConsola, out _);
+                    bool proximaASalir = !esDevKit && LanzamientosJuegos.EstaProximaASalirDelMercado(c, fecha);
+                    bool finDeCiclo = !esDevKit && c.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.FinDeCicloProximo;
+                    long baseActiva = c.CalcularBaseInstaladaActiva(fecha, incluirProyeccionDevKit: esDevKit);
+                    string baseCorto = SistemaHype.FormatearFansCorto(baseActiva);
+
+                    sw.titulo.text = esDevKit ? $"{c.nombreConsola}  •  {DatosConsola.EtiquetaDevKitLanzamiento}" : c.nombreConsola;
+                    sw.meta.text = esDevKit
+                        ? $"{c.nombreEmpresa} • Estreno: {c.ObtenerTextoLanzamiento()} • Base est.: {baseCorto}"
+                        : $"{c.nombreEmpresa} • Base: {baseCorto} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
+
+                    if (esDevKit)
+                    {
+                        sw.descripcion.text = $"{DatosConsola.EtiquetaDevKitLanzamiento} • Acceso anticipado por exclusividad (sin licencia).";
+                    }
+                    else if (proximaASalir)
                     {
                         sw.descripcion.text = finDeCiclo
                             ? $"Fin de ciclo (-30%) • Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}"
@@ -833,10 +861,13 @@ namespace GameStudioDeals.UI.Gameplay
                     }
                     else
                     {
-                        sw.descripcion.text = $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
+                        sw.descripcion.text = $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Base activa: {baseCorto}";
                     }
 
-                    bool esDeExclusiva = tieneExcl && c.PerteneceAEmpresa(empExcl);
+                    bool esDeExclusiva = tieneExcl &&
+                        (!string.IsNullOrWhiteSpace(contratoExcl.idConsolaObjetivo)
+                            ? c.CoincideId(contratoExcl.idConsolaObjetivo)
+                            : c.PerteneceAEmpresa(empExcl));
 
                     if (tieneExcl)
                     {
@@ -844,7 +875,7 @@ namespace GameStudioDeals.UI.Gameplay
                         sw.activo = esDeExclusiva && l.EstaConsolaSeleccionada(c.idConsola);
                         sw.boton.interactable = esDeExclusiva;
                         sw.txtBoton.text = esDeExclusiva
-                            ? (sw.activo ? $"EXCLUSIVA ({empExcl.ToUpperInvariant()})" : "DESACTIVADO")
+                            ? (esDevKit ? "DEVKIT ACTIVO" : (sw.activo ? $"EXCLUSIVA ({empExcl.ToUpperInvariant()})" : "DESACTIVADO"))
                             : "BLOQUEADA POR EXCLUSIVIDAD";
                     }
                     else
@@ -1019,11 +1050,14 @@ namespace GameStudioDeals.UI.Gameplay
             ReconstruirYActualizarPestana3(l, ano, logicaVideoJuegos.FechaActualJuego);
 
             // Footer
+            DesgloseHypeProyecto dh = logicaVideoJuegos.DesgloseHypeActual;
             int hypePct = Mathf.RoundToInt(logicaVideoJuegos.PorcentajeHypeActual);
-            string fansCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.FansEsperandoActuales);
-            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({fansCorto} fans)";
+            string interesadosCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.UsuariosInteresadosActuales);
+            string techoCorto = SistemaHype.FormatearFansCorto(dh.techoUsuariosInteresados);
+            string origenTecho = dh.usaTechoPorBaseInstalada ? "15% base consolas" : $"escala {datos.siglaEscalaProduccion}";
+            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({interesadosCorto}/{techoCorto})";
             _resumenDesgloseText.text =
-                $"Producción: +${(datos.costoTotalEstimadoUSD - datos.costoLanzamientoUSD):N0} | Lanzamiento (Mkt/Plat/Ed.): +${datos.costoLanzamientoUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
+                $"Techo Hype ({origenTecho}) | Lanzamiento: +${datos.costoLanzamientoUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
 
             bool puedeIniciar = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
             if (_btnIniciarDesarrollo != null) _btnIniciarDesarrollo.interactable = puedeIniciar;

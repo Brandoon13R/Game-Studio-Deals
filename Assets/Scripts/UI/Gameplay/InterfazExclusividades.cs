@@ -281,9 +281,20 @@ namespace GameStudioDeals.UI.Gameplay
             _cicloSimulacionHype++;
 
             int anoActual = logicaExclusividad.ObtenerAnoActualJuego();
-            logicaExclusividad.GenerarOfertasPorHype(fansPrueba, notaUltimoJuego: 80, anoActual: anoActual);
+            StudioHUDController hud = FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+            long fansEstudio = hud != null ? hud.FansTotalesEstudio : 0L;
+
+            logicaExclusividad.GenerarOfertasPorHype(fansPrueba, notaUltimoJuego: 80, anoActual: anoActual, fansEstudioOverride: fansEstudio);
             float hypePct = logicaExclusividad.AyudaHype(fansPrueba);
-            ActualizarMensajeEstado($"Nuevas ofertas recibidas ({anoActual}) con {hypePct:0}% de Hype ({fansPrueba:N0} fans).");
+
+            if (logicaExclusividad.ExclusividadDisponibles.Count == 0 && fansEstudio < 10_000L)
+            {
+                ActualizarMensajeEstado($"Sin ofertas ({anoActual}): necesitas al menos 10,000 fans permanentes del estudio (actual: {fansEstudio:N0}).");
+            }
+            else
+            {
+                ActualizarMensajeEstado($"Ofertas actualizadas ({anoActual}) • Fans Estudio: {fansEstudio:N0} • Hype: {hypePct:0}% ({logicaExclusividad.ExclusividadDisponibles.Count} ofertas).");
+            }
         }
 
         private void OnAceptarOfertaClicked(int indiceOferta)
@@ -1000,7 +1011,13 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     Empresas datos = ofrecidas[i];
                     card.root.SetActive(true);
-                    card.nombreEmpresaText.text = datos.nombreEmpresa;
+                    int bonoExpoPct = Mathf.RoundToInt(datos.bonoExposicionMarketingPorcentaje * 100f);
+                    card.etiquetaEstado.text = datos.esProximaConsolaDevKit
+                        ? "DEVKIT / TÍTULO DE LANZAMIENTO"
+                        : $"OFERTA • +{bonoExpoPct}% EXPO • {datos.ObtenerResumenRequisitosTecnicos()}";
+                    card.nombreEmpresaText.text = !string.IsNullOrWhiteSpace(datos.nombreConsolaObjetivo)
+                        ? $"{datos.nombreEmpresa} — {datos.nombreConsolaObjetivo}"
+                        : datos.nombreEmpresa;
                     card.duracionText.text = $"Plazo: {datos.ObtenerTextoDuracion()}";
                     card.dineroText.text = $"<size=10>PAGO OFRECIDO</size>\n<b>${datos.pagoExclusividadUSD:N0} USD</b>";
                     card.puntosText.text = $"<size=10>INVESTIGACIÓN</size>\n<b>+{datos.pntInvestigacion} PTS</b>";
@@ -1040,7 +1057,13 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     Empresas datos = firmadas[i];
                     card.root.SetActive(true);
-                    card.nombreEmpresaText.text = datos.nombreEmpresa;
+                    int bonoExpoPct = Mathf.RoundToInt(datos.bonoExposicionMarketingPorcentaje * 100f);
+                    card.etiquetaEstado.text = datos.esProximaConsolaDevKit
+                        ? "DEVKIT ACTIVO • TÍTULO DE LANZAMIENTO"
+                        : $"CONTRATO ACTIVO • +{bonoExpoPct}% EXPO • {datos.ObtenerResumenRequisitosTecnicos()}";
+                    card.nombreEmpresaText.text = !string.IsNullOrWhiteSpace(datos.nombreConsolaObjetivo)
+                        ? $"{datos.nombreEmpresa} — {datos.nombreConsolaObjetivo}"
+                        : datos.nombreEmpresa;
                     card.duracionText.text = $"Plazo: {datos.ObtenerTextoDuracion()}";
                     card.dineroText.text = $"<size=10>PAGO RECIBIDO</size>\n<b>${datos.pagoExclusividadUSD:N0} USD</b>";
                     card.puntosText.text = $"<size=10>INVESTIGACIÓN</size>\n<b>+{datos.pntInvestigacion} PTS</b>";

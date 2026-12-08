@@ -73,6 +73,7 @@ namespace GameStudioDeals.UI.Gameplay
         public string nichoPersonalidad;
         public int umbralMinimoNota = 75;
         public float umbralMinimoHype = 55f;
+        public long fansMinimosEstudio = 25_000L;
         public List<string> generosPreferidos = new List<string>();
         public List<string> tematicasPreferidas = new List<string>();
         public bool exigeGraficosAltosO60FPS = false;
@@ -99,7 +100,8 @@ namespace GameStudioDeals.UI.Gameplay
             float umbralMinimoHype,
             IEnumerable<string> generosPreferidos,
             IEnumerable<string> tematicasPreferidas,
-            bool exigeGraficosAltosO60FPS = false)
+            bool exigeGraficosAltosO60FPS = false,
+            long fansMinimosEstudio = 25_000L)
         {
             this.idEmpresa = idEmpresa;
             this.nombreEmpresa = nombreEmpresa;
@@ -107,6 +109,7 @@ namespace GameStudioDeals.UI.Gameplay
             this.nichoPersonalidad = nichoPersonalidad;
             this.umbralMinimoNota = umbralMinimoNota;
             this.umbralMinimoHype = umbralMinimoHype;
+            this.fansMinimosEstudio = Math.Max(0L, fansMinimosEstudio);
             this.generosPreferidos = generosPreferidos != null ? new List<string>(generosPreferidos) : new List<string>();
             this.tematicasPreferidas = tematicasPreferidas != null ? new List<string>(tematicasPreferidas) : new List<string>();
             this.exigeGraficosAltosO60FPS = exigeGraficosAltosO60FPS;
@@ -171,6 +174,24 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 catalogoMaestro = CrearCatalogoMaestroEmpresas();
             }
+            else
+            {
+                // Sincronizar fansMinimosEstudio por si la escena serializó el catálogo previo
+                List<DefinicionEmpresaConsola> referencia = CrearCatalogoMaestroEmpresas();
+                for (int i = 0; i < catalogoMaestro.Count; i++)
+                {
+                    DefinicionEmpresaConsola emp = catalogoMaestro[i];
+                    if (emp == null) continue;
+                    for (int j = 0; j < referencia.Count; j++)
+                    {
+                        if (referencia[j].CoincideCon(emp.idEmpresa))
+                        {
+                            emp.fansMinimosEstudio = referencia[j].fansMinimosEstudio;
+                            break;
+                        }
+                    }
+                }
+            }
 
             if (idsEmpresasActivasEnPartida == null || idsEmpresasActivasEnPartida.Count == 0)
             {
@@ -191,34 +212,43 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 // =============================================================
                 // 4 EMPRESAS PRIMORDIALES (siempre presentes)
+                // Fans mínimos: Segaia/Microbox = 10K | Sonymax = 50K | Ninvento = 100K
                 // =============================================================
                 new DefinicionEmpresaConsola(
                     "sonymax", "Sonymax", TipoEmpresaConsola.Primordial,
                     "Gigante global enfocado en grandes producciones y narrativa.",
                     85, 65f,
                     new[] { "aventura", "rpg", "soulslike", "accion" },
-                    new[] { "fantasia_oscura", "postapocaliptico", "misterio" }),
+                    new[] { "fantasia_oscura", "postapocaliptico", "misterio" },
+                    exigeGraficosAltosO60FPS: false,
+                    fansMinimosEstudio: 50_000L),
 
                 new DefinicionEmpresaConsola(
                     "microbox", "Microbox", TipoEmpresaConsola.Primordial,
                     "Potencia multimedia, shooters y multijugador en línea.",
                     75, 55f,
                     new[] { "fps", "accion", "carreras" },
-                    new[] { "scifi", "guerra", "cyberpunk" }),
+                    new[] { "scifi", "guerra", "cyberpunk" },
+                    exigeGraficosAltosO60FPS: false,
+                    fansMinimosEstudio: 10_000L),
 
                 new DefinicionEmpresaConsola(
                     "ninvento", "Ninvento", TipoEmpresaConsola.Primordial,
                     "Innovación en jugabilidad, calidad impecable y público familiar.",
                     90, 75f,
                     new[] { "plataformas", "aventura", "rpg" },
-                    new[] { "fantasia", "familiar", "medieval" }),
+                    new[] { "fantasia", "familiar", "medieval" },
+                    exigeGraficosAltosO60FPS: false,
+                    fansMinimosEstudio: 100_000L),
 
                 new DefinicionEmpresaConsola(
                     "segaia", "Segaia", TipoEmpresaConsola.Primordial,
                     "Pionera arcade audaz que abandona el hardware en febrero de 2002.",
                     70, 50f,
                     new[] { "accion", "carreras", "plataformas" },
-                    new[] { "scifi", "urbano", "aventura" }),
+                    new[] { "scifi", "urbano", "aventura" },
+                    exigeGraficosAltosO60FPS: false,
+                    fansMinimosEstudio: 10_000L),
 
                 // =============================================================
                 // 12 EMPRESAS ALEATORIAS (rotan entre partidas nuevas)

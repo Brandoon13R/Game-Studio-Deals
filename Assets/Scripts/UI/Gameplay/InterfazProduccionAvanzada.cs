@@ -678,7 +678,7 @@ namespace GameStudioDeals.UI.Gameplay
             resVlg.childControlWidth = true;
             resVlg.childControlHeight = true;
 
-            _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD  •  Hype: 0% (0 fans)", 15f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _resumenCostoEscalaText = CrearTexto(resumenCentro.transform, "CostoEscala", "ESCALA: INDIE  •  $0 USD  •  Hype: 0% (0 interesados)", 15f, FontStyles.Bold, TextAlignmentOptions.Center);
             _resumenCostoEscalaText.enableAutoSizing = true;
             _resumenCostoEscalaText.fontSizeMin = 11f;
             _resumenCostoEscalaText.fontSizeMax = 15.5f;
@@ -2323,8 +2323,9 @@ namespace GameStudioDeals.UI.Gameplay
             // Resumen Footer
             float costoMecYServicio = datos.costoMecanicasUSD + datos.costoJuegoComoServicioUSD;
             int hypePct = Mathf.RoundToInt(logicaVideoJuegos.PorcentajeHypeActual);
-            string fansCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.FansEsperandoActuales);
-            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({fansCorto} fans)";
+            string interesadosCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.UsuariosInteresadosActuales);
+            string techoCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.DesgloseHypeActual.techoUsuariosInteresados);
+            _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({interesadosCorto}/{techoCorto} int.)";
             _resumenDesgloseText.text =
                 $"Hist: +${datos.costoHistoriaUSD:N0} | Gráf: +${datos.costoCalidadGraficaUSD:N0} | Aud: +${datos.costoMusicaAudioUSD:N0} | Dob: +${datos.costoDoblajeUSD:N0} | Mec: +${costoMecYServicio:N0} | QA: +${datos.costoCalidadTecnicaUSD:N0} | Mun: +${datos.costoMundoProgresionUSD:N0} | {datos.semanasTotalesEstimadas}s";
 

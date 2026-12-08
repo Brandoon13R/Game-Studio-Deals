@@ -22,6 +22,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int anoSalidaMercado = 0;
         public int umbralMinimoNota = 70;
         public float umbralMinimoHype = 50f;
+        public long fansMinimosEstudio = 25_000L;
         public List<string> generosPreferidos = new List<string>();
         public List<string> tematicasPreferidas = new List<string>();
         public bool exigeGraficosAltosO60FPS = false;
@@ -47,13 +48,15 @@ namespace GameStudioDeals.UI.Gameplay
             IEnumerable<string> generosPreferidos,
             IEnumerable<string> tematicasPreferidas,
             bool exigeGraficosAltosO60FPS = false,
-            int anoSalidaMercado = 0)
+            int anoSalidaMercado = 0,
+            long fansMinimosEstudio = 25_000L)
         {
             this.nombreEmpresa = nombreEmpresa;
             this.anoEntrada = anoEntrada;
             this.anoSalidaMercado = anoSalidaMercado;
             this.umbralMinimoNota = umbralMinimoNota;
             this.umbralMinimoHype = umbralMinimoHype;
+            this.fansMinimosEstudio = Math.Max(0L, fansMinimosEstudio);
             this.generosPreferidos = generosPreferidos != null ? new List<string>(generosPreferidos) : new List<string>();
             this.tematicasPreferidas = tematicasPreferidas != null ? new List<string>(tematicasPreferidas) : new List<string>();
             this.exigeGraficosAltosO60FPS = exigeGraficosAltosO60FPS;
@@ -194,9 +197,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         /// <summary>
         /// Verifica si una compañía está presente en esta partida y tiene al menos una consola activa
-        /// en la fecha exacta (DD/MM/AAAA) consultada.
+        /// O una próxima consola a <= 18 meses (elegible para contrato DevKit) en la fecha consultada.
         /// </summary>
-        public bool EstaEmpresaActivaEnFecha(PerfilEmpresaExclusividad perfil, FechaCalendario fecha)
+        public bool EstaEmpresaActivaEnFecha(PerfilEmpresaExclusividad perfil, FechaCalendario fecha, bool incluirVentanaDevKit = false)
         {
             if (perfil == null) return false;
 
@@ -207,13 +210,19 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (consolasJuego != null)
             {
-                return consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, fecha);
+                return incluirVentanaDevKit
+                    ? consolasJuego.TieneConsolaActivaOProximaLaEmpresa(perfil.nombreEmpresa, fecha)
+                    : consolasJuego.TieneConsolaActivaLaEmpresa(perfil.nombreEmpresa, fecha);
             }
 
             // Respaldo con fechas exactas del catálogo maestro si no hay instancia de ConsolasJuego
             ConsolasJuego.ObtenerVentanaHistoricaEmpresa(perfil.nombreEmpresa, out FechaCalendario inicio, out FechaCalendario fin);
             if (inicio.EsValida)
             {
+                if (incluirVentanaDevKit && fecha < inicio)
+                {
+                    return DatosConsola.FechaEstaDentroDeMeses(fecha, inicio, DatosConsola.MesesVentanaDevKitProximaConsola);
+                }
                 if (fecha < inicio) return false;
                 if (fin.EsValida && fecha >= fin) return false;
                 return true;
@@ -254,7 +263,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 Empresas oferta = exclusividadDisponibles[i];
                 PerfilEmpresaExclusividad perfil = oferta != null ? ObtenerPerfilEmpresa(oferta.nombreEmpresa) : null;
-                if (perfil == null || !EstaEmpresaActivaEnFecha(perfil, fechaEfectiva))
+                if (perfil == null || !EstaEmpresaActivaEnFecha(perfil, fechaEfectiva, incluirVentanaDevKit: oferta.esProximaConsolaDevKit))
                 {
                     exclusividadDisponibles.RemoveAt(i);
                     huboCambios = true;
@@ -315,6 +324,7 @@ namespace GameStudioDeals.UI.Gameplay
                     existente.anoSalidaMercado = anoSalida;
                     existente.umbralMinimoNota = def.umbralMinimoNota;
                     existente.umbralMinimoHype = def.umbralMinimoHype;
+                    existente.fansMinimosEstudio = def.fansMinimosEstudio;
                     existente.exigeGraficosAltosO60FPS = def.exigeGraficosAltosO60FPS;
                 }
                 else
@@ -327,7 +337,8 @@ namespace GameStudioDeals.UI.Gameplay
                         generosPreferidos: def.generosPreferidos,
                         tematicasPreferidas: def.tematicasPreferidas,
                         exigeGraficosAltosO60FPS: def.exigeGraficosAltosO60FPS,
-                        anoSalidaMercado: anoSalida));
+                        anoSalidaMercado: anoSalida,
+                        fansMinimosEstudio: def.fansMinimosEstudio));
                 }
             }
         }
@@ -431,15 +442,19 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Genera ofertas de exclusividad filtrando perfiles históricos por año de entrada, cooldown activo
-        /// y umbral de Hype (según la escala del proyecto) o nota del último juego; escala recompensas
-        /// por confianza y relación (0–100) y asigna encargos específicos (60%) o contratos libres (40%).
+        /// Genera ofertas de exclusividad filtrando perfiles históricos por:
+        /// - Presencia en la partida actual y consola activa o próxima a <= 18 meses (DevKit)
+        /// - Fans mínimos permanentes del estudio (Segaia/Microbox 10K, Aleatorias 25K, Sonymax 50K, Ninvento 100K)
+        /// - Cooldown activo y umbral de Hype (usuarios interesados vs. techo) o nota del último juego.
+        /// Vincula cada oferta a una consola específica (idConsolaObjetivo), requisitos técnicos de época
+        /// y un bono gratuito de exposición (+25% a +40%).
         /// </summary>
         public void GenerarOfertasPorHype(
-            long fansEsperando,
+            long usuariosInteresados,
             int notaUltimoJuego = 80,
             int anoActual = -1,
-            EscalaProduccion escalaProyecto = EscalaProduccion.TripleA)
+            EscalaProduccion escalaProyecto = EscalaProduccion.TripleA,
+            long fansEstudioOverride = -1L)
         {
             ResolverReferencias();
             AsegurarPerfilesInicializados();
@@ -453,22 +468,31 @@ namespace GameStudioDeals.UI.Gameplay
             int anoEfectivo = fechaEfectiva.ano;
             _ultimaFechaRevisada = fechaEfectiva;
 
-            float porcentajeHype = AyudaHype(fansEsperando, escalaProyecto);
+            long fansEstudioActuales = fansEstudioOverride >= 0L
+                ? fansEstudioOverride
+                : (studioHudController != null ? studioHudController.FansTotalesEstudio : 0L);
+
+            float porcentajeHype = AyudaHype(usuariosInteresados, escalaProyecto);
             _ultimoPorcentajeHype = porcentajeHype;
 
             exclusividadDisponibles.Clear();
 
-            // 1. Filtrar compañías elegibles según presencia en partida, fechas exactas de consolas, cooldown y hype/nota
+            // 1. Filtrar compañías elegibles según presencia en partida, consolas activas/próximas (<= 18m),
+            //    fans mínimos del estudio, cooldown y hype/nota
             List<PerfilEmpresaExclusividad> perfilesElegibles = new List<PerfilEmpresaExclusividad>();
             for (int i = 0; i < perfilesEmpresas.Count; i++)
             {
                 PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
                 if (perfil == null) continue;
-                bool activa = usaFechaExactaReloj
-                    ? EstaEmpresaActivaEnFecha(perfil, fechaEfectiva)
-                    : EstaEmpresaActivaEnAno(perfil, anoEfectivo);
-                if (!activa) continue;
+                bool activaOProxima = usaFechaExactaReloj
+                    ? EstaEmpresaActivaEnFecha(perfil, fechaEfectiva, incluirVentanaDevKit: true)
+                    : (EstaEmpresaActivaEnAno(perfil, anoEfectivo) ||
+                       (consolasJuego != null && consolasJuego.ObtenerProximaConsolaDeEmpresa(perfil.nombreEmpresa, fechaEfectiva) != null));
+                if (!activaOProxima) continue;
                 if (perfil.mesesCooldown > 0) continue;
+
+                // Requisito obligatorio de fans permanentes del estudio
+                if (fansEstudioActuales < perfil.fansMinimosEstudio) continue;
 
                 bool cumpleHypeONota = porcentajeHype >= perfil.umbralMinimoHype || notaUltimoJuego >= perfil.umbralMinimoNota;
                 if (!cumpleHypeONota) continue;
@@ -478,7 +502,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (perfilesElegibles.Count == 0)
             {
-                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Fecha: {fechaEfectiva}).");
+                Debug.Log($"[Exclusividad] Ninguna compañía elegible para ofertar (Fans Estudio: {fansEstudioActuales:N0}, Hype: {porcentajeHype:0.#}%, Nota: {notaUltimoJuego}, Fecha: {fechaEfectiva}).");
                 OnExclusividadesActualizadas?.Invoke();
                 return;
             }
@@ -595,8 +619,30 @@ namespace GameStudioDeals.UI.Gameplay
                     ? 0
                     : UnityEngine.Random.Range(minAnos, maxAnos + 1);
 
+                // Seleccionar consola específica objetivo (vigente más reciente o próxima a <= 18 meses DevKit)
+                bool esProximaDevKit = false;
+                DatosConsola consolaObjetivo = consolasJuego != null
+                    ? consolasJuego.SeleccionarConsolaObjetivoParaExclusividad(perfil.nombreEmpresa, fechaEfectiva, out esProximaDevKit)
+                    : null;
+
+                ConsolasJuego.ObtenerRequisitosTecnicosPorEpoca(
+                    consolaObjetivo,
+                    perfil.exigeGraficosAltosO60FPS,
+                    out ResolucionObjetivo resMin,
+                    out RendimientoFPS fpsMin);
+
+                float bonoExposicionMkt = Mathf.Round(UnityEngine.Random.Range(
+                    SistemaHype.BonoExposicionExclusividadMin,
+                    SistemaHype.BonoExposicionExclusividadMax) * 100f) / 100f;
+
                 Empresas nuevaOferta = new Empresas(perfil.nombreEmpresa, puntosFinales, dineroFinal, duracion)
                 {
+                    idConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.idConsola : "",
+                    nombreConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.nombreConsola : perfil.nombreEmpresa,
+                    esProximaConsolaDevKit = esProximaDevKit,
+                    bonoExposicionMarketingPorcentaje = bonoExposicionMkt,
+                    resolucionMinimaRequerida = resMin,
+                    fpsMinimosRequeridos = fpsMin,
                     notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
                     incluyeMarketingGratis = true,
                     exigeGraficosAltosO60FPS = perfil.exigeGraficosAltosO60FPS,
@@ -665,9 +711,76 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SumarPuntosInvestigacion(elegida.pntInvestigacion);
             }
 
-            Debug.Log($"[Exclusividad] Contrato firmado con {elegida.nombreEmpresa} ({elegida.ObtenerTextoDuracion()}, Meta: {elegida.notaMetaBono}): +${elegida.pagoExclusividadUSD:N0} USD y +{elegida.pntInvestigacion} PTS.");
+            Debug.Log($"[Exclusividad] Contrato firmado con {elegida.nombreEmpresa} para {elegida.ObtenerEtiquetaObjetivo()} ({elegida.ObtenerTextoDuracion()}, Meta: {elegida.notaMetaBono}, Bono Expo: +{Mathf.RoundToInt(elegida.bonoExposicionMarketingPorcentaje * 100f)}%): +${elegida.pagoExclusividadUSD:N0} USD y +{elegida.pntInvestigacion} PTS.");
             OnExclusividadesActualizadas?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// Devuelve el contrato firmado más reciente que siga activo en cartera (AceptadoEnCartera), o null si no hay ninguno.
+        /// </summary>
+        public Empresas ObtenerContratoActivoEnCartera()
+        {
+            if (exclusividadFirmadas == null) return null;
+            for (int i = exclusividadFirmadas.Count - 1; i >= 0; i--)
+            {
+                Empresas c = exclusividadFirmadas[i];
+                if (c != null && c.estado == EstadoContratoExclusividad.AceptadoEnCartera)
+                {
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Indica si el jugador posee un contrato activo con acceso anticipado DevKit para la consola indicada.
+        /// </summary>
+        public bool TieneDevKitActivoParaConsola(string idConsola, out Empresas contratoDevKit)
+        {
+            contratoDevKit = null;
+            if (string.IsNullOrWhiteSpace(idConsola) || exclusividadFirmadas == null) return false;
+
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
+            for (int i = exclusividadFirmadas.Count - 1; i >= 0; i--)
+            {
+                Empresas c = exclusividadFirmadas[i];
+                if (c == null || c.estado != EstadoContratoExclusividad.AceptadoEnCartera) continue;
+                if (!c.esProximaConsolaDevKit || string.IsNullOrWhiteSpace(c.idConsolaObjetivo)) continue;
+
+                if (EmpresasConsolas.NormalizarClave(c.idConsolaObjetivo) == norm)
+                {
+                    contratoDevKit = c;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Devuelve la lista de consolas futuras habilitadas anticipadamente por contratos DevKit firmados en cartera.
+        /// </summary>
+        public List<DatosConsola> ObtenerConsolasDevKitHabilitadas(ConsolasJuego gestorConsolas, FechaCalendario fecha)
+        {
+            List<DatosConsola> res = new List<DatosConsola>();
+            if (exclusividadFirmadas == null) return res;
+
+            HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < exclusividadFirmadas.Count; i++)
+            {
+                Empresas contrato = exclusividadFirmadas[i];
+                if (contrato == null || contrato.estado != EstadoContratoExclusividad.AceptadoEnCartera) continue;
+                if (!contrato.esProximaConsolaDevKit || string.IsNullOrWhiteSpace(contrato.idConsolaObjetivo)) continue;
+
+                DatosConsola consola = ConsolasJuego.ObtenerConsolaGlobalPorId(contrato.idConsolaObjetivo, gestorConsolas);
+                if (consola == null) continue;
+                // Solo incluirla como anticipada si todavía no ha salido al mercado
+                if (consola.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.NoLanzada && vistas.Add(consola.idConsola))
+                {
+                    res.Add(consola);
+                }
+            }
+            return res;
         }
 
         /// <summary>
@@ -696,16 +809,34 @@ namespace GameStudioDeals.UI.Gameplay
 
             string empresaContrato = (contrato.nombreEmpresa ?? string.Empty).Trim();
             string plat = (plataformaElegida ?? string.Empty).Trim();
-            bool coincidePlataforma = !string.IsNullOrEmpty(empresaContrato) &&
-                                      !string.IsNullOrEmpty(plat) &&
-                                      (string.Equals(plat, empresaContrato, StringComparison.OrdinalIgnoreCase) ||
-                                       plat.StartsWith(empresaContrato + " ", StringComparison.OrdinalIgnoreCase) ||
-                                       plat.StartsWith(empresaContrato + "•", StringComparison.OrdinalIgnoreCase) ||
-                                       plat.StartsWith(empresaContrato, StringComparison.OrdinalIgnoreCase));
+            bool coincidePlataforma = false;
+
+            if (!string.IsNullOrWhiteSpace(contrato.idConsolaObjetivo))
+            {
+                string normPlat = EmpresasConsolas.NormalizarClave(plat);
+                string normIdObj = EmpresasConsolas.NormalizarClave(contrato.idConsolaObjetivo);
+                string normNomObj = EmpresasConsolas.NormalizarClave(contrato.nombreConsolaObjetivo);
+                coincidePlataforma = !string.IsNullOrEmpty(normPlat) &&
+                                     (normPlat == normIdObj ||
+                                      (!string.IsNullOrEmpty(normNomObj) && normPlat == normNomObj));
+            }
+
+            if (!coincidePlataforma && string.IsNullOrWhiteSpace(contrato.idConsolaObjetivo))
+            {
+                coincidePlataforma = !string.IsNullOrEmpty(empresaContrato) &&
+                                     !string.IsNullOrEmpty(plat) &&
+                                     (string.Equals(plat, empresaContrato, StringComparison.OrdinalIgnoreCase) ||
+                                      plat.StartsWith(empresaContrato + " ", StringComparison.OrdinalIgnoreCase) ||
+                                      plat.StartsWith(empresaContrato + "•", StringComparison.OrdinalIgnoreCase) ||
+                                      plat.StartsWith(empresaContrato, StringComparison.OrdinalIgnoreCase));
+            }
 
             if (!coincidePlataforma)
             {
-                motivoRechazo = $"El contrato exige lanzar en la plataforma de {contrato.nombreEmpresa} (elegida: {(string.IsNullOrEmpty(plat) ? "Ninguna" : plat)}).";
+                string esperado = !string.IsNullOrWhiteSpace(contrato.nombreConsolaObjetivo)
+                    ? $"{contrato.nombreConsolaObjetivo} ({contrato.nombreEmpresa})"
+                    : contrato.nombreEmpresa;
+                motivoRechazo = $"El contrato exige lanzar en {esperado} (elegida: {(string.IsNullOrEmpty(plat) ? "Ninguna" : plat)}).";
                 return false;
             }
 
@@ -763,7 +894,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         /// <summary>
         /// Evalúa un contrato directamente contra un DatosProyectoVideojuego completo,
-        /// incluyendo exigencias técnicas (Gráficos Altos o 60+ FPS) de compañías como Vortex Systems.
+        /// incluyendo consola objetivo, requisitos técnicos de época (resolución/FPS) y
+        /// exigencias técnicas adicionales (Gráficos Altos o 60+ FPS).
         /// </summary>
         public bool ValidarContratoParaProyecto(
             Empresas contrato,
@@ -781,14 +913,36 @@ namespace GameStudioDeals.UI.Gameplay
             bool tiene60FpsOMas = proyecto.calidadTecnica != null &&
                                   proyecto.calidadTecnica.rendimientoFPS >= RendimientoFPS.FPS60;
 
-            return ValidarContratoParaProyecto(
+            if (!ValidarContratoParaProyecto(
                 contrato,
                 proyecto.idGenero,
                 proyecto.idTematica,
                 plataformaElegida,
                 tieneGraficosAltos,
                 tiene60FpsOMas,
-                out motivoRechazo);
+                out motivoRechazo))
+            {
+                return false;
+            }
+
+            // Requisitos técnicos acordes a la época de la consola objetivo (resolución y FPS)
+            if (proyecto.calidadTecnica != null)
+            {
+                if (proyecto.calidadTecnica.resolucionObjetivo < contrato.resolucionMinimaRequerida)
+                {
+                    motivoRechazo = $"El contrato para {contrato.ObtenerEtiquetaObjetivo()} exige resolución mínima {CalidadTecnicaJuegos.FormatearResolucion(contrato.resolucionMinimaRequerida)}.";
+                    return false;
+                }
+
+                if (proyecto.calidadTecnica.rendimientoFPS < contrato.fpsMinimosRequeridos)
+                {
+                    motivoRechazo = $"El contrato para {contrato.ObtenerEtiquetaObjetivo()} exige rendimiento mínimo de {CalidadTecnicaJuegos.FormatearFPS(contrato.fpsMinimosRequeridos)}.";
+                    return false;
+                }
+            }
+
+            motivoRechazo = "";
+            return true;
         }
 
         public static bool TieneGraficosAltos(DatosCalidadGraficaProyecto graficos)
@@ -914,6 +1068,14 @@ namespace GameStudioDeals.UI.Gameplay
         public float pagoExclusividadUSD;
         public int duracionAnos;
 
+        [Header("Consola Específica, DevKit y Requisitos de Época")]
+        public string idConsolaObjetivo = "";
+        public string nombreConsolaObjetivo = "";
+        public bool esProximaConsolaDevKit = false;
+        [Range(0.25f, 0.40f)] public float bonoExposicionMarketingPorcentaje = 0.30f;
+        public ResolucionObjetivo resolucionMinimaRequerida = ResolucionObjetivo.SD480p;
+        public RendimientoFPS fpsMinimosRequeridos = RendimientoFPS.FPS30;
+
         [Header("Encargo y Metas de Contrato")]
         public string idGeneroRequerido = "";
         public string idTematicaRequerida = "";
@@ -943,6 +1105,21 @@ namespace GameStudioDeals.UI.Gameplay
                 return "Permanente";
             }
             return duracionAnos == 1 ? "1 año" : $"{duracionAnos} años";
+        }
+
+        public string ObtenerEtiquetaObjetivo()
+        {
+            string nombre = !string.IsNullOrWhiteSpace(nombreConsolaObjetivo) ? nombreConsolaObjetivo : nombreEmpresa;
+            return esProximaConsolaDevKit
+                ? $"{nombre} ({DatosConsola.EtiquetaDevKitLanzamiento})"
+                : nombre;
+        }
+
+        public string ObtenerResumenRequisitosTecnicos()
+        {
+            string res = CalidadTecnicaJuegos.FormatearResolucion(resolucionMinimaRequerida);
+            string fps = CalidadTecnicaJuegos.FormatearFPS(fpsMinimosRequeridos);
+            return $"{res} • {fps}";
         }
     }
 }
