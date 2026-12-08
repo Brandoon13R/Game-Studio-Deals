@@ -79,6 +79,7 @@ namespace GameStudioDeals.UI.Gameplay
         // Referencias cacheadas para no superponerse a modales principales
         private InterfazGalaGoty _interfazGalaGoty;
         private InterfazResenasLanzamiento _interfazResenas;
+        private InterfazAlertaLanzamientoConsolas _interfazAlertaConsolas;
 
         // Paleta de categorías (alto contraste en ambos temas)
         private static readonly Color ColorCatNuevaEmpresa = new Color32(0xF5, 0x9E, 0x0B, 255); // Ámbar dorado
@@ -344,8 +345,14 @@ namespace GameStudioDeals.UI.Gameplay
                 _interfazResenas = FindAnyObjectByType<InterfazResenasLanzamiento>(FindObjectsInactive.Include);
             }
 
+            if (_interfazAlertaConsolas == null)
+            {
+                _interfazAlertaConsolas = FindAnyObjectByType<InterfazAlertaLanzamientoConsolas>(FindObjectsInactive.Include);
+            }
+
             if (_interfazGalaGoty != null && _interfazGalaGoty.EstaAbierto) return true;
             if (_interfazResenas != null && _interfazResenas.EstaAbierto) return true;
+            if (_interfazAlertaConsolas != null && _interfazAlertaConsolas.EstaAbierto) return true;
             return false;
         }
 

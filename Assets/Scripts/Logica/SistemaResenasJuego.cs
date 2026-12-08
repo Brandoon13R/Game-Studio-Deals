@@ -416,13 +416,16 @@ namespace GameStudioDeals.UI.Gameplay
                 ? new System.Random(p.semillaAleatoriaOpcional.Value)
                 : null;
 
+            // Seleccionar solo 1 o 2 empresas al azar para anexar el remate situacional (evitando repetición en las 5 reseñas)
+            HashSet<int> empresasConRemate = GeneradorComentariosResena.SeleccionarEmpresasConRemate(5, rng);
+
             List<ResenaIndividual> resenas = new List<ResenaIndividual>(5)
             {
-                ConstruirResena(EmpresaResena.PixelCritics, "PixelCritics", "Crítica General Equilibrada", calidadGeneral, enfoquePixelCritics, fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
-                ConstruirResena(EmpresaResena.ArcadePulse,  "ArcadePulse",  "Mecánicas, Mundo y Diseño",   calidadGeneral, enfoqueArcadePulse,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
-                ConstruirResena(EmpresaResena.LoreMaster,   "LoreMaster",   "Historia, Doblaje y Audio",   calidadGeneral, enfoqueLoreMaster,   fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
-                ConstruirResena(EmpresaResena.TechForge,    "TechForge",    "Tecnología, Gráficos y QA",   calidadGeneral, enfoqueTechForge,    fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto),
-                ConstruirResena(EmpresaResena.PlayerVoice,  "PlayerVoice",  "Comunidad, Hype y Valor",     calidadGeneral, enfoquePlayerVoice,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto)
+                ConstruirResena(EmpresaResena.PixelCritics, "PixelCritics", "Crítica General Equilibrada", calidadGeneral, enfoquePixelCritics, fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto, empresasConRemate.Contains(0)),
+                ConstruirResena(EmpresaResena.ArcadePulse,  "ArcadePulse",  "Mecánicas, Mundo y Diseño",   calidadGeneral, enfoqueArcadePulse,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto, empresasConRemate.Contains(1)),
+                ConstruirResena(EmpresaResena.LoreMaster,   "LoreMaster",   "Historia, Doblaje y Audio",   calidadGeneral, enfoqueLoreMaster,   fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto, empresasConRemate.Contains(2)),
+                ConstruirResena(EmpresaResena.TechForge,    "TechForge",    "Tecnología, Gráficos y QA",   calidadGeneral, enfoqueTechForge,    fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto, empresasConRemate.Contains(3)),
+                ConstruirResena(EmpresaResena.PlayerVoice,  "PlayerVoice",  "Comunidad, Hype y Valor",     calidadGeneral, enfoquePlayerVoice,  fatigaGlobal, rng, ctxComentario, banderasBase, hypeProyecto, empresasConRemate.Contains(4))
             };
 
             // Nota Final = Promedio exacto de las 5 calificaciones, redondeado a entero (0–100)
@@ -452,21 +455,9 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 avisos.Add($"¡Nuevo récord del estudio en escala {proy.siglaEscalaProduccion}!");
             }
-            if (proy.resultadosConsolasAlLanzar != null)
-            {
-                for (int i = 0; i < proy.resultadosConsolasAlLanzar.Count; i++)
-                {
-                    var rc = proy.resultadosConsolasAlLanzar[i];
-                    if (rc.ultimoTituloConsola)
-                    {
-                        avisos.Add($"{DatosConsola.EtiquetaUltimoTitulo}: {rc.nombreConsola} (x0.330 ventas)");
-                    }
-                    else if (rc.finDeCicloProximo)
-                    {
-                        avisos.Add($"{DatosConsola.EtiquetaFinDeCicloProximo}: {rc.nombreConsola} (-30% ventas)");
-                    }
-                }
-            }
+            // Nota: Los avisos de consolas en fin de ciclo próximo o retiradas se muestran previamente
+            // en el modal de alerta pre-lanzamiento (InterfazAlertaLanzamientoConsolas) para evitar
+            // duplicados y cortes en la franja de avisos de reseñas.
 
             long copiasEst = EstimarCopiasVendidasLanzamiento(proy, notaFinal, p.fechaLanzamiento, p.consolasJuego);
             int precioEfectivo = proy.lanzamiento != null && proy.lanzamiento.modeloPrecio == ModeloPrecioJuego.FreeToPlay
@@ -561,7 +552,8 @@ namespace GameStudioDeals.UI.Gameplay
             System.Random rng,
             ContextoProyectoComentario ctxComentario,
             BanderasSituacionalesResena banderas,
-            float hypeProyecto)
+            float hypeProyecto,
+            bool permitirRemateSituacional)
         {
             float enfoqueClamped = Mathf.Clamp(puntajeEnfoqueBruto, 0f, 100f);
             int variacion = rng != null ? rng.Next(-3, 4) : UnityEngine.Random.Range(-3, 4);
@@ -585,7 +577,8 @@ namespace GameStudioDeals.UI.Gameplay
                     nota,
                     ctxComentario,
                     ConAjusteHype(banderas, hypeProyecto, nota),
-                    rng)
+                    rng,
+                    permitirRemateSituacional)
             };
         }
 

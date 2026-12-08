@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameStudioDeals.UI.Gameplay
@@ -152,12 +153,38 @@ namespace GameStudioDeals.UI.Gameplay
             return "";
         }
 
+        /// <summary>
+        /// Selecciona aleatoriamente 1 o 2 índices de empresas (de 0 a totalEmpresas - 1) que anexarán
+        /// el remate situacional, evitando que las 5 reseñas repitan exactamente la misma frase final.
+        /// </summary>
+        public static HashSet<int> SeleccionarEmpresasConRemate(int totalEmpresas = 5, System.Random rng = null)
+        {
+            HashSet<int> elegidas = new HashSet<int>();
+            if (totalEmpresas <= 0) return elegidas;
+
+            int maxCantidad = Mathf.Min(2, totalEmpresas);
+            int cantidad = rng != null ? rng.Next(1, maxCantidad + 1) : UnityEngine.Random.Range(1, maxCantidad + 1);
+
+            List<int> bolsa = new List<int>(totalEmpresas);
+            for (int i = 0; i < totalEmpresas; i++) bolsa.Add(i);
+
+            for (int k = 0; k < cantidad && bolsa.Count > 0; k++)
+            {
+                int pick = rng != null ? rng.Next(0, bolsa.Count) : UnityEngine.Random.Range(0, bolsa.Count);
+                elegidas.Add(bolsa[pick]);
+                bolsa.RemoveAt(pick);
+            }
+
+            return elegidas;
+        }
+
         public static string Generar(
             EmpresaResena empresa,
             int calificacion,
             ContextoProyectoComentario contexto,
             BanderasSituacionalesResena banderas,
-            System.Random rng = null)
+            System.Random rng = null,
+            bool permitirRemateSituacional = true)
         {
             int idxEmpresa = Mathf.Clamp((int)empresa, 0, Plantillas.Length - 1);
             int idxRango = (int)ClasificarNota(Mathf.Clamp(calificacion, 0, 100));
@@ -166,10 +193,13 @@ namespace GameStudioDeals.UI.Gameplay
             int idx = rng != null ? rng.Next(0, pool.Length) : UnityEngine.Random.Range(0, pool.Length);
             string texto = pool[idx];
 
-            string remate = SeleccionarRemate(banderas);
-            if (!string.IsNullOrEmpty(remate))
+            if (permitirRemateSituacional)
             {
-                texto = texto + " " + remate;
+                string remate = SeleccionarRemate(banderas);
+                if (!string.IsNullOrEmpty(remate))
+                {
+                    texto = texto + " " + remate;
+                }
             }
 
             return Sustituir(texto, contexto);

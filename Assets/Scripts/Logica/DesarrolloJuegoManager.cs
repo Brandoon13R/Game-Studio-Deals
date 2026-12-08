@@ -423,6 +423,60 @@ namespace GameStudioDeals.UI.Gameplay
             consola != null ? consola.ObtenerMultiplicadorVentasPorCiclo(fechaActual) : 1.0f;
 
         /// <summary>
+        /// Evalúa en modo solo lectura qué consolas del proyecto actual están en Fin de Ciclo Próximo (-30%)
+        /// o Retiradas (Último título, x0.330) en la fecha actual, para mostrar el modal de alerta pre-lanzamiento
+        /// sin mutar todavía el estado del proyecto.
+        /// </summary>
+        public System.Collections.Generic.List<VideoJuegos.ResultadoLanzamientoConsola> ObtenerConsolasConPenalizacionAlLanzar(
+            out string nombreJuego,
+            out FechaCalendario fechaActual)
+        {
+            ResolverReferencias();
+            var afectadas = new System.Collections.Generic.List<VideoJuegos.ResultadoLanzamientoConsola>();
+            nombreJuego = _proyectoActual != null ? _proyectoActual.nombreVideojuego : "";
+            fechaActual = timeControlManager != null
+                ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+                : (logicaVideoJuegos != null ? logicaVideoJuegos.FechaActualJuego : new FechaCalendario(1, 1, 2000));
+
+            if (_proyectoActual == null || !listoParaLanzar)
+            {
+                return afectadas;
+            }
+
+            System.Collections.Generic.List<string> idsConsolas =
+                (_proyectoActual.consolasConservadasAlIniciar != null && _proyectoActual.consolasConservadasAlIniciar.Count > 0)
+                    ? _proyectoActual.consolasConservadasAlIniciar
+                    : _proyectoActual.lanzamiento?.idsConsolasSeleccionadas;
+
+            if (idsConsolas == null) return afectadas;
+
+            for (int i = 0; i < idsConsolas.Count; i++)
+            {
+                DatosConsola consola = ConsolasJuego.ObtenerConsolaGlobalPorId(idsConsolas[i], consolasJuego);
+                if (consola == null) continue;
+
+                EstadoCicloConsola estado = consola.EvaluarEstadoEnFecha(fechaActual);
+                bool esRetirada = estado == EstadoCicloConsola.Retirada;
+                bool esFinDeCiclo = estado == EstadoCicloConsola.FinDeCicloProximo;
+                if (!esRetirada && !esFinDeCiclo) continue;
+
+                afectadas.Add(new VideoJuegos.ResultadoLanzamientoConsola
+                {
+                    idConsola = consola.idConsola,
+                    nombreConsola = consola.nombreConsola,
+                    nombreEmpresa = consola.nombreEmpresa,
+                    estadoAlLanzar = estado,
+                    finDeCicloProximo = esFinDeCiclo,
+                    ultimoTituloConsola = esRetirada,
+                    etiquetaEstado = esRetirada ? VideoJuegos.EtiquetaUltimoTituloConsola : VideoJuegos.EtiquetaFinDeCicloProximo,
+                    multiplicadorVentasPorCiclo = consola.ObtenerMultiplicadorVentasPorCiclo(fechaActual)
+                });
+            }
+
+            return afectadas;
+        }
+
+        /// <summary>
         /// Finaliza el desarrollo cuando el proyecto llegó al 100%, evalúa cada consola conservada
         /// contra la fecha actual (aplicando "Último título de la consola" y 0.330f solo a las retiradas),
         /// limpia el estado activo y dispara OnJuegoLanzado.

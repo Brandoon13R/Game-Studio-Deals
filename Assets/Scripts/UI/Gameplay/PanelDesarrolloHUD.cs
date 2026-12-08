@@ -177,10 +177,28 @@ namespace GameStudioDeals.UI.Gameplay
         private void OnLanzarJuegoClicked()
         {
             ResolverReferencias();
-            if (desarrolloManager != null)
+            if (desarrolloManager == null) return;
+
+            var consolasAfectadas = desarrolloManager.ObtenerConsolasConPenalizacionAlLanzar(
+                out string nombreJuego,
+                out FechaCalendario fechaActual);
+
+            if (consolasAfectadas != null && consolasAfectadas.Count > 0)
             {
-                desarrolloManager.LanzarJuegoActual();
+                InterfazAlertaLanzamientoConsolas alerta = FindAnyObjectByType<InterfazAlertaLanzamientoConsolas>(FindObjectsInactive.Include);
+                if (alerta == null)
+                {
+                    alerta = gameObject.AddComponent<InterfazAlertaLanzamientoConsolas>();
+                }
+                alerta.MostrarAlerta(
+                    nombreJuego,
+                    fechaActual,
+                    consolasAfectadas,
+                    onConfirmarLanzamiento: () => desarrolloManager.LanzarJuegoActual());
+                return;
             }
+
+            desarrolloManager.LanzarJuegoActual();
         }
 
         // =====================================================================

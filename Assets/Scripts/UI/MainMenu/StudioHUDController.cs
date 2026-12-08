@@ -546,6 +546,9 @@ namespace GameStudioDeals.UI.MainMenu
             InterfazAnuncios interfazAnuncios = FindAnyObjectByType<InterfazAnuncios>(FindObjectsInactive.Include);
             if (interfazAnuncios != null) interfazAnuncios.ReiniciarYCerrar();
 
+            InterfazAlertaLanzamientoConsolas alertaConsolas = FindAnyObjectByType<InterfazAlertaLanzamientoConsolas>(FindObjectsInactive.Include);
+            if (alertaConsolas != null) alertaConsolas.CerrarSinAccion();
+
             InterfazProduccionAvanzada prodAvanzada = FindAnyObjectByType<InterfazProduccionAvanzada>(FindObjectsInactive.Include);
             if (prodAvanzada != null) prodAvanzada.CerrarProduccionAvanzada();
 
