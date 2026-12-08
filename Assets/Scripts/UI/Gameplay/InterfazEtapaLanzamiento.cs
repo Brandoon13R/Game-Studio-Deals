@@ -96,6 +96,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         // Pestaña 3: Plataformas y Consolas Activas (dinámico según fecha exacta y cierre de mercado)
         private RectTransform _contenedorFilasPlataformas;
+        private GameObject _barraAvisoSalidaProximaObj;
+        private Image _barraAvisoSalidaProximaBg;
+        private TextMeshProUGUI _barraAvisoSalidaProximaText;
         private readonly List<SwitchUI> _switchesPlataformasDinamicos = new List<SwitchUI>();
         private string _firmaCatalogoTab3 = "";
 
@@ -664,14 +667,19 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirPestana3Plataformas(Transform parent)
         {
-            GameObject p3 = new GameObject("Lanzamiento_Tab3_Plataformas", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
-            p3.transform.SetParent(parent, false);
-            EstirarRect(p3.GetComponent<RectTransform>());
-            p3.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            GameObject p3 = CrearContenedorVertical(parent, "Lanzamiento_Tab3_Plataformas", 6f);
             _panelesTab[2] = p3;
 
+            GameObject scrollObj = new GameObject("ScrollConsolas", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
+            scrollObj.transform.SetParent(p3.transform, false);
+            scrollObj.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            LayoutElement scrollLe = scrollObj.GetComponent<LayoutElement>();
+            scrollLe.minHeight = 120f;
+            scrollLe.preferredHeight = 295f;
+            scrollLe.flexibleHeight = 1f;
+
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
-            viewport.transform.SetParent(p3.transform, false);
+            viewport.transform.SetParent(scrollObj.transform, false);
             RectTransform vpRt = viewport.GetComponent<RectTransform>();
             EstirarRect(vpRt);
 
@@ -696,13 +704,36 @@ namespace GameStudioDeals.UI.Gameplay
             csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            ScrollRect sr = p3.GetComponent<ScrollRect>();
+            ScrollRect sr = scrollObj.GetComponent<ScrollRect>();
             sr.viewport = vpRt;
             sr.content = _contenedorFilasPlataformas;
             sr.horizontal = false;
             sr.vertical = true;
             sr.scrollSensitivity = 28f;
             sr.movementType = ScrollRect.MovementType.Clamped;
+
+            // Barra inferior de aviso cuando alguna consola sale del mercado en <= 12 meses
+            _barraAvisoSalidaProximaObj = new GameObject("BarraAvisoSalidaProxima", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            _barraAvisoSalidaProximaObj.transform.SetParent(p3.transform, false);
+            LayoutElement avLe = _barraAvisoSalidaProximaObj.GetComponent<LayoutElement>();
+            avLe.minHeight = 32f;
+            avLe.preferredHeight = 32f;
+            avLe.flexibleHeight = 0f;
+            _barraAvisoSalidaProximaBg = _barraAvisoSalidaProximaObj.GetComponent<Image>();
+
+            HorizontalLayoutGroup avHlg = _barraAvisoSalidaProximaObj.GetComponent<HorizontalLayoutGroup>();
+            avHlg.padding = new RectOffset(12, 12, 4, 4);
+            avHlg.childAlignment = TextAnchor.MiddleLeft;
+            avHlg.childControlWidth = true;
+            avHlg.childControlHeight = true;
+            avHlg.childForceExpandWidth = true;
+            avHlg.childForceExpandHeight = true;
+
+            _barraAvisoSalidaProximaText = CrearTexto(_barraAvisoSalidaProximaObj.transform, "TextoAvisoSalida", "", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _barraAvisoSalidaProximaText.enableAutoSizing = true;
+            _barraAvisoSalidaProximaText.fontSizeMin = 9.5f;
+            _barraAvisoSalidaProximaText.fontSizeMax = 11.5f;
+            _barraAvisoSalidaProximaObj.SetActive(false);
 
             _switchesPlataformasDinamicos.Clear();
             _firmaCatalogoTab3 = "";
@@ -789,9 +820,12 @@ namespace GameStudioDeals.UI.Gameplay
                 if (e.esConsola && e.consola != null)
                 {
                     DatosConsola c = e.consola;
+                    bool proximaASalir = LanzamientosJuegos.EstaProximaASalirDelMercado(c, fecha);
                     sw.titulo.text = c.nombreConsola;
                     sw.meta.text = $"{c.nombreEmpresa} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
-                    sw.descripcion.text = $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
+                    sw.descripcion.text = proximaASalir
+                        ? $"Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}"
+                        : $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
 
                     bool esDeExclusiva = tieneExcl &&
                         (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == normExcl ||
@@ -840,6 +874,28 @@ namespace GameStudioDeals.UI.Gameplay
                         sw.boton.interactable = true;
                         sw.txtBoton.text = sw.activo ? "ACTIVADO" : "DESACTIVADO";
                     }
+                }
+            }
+
+            // Actualizar barra inferior de aviso si alguna consola sale del mercado en <= 12 meses
+            if (_barraAvisoSalidaProximaObj != null && _barraAvisoSalidaProximaText != null)
+            {
+                List<DatosConsola> proximas = LanzamientosJuegos.ObtenerConsolasProximasASalir(consolasJuego, fecha);
+                if (proximas.Count > 0)
+                {
+                    List<string> nombres = new List<string>(proximas.Count);
+                    for (int i = 0; i < proximas.Count; i++)
+                    {
+                        nombres.Add($"{proximas[i].nombreConsola} ({proximas[i].ObtenerTextoRetiro()})");
+                    }
+
+                    _barraAvisoSalidaProximaText.text =
+                        $"{string.Join("  •  ", nombres)}  —  {LanzamientosJuegos.MensajeSalidaProxima}";
+                    _barraAvisoSalidaProximaObj.SetActive(true);
+                }
+                else
+                {
+                    _barraAvisoSalidaProximaObj.SetActive(false);
                 }
             }
         }
@@ -1025,6 +1081,12 @@ namespace GameStudioDeals.UI.Gameplay
             for (int i = 0; i < _switchesPlataformasDinamicos.Count; i++)
             {
                 AplicarTemaASwitch(_switchesPlataformasDinamicos[i], p);
+            }
+
+            if (_barraAvisoSalidaProximaBg != null && _barraAvisoSalidaProximaText != null)
+            {
+                _barraAvisoSalidaProximaBg.color = p.cardLockedBg;
+                _barraAvisoSalidaProximaText.color = p.topAccentStripColor;
             }
 
             _resumenCostoEscalaText.color = p.topAccentStripColor;

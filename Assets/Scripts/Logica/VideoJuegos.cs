@@ -15,6 +15,20 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public const int LongitudMinimaNombre = 2;
         public const int LongitudMaximaNombre = 45;
+        public const float MultiplicadorVentasConsolaRetirada = 0.330f;
+        public const string EtiquetaUltimoTituloConsola = "Último título de la consola";
+
+        [Serializable]
+        public class ResultadoLanzamientoConsola
+        {
+            public string idConsola;
+            public string nombreConsola;
+            public string nombreEmpresa;
+            public EstadoCicloConsola estadoAlLanzar;
+            public bool ultimoTituloConsola;
+            public string etiquetaEstado;
+            public float multiplicadorVentasPorCiclo = 1.0f;
+        }
 
         [Serializable]
         public class DatosProyectoVideojuego
@@ -93,6 +107,11 @@ namespace GameStudioDeals.UI.Gameplay
             public int semanasTotalesEstimadas;
             public int anoInicioDesarrollo;
             public int anoLanzamiento;
+            public FechaCalendario fechaLanzamientoExacta;
+            public List<string> consolasConservadasAlIniciar = new List<string>();
+            public bool ultimoTituloConsola;
+            public string etiquetaUltimoTitulo = "";
+            public List<ResultadoLanzamientoConsola> resultadosConsolasAlLanzar = new List<ResultadoLanzamientoConsola>();
             public bool enDesarrollo;
             public bool finalizado;
             public float progresoDesarrollo01;
@@ -783,6 +802,144 @@ namespace GameStudioDeals.UI.Gameplay
             return nuevosFans;
         }
 
+        // =====================================================================
+        // REGLA FLEXIBLE DE RETIRO DE CONSOLAS DURANTE EL DESARROLLO
+        // =====================================================================
+
+        /// <summary>
+        /// Devuelve el multiplicador de ventas por ciclo de vida de una consola:
+        /// - Consola retirada al lanzar: 0.330f (penalización aplicada únicamente a esa consola).
+        /// - Consola activa/vigente: 1.0f (conserva su multiplicador normal).
+        /// </summary>
+        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado)
+        {
+            return estado == EstadoCicloConsola.Retirada
+                ? MultiplicadorVentasConsolaRetirada
+                : 1.0f;
+        }
+
+        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaLanzamiento)
+        {
+            if (consola == null) return 1.0f;
+            return ObtenerMultiplicadorVentasPorCiclo(consola.EvaluarEstadoEnFecha(fechaLanzamiento));
+        }
+
+        /// <summary>
+        /// Evalúa todas las consolas conservadas del proyecto al llegar al 100% y presionar LANZAR JUEGO:
+        /// - Nunca bloquea ni cancela el lanzamiento si alguna consola se retiró durante el desarrollo.
+        /// - Marca cada consola retirada con ultimoTituloConsola = true, etiqueta "Último título de la consola"
+        ///   y multiplicadorVentasPorCiclo = 0.330f únicamente para esa consola.
+        /// - Las demás consolas activas conservan su multiplicador normal (1.0f).
+        /// </summary>
+        public List<ResultadoLanzamientoConsola> EvaluarConsolasAlLanzar(
+            DatosProyectoVideojuego proyecto,
+            FechaCalendario fechaLanzamiento)
+        {
+            ResolverReferencias();
+            return EvaluarConsolasAlLanzar(proyecto, fechaLanzamiento, consolasJuego);
+        }
+
+        public static List<ResultadoLanzamientoConsola> EvaluarConsolasAlLanzar(
+            DatosProyectoVideojuego proyecto,
+            FechaCalendario fechaLanzamiento,
+            ConsolasJuego gestorConsolas)
+        {
+            List<ResultadoLanzamientoConsola> resultados = new List<ResultadoLanzamientoConsola>();
+            if (proyecto == null) return resultados;
+
+            proyecto.fechaLanzamientoExacta = fechaLanzamiento;
+            proyecto.ultimoTituloConsola = false;
+            proyecto.etiquetaUltimoTitulo = "";
+
+            // Usar la lista conservada al iniciar el desarrollo (o la de lanzamiento si no se copió previamente)
+            List<string> idsConsolas = (proyecto.consolasConservadasAlIniciar != null && proyecto.consolasConservadasAlIniciar.Count > 0)
+                ? proyecto.consolasConservadasAlIniciar
+                : proyecto.lanzamiento?.idsConsolasSeleccionadas;
+
+            if (idsConsolas != null)
+            {
+                List<DatosConsola> catalogoFallback = gestorConsolas == null
+                    ? ConsolasJuego.CrearCatalogoHistoricoPorDefecto()
+                    : null;
+
+                for (int i = 0; i < idsConsolas.Count; i++)
+                {
+                    string id = idsConsolas[i];
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+
+                    DatosConsola consola = gestorConsolas != null
+                        ? gestorConsolas.ObtenerConsolaPorId(id)
+                        : BuscarConsolaEnLista(catalogoFallback, id);
+
+                    if (consola == null) continue;
+
+                    EstadoCicloConsola estado = consola.EvaluarEstadoEnFecha(fechaLanzamiento);
+                    bool esRetirada = estado == EstadoCicloConsola.Retirada;
+                    float mult = ObtenerMultiplicadorVentasPorCiclo(estado);
+
+                    ResultadoLanzamientoConsola res = new ResultadoLanzamientoConsola
+                    {
+                        idConsola = consola.idConsola,
+                        nombreConsola = consola.nombreConsola,
+                        nombreEmpresa = consola.nombreEmpresa,
+                        estadoAlLanzar = estado,
+                        ultimoTituloConsola = esRetirada,
+                        etiquetaEstado = esRetirada ? EtiquetaUltimoTituloConsola : "Vigente",
+                        multiplicadorVentasPorCiclo = mult
+                    };
+
+                    if (esRetirada)
+                    {
+                        proyecto.ultimoTituloConsola = true;
+                        proyecto.etiquetaUltimoTitulo = EtiquetaUltimoTituloConsola;
+                    }
+
+                    resultados.Add(res);
+                }
+            }
+
+            proyecto.resultadosConsolasAlLanzar = resultados;
+            return resultados;
+        }
+
+        /// <summary>
+        /// Devuelve el multiplicador de ventas aplicable a una consola concreta de un proyecto ya lanzado
+        /// (0.330f si esa consola se retiró durante el desarrollo; 1.0f para consolas activas o PC/móvil).
+        /// </summary>
+        public static float ObtenerMultiplicadorVentasConsolaEnProyecto(DatosProyectoVideojuego proyecto, string idConsola)
+        {
+            if (proyecto?.resultadosConsolasAlLanzar == null || string.IsNullOrWhiteSpace(idConsola))
+            {
+                return 1.0f;
+            }
+
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
+            for (int i = 0; i < proyecto.resultadosConsolasAlLanzar.Count; i++)
+            {
+                ResultadoLanzamientoConsola r = proyecto.resultadosConsolasAlLanzar[i];
+                if (r != null && EmpresasConsolas.NormalizarClave(r.idConsola) == norm)
+                {
+                    return r.multiplicadorVentasPorCiclo;
+                }
+            }
+
+            return 1.0f;
+        }
+
+        private static DatosConsola BuscarConsolaEnLista(List<DatosConsola> lista, string idConsola)
+        {
+            if (lista == null || string.IsNullOrWhiteSpace(idConsola)) return null;
+            string norm = EmpresasConsolas.NormalizarClave(idConsola);
+            for (int i = 0; i < lista.Count; i++)
+            {
+                if (lista[i] != null && EmpresasConsolas.NormalizarClave(lista[i].idConsola) == norm)
+                {
+                    return lista[i];
+                }
+            }
+            return null;
+        }
+
         public bool RegistrarProyectoParaDesarrollo(out DatosProyectoVideojuego proyectoRegistrado, out string mensajeEstado)
         {
             if (!ValidarNombreVideojuego(nombreVideojuegoActual, out mensajeEstado))
@@ -923,6 +1080,9 @@ namespace GameStudioDeals.UI.Gameplay
                 semanasTotalesEstimadas = proyectoActualEnConfiguracion.semanasTotalesEstimadas,
                 anoInicioDesarrollo = proyectoActualEnConfiguracion.anoInicioDesarrollo,
                 anoLanzamiento = proyectoActualEnConfiguracion.anoInicioDesarrollo,
+                consolasConservadasAlIniciar = proyectoActualEnConfiguracion.lanzamiento?.idsConsolasSeleccionadas != null
+                    ? new List<string>(proyectoActualEnConfiguracion.lanzamiento.idsConsolasSeleccionadas)
+                    : new List<string>(),
                 enDesarrollo = true,
                 finalizado = false,
                 progresoDesarrollo01 = 0f

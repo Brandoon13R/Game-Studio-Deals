@@ -325,6 +325,8 @@ namespace GameStudioDeals.UI.Gameplay
         public const int PrecioMinimoUSD = 15;
         public const int PasoPrecioUSD = 5;
         public const int AnoFormatoDigital = 2005;
+        public const int MesesAvisoSalidaProxima = 12;
+        public const string MensajeSalidaProxima = "Saldrá del mercado próximamente";
 
         public const float CostoBaseEdicionColeccionistaUSD = 150_000f;
         public const float CostoExtraArtbookUSD = 45_000f;
@@ -426,6 +428,71 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaDisponiblePlataforma(PlataformaLanzamiento plat, int anoActual)
         {
             return anoActual >= ObtenerDefinicionPlataforma(plat).anoDesbloqueo;
+        }
+
+        /// <summary>
+        /// Compara la fechaSalidaMercado (FechaCalendario de EmpresasConsolas.cs) con la fechaActual.
+        /// Devuelve true si la consola aún está activa pero le quedan 12 meses o menos antes de salir del mercado.
+        /// </summary>
+        public static bool EstaProximaASalirDelMercado(
+            FechaCalendario fechaSalidaMercado,
+            FechaCalendario fechaActual,
+            int mesesLimite = MesesAvisoSalidaProxima)
+        {
+            if (!fechaSalidaMercado.EsValida || !fechaActual.EsValida) return false;
+            if (fechaActual >= fechaSalidaMercado) return false;
+
+            DateTime dtActual = ConvertirADateTimeSeguro(fechaActual);
+            DateTime dtSalida = ConvertirADateTimeSeguro(fechaSalidaMercado);
+            return dtActual.AddMonths(Mathf.Max(1, mesesLimite)) >= dtSalida;
+        }
+
+        public static bool EstaProximaASalirDelMercado(
+            DatosConsola consola,
+            FechaCalendario fechaActual,
+            int mesesLimite = MesesAvisoSalidaProxima)
+        {
+            if (consola == null || !consola.TieneRetiroProgramado) return false;
+            if (!consola.EstaActivaEnFecha(fechaActual)) return false;
+            return EstaProximaASalirDelMercado(consola.fechaSalidaMercado, fechaActual, mesesLimite);
+        }
+
+        /// <summary>
+        /// Devuelve el mensaje oficial de aviso si faltan <= 12 meses para la salida del mercado; en caso contrario "".
+        /// </summary>
+        public static string ObtenerMensajeSalidaProxima(DatosConsola consola, FechaCalendario fechaActual)
+        {
+            return EstaProximaASalirDelMercado(consola, fechaActual) ? MensajeSalidaProxima : "";
+        }
+
+        /// <summary>
+        /// Devuelve la lista de consolas activas en la partida actual que saldrán del mercado en <= 12 meses.
+        /// </summary>
+        public static List<DatosConsola> ObtenerConsolasProximasASalir(
+            ConsolasJuego consolasJuego,
+            FechaCalendario fechaActual,
+            int mesesLimite = MesesAvisoSalidaProxima)
+        {
+            List<DatosConsola> proximas = new List<DatosConsola>();
+            if (consolasJuego == null) return proximas;
+
+            List<DatosConsola> activas = consolasJuego.ObtenerConsolasDisponiblesParaLanzamiento(fechaActual);
+            for (int i = 0; i < activas.Count; i++)
+            {
+                if (EstaProximaASalirDelMercado(activas[i], fechaActual, mesesLimite))
+                {
+                    proximas.Add(activas[i]);
+                }
+            }
+            return proximas;
+        }
+
+        private static DateTime ConvertirADateTimeSeguro(FechaCalendario f)
+        {
+            int ano = Mathf.Clamp(f.ano, 1, 9999);
+            int mes = Mathf.Clamp(f.mes, 1, 12);
+            int dia = Mathf.Clamp(f.dia, 1, DateTime.DaysInMonth(ano, mes));
+            return new DateTime(ano, mes, dia);
         }
 
         public static DefinicionCampanaMarketing ObtenerDefinicionMarketing(TipoCampanaMarketing tipo)

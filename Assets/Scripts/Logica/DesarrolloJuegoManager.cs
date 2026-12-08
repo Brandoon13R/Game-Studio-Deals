@@ -36,6 +36,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private VideoJuegos logicaVideoJuegos;
         [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private TimeControlManager timeControlManager;
+        [SerializeField] private ConsolasJuego consolasJuego;
 
         [Header("Configuración de Ritmo de Burbujas")]
         [Tooltip("Cada cuántos días del calendario se genera una burbuja de progreso.")]
@@ -123,6 +124,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>(FindObjectsInactive.Include);
             }
+            if (consolasJuego == null)
+            {
+                consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+            }
         }
 
         private void AsegurarComponentesVisualesDesarrollo()
@@ -180,6 +185,21 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             _proyectoActual = proyecto;
+
+            // Conservar las consolas que estaban vigentes al iniciar el desarrollo (nunca bloquear ni cancelar si se retiran luego)
+            if (_proyectoActual.consolasConservadasAlIniciar == null || _proyectoActual.consolasConservadasAlIniciar.Count == 0)
+            {
+                _proyectoActual.consolasConservadasAlIniciar = _proyectoActual.lanzamiento?.idsConsolasSeleccionadas != null
+                    ? new System.Collections.Generic.List<string>(_proyectoActual.lanzamiento.idsConsolasSeleccionadas)
+                    : new System.Collections.Generic.List<string>();
+            }
+            _proyectoActual.ultimoTituloConsola = false;
+            _proyectoActual.etiquetaUltimoTitulo = "";
+            if (_proyectoActual.resultadosConsolasAlLanzar != null)
+            {
+                _proyectoActual.resultadosConsolasAlLanzar.Clear();
+            }
+
             puntosDiseno = 0;
             puntosTecnologia = 0;
             bugsActuales = 0;
@@ -368,8 +388,22 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Finaliza el desarrollo cuando el proyecto llegó al 100%, limpia el estado activo
-        /// y dispara OnJuegoLanzado para conectar la pantalla de reseñas y ventas.
+        /// Regla flexible: multiplicador de ventas por ciclo de consola (0.330f si ya está retirada; 1.0f si sigue activa).
+        /// </summary>
+        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado)
+        {
+            return VideoJuegos.ObtenerMultiplicadorVentasPorCiclo(estado);
+        }
+
+        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaActual)
+        {
+            return VideoJuegos.ObtenerMultiplicadorVentasPorCiclo(consola, fechaActual);
+        }
+
+        /// <summary>
+        /// Finaliza el desarrollo cuando el proyecto llegó al 100%, evalúa cada consola conservada
+        /// contra la fecha actual (aplicando "Último título de la consola" y 0.330f solo a las retiradas),
+        /// limpia el estado activo y dispara OnJuegoLanzado.
         /// </summary>
         public bool LanzarJuegoActual()
         {
@@ -378,18 +412,25 @@ namespace GameStudioDeals.UI.Gameplay
                 return false;
             }
 
+            ResolverReferencias();
+
             VideoJuegos.DatosProyectoVideojuego lanzado = _proyectoActual;
             int disenoFinal = puntosDiseno;
             int techFinal = puntosTecnologia;
             int bugsFinal = bugsActuales;
 
+            FechaCalendario fechaActual = timeControlManager != null
+                ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+                : (logicaVideoJuegos != null ? logicaVideoJuegos.FechaActualJuego : new FechaCalendario(1, 1, 2000));
+
             lanzado.enDesarrollo = false;
             lanzado.finalizado = true;
             lanzado.progresoDesarrollo01 = 1f;
-            if (timeControlManager != null)
-            {
-                lanzado.anoLanzamiento = timeControlManager.CurrentYear;
-            }
+            lanzado.anoLanzamiento = fechaActual.ano;
+
+            // Evaluar cada consola seleccionada contra la fecha actual del juego sin bloquear el lanzamiento
+            System.Collections.Generic.List<VideoJuegos.ResultadoLanzamientoConsola> evalConsolas =
+                VideoJuegos.EvaluarConsolasAlLanzar(lanzado, fechaActual, consolasJuego);
 
             enDesarrollo = false;
             listoParaLanzar = false;
@@ -401,7 +442,25 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SetNoActiveProject();
             }
 
-            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO! '{lanzado.nombreVideojuego}' — Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal} | Hype: {lanzado.porcentajeHypeProyecto:0}%.");
+            string detalleRetiradas = "";
+            if (lanzado.ultimoTituloConsola && evalConsolas != null)
+            {
+                System.Collections.Generic.List<string> partes = new System.Collections.Generic.List<string>();
+                for (int i = 0; i < evalConsolas.Count; i++)
+                {
+                    var r = evalConsolas[i];
+                    if (r.ultimoTituloConsola)
+                    {
+                        partes.Add($"{r.nombreConsola} [{r.etiquetaEstado}, x{r.multiplicadorVentasPorCiclo:0.000}]");
+                    }
+                }
+                if (partes.Count > 0)
+                {
+                    detalleRetiradas = " | Retiradas durante desarrollo: " + string.Join(", ", partes);
+                }
+            }
+
+            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO ({fechaActual})! '{lanzado.nombreVideojuego}' — Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal} | Hype: {lanzado.porcentajeHypeProyecto:0}%.{detalleRetiradas}");
             OnProgresoActualizado?.Invoke(0f, faseActual);
             OnJuegoLanzado?.Invoke(lanzado, disenoFinal, techFinal, bugsFinal);
             return true;
