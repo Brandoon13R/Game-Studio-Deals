@@ -38,9 +38,11 @@ namespace GameStudioDeals.UI.Gameplay
         public const float MultiplicadorVentasFinDeCicloProximo = 0.70f;
         public const float MultiplicadorVentasRetirada = 0.330f;
         public const int MesesAvisoSalidaProxima = 12;
+        public const int MesesVentanaDevKitProximaConsola = 18;
         public const string MensajeSalidaProxima = "Saldrá del mercado próximamente";
         public const string EtiquetaFinDeCicloProximo = "Fin de ciclo próximo";
         public const string EtiquetaUltimoTitulo = "Último título de la consola";
+        public const string EtiquetaDevKitLanzamiento = "DevKit / Título de Lanzamiento";
 
         [Header("Identidad")]
         public string idConsola;
@@ -66,6 +68,9 @@ namespace GameStudioDeals.UI.Gameplay
         public int semanasPorteo = 2;
         public float cuotaMercadoBase = 1.0f;
 
+        [Header("Base Instalada (Unidades Vendidas Máximas en su Vida Útil)")]
+        public long baseInstaladaMaxima = 0L;
+
         public bool TieneRetiroProgramado => fechaSalidaMercado.EsValida;
 
         public DatosConsola()
@@ -83,7 +88,8 @@ namespace GameStudioDeals.UI.Gameplay
             FechaCalendario fechaSalidaMercado,
             float costoLicenciaUSD,
             int semanasPorteo,
-            float cuotaMercadoBase)
+            float cuotaMercadoBase,
+            long baseInstaladaMaxima = 0L)
         {
             this.idConsola = idConsola;
             this.nombreConsola = nombreConsola;
@@ -99,6 +105,7 @@ namespace GameStudioDeals.UI.Gameplay
             this.costoLicenciaUSD = costoLicenciaUSD;
             this.semanasPorteo = semanasPorteo;
             this.cuotaMercadoBase = cuotaMercadoBase;
+            this.baseInstaladaMaxima = Math.Max(0L, baseInstaladaMaxima);
             this.estadoActual = EstadoCicloConsola.NoLanzada;
         }
 
@@ -239,6 +246,137 @@ namespace GameStudioDeals.UI.Gameplay
             int mes = Mathf.Clamp(f.mes, 1, 12);
             int dia = Mathf.Clamp(f.dia, 1, DateTime.DaysInMonth(ano, mes));
             return new DateTime(ano, mes, dia);
+        }
+
+        /// <summary>
+        /// Evalúa si la consola todavía NO sale al mercado, pero está a <= mesesLimite (18 meses por defecto)
+        /// de su fechaLanzamiento, siendo elegible para contratos anticipados DevKit / Título de Lanzamiento.
+        /// </summary>
+        public bool EstaProximaALanzarseEnFecha(FechaCalendario fechaActual, int mesesLimite = MesesVentanaDevKitProximaConsola)
+        {
+            if (!fechaActual.EsValida || !fechaLanzamiento.EsValida) return false;
+            if (fechaActual >= fechaLanzamiento) return false;
+            return FechaEstaDentroDeMeses(fechaActual, fechaLanzamiento, mesesLimite);
+        }
+
+        /// <summary>
+        /// Calcula el factor de curva de base instalada activa (0.0 a 1.0) según la fecha actual del juego:
+        /// - Año 1 (Arranque): 15% – 25% de baseInstaladaMaxima.
+        /// - Años pico: 80% – 100% de baseInstaladaMaxima.
+        /// - Fin de ciclo / Retirada: cae a 20% – 30% (conservando además la penalización de último título en ventas).
+        /// </summary>
+        public float CalcularFactorCurvaBaseInstalada(FechaCalendario fechaActual)
+        {
+            if (!fechaActual.EsValida || !fechaLanzamiento.EsValida) return 0f;
+
+            EstadoCicloConsola estado = EvaluarEstadoEnFecha(fechaActual);
+            if (estado == EstadoCicloConsola.NoLanzada)
+            {
+                return 0f;
+            }
+
+            if (estado == EstadoCicloConsola.Retirada)
+            {
+                return 0.20f;
+            }
+
+            if (estado == EstadoCicloConsola.FinDeCicloProximo)
+            {
+                if (TieneRetiroProgramado && fechaLanzamientoSucesora.EsValida)
+                {
+                    float totalTransicion = Mathf.Max(1f, CalcularMesesEntre(fechaLanzamientoSucesora, fechaSalidaMercado));
+                    float transcurrido = Mathf.Clamp(CalcularMesesEntre(fechaLanzamientoSucesora, fechaActual), 0f, totalTransicion);
+                    float t = transcurrido / totalTransicion;
+                    return Mathf.Lerp(0.30f, 0.20f, t);
+                }
+                return 0.25f;
+            }
+
+            // Estado Activa
+            float mesesDesdeLanzamiento = Mathf.Max(0f, CalcularMesesEntre(fechaLanzamiento, fechaActual));
+
+            // Año 1 (Arranque): 15% – 25%
+            if (mesesDesdeLanzamiento <= 12f)
+            {
+                return Mathf.Lerp(0.15f, 0.25f, mesesDesdeLanzamiento / 12f);
+            }
+
+            if (TieneRetiroProgramado)
+            {
+                float mesesRestantes = Mathf.Max(0f, CalcularMesesEntre(fechaActual, fechaSalidaMercado));
+
+                // Último tramo previo al retiro (sin sucesora): cae a 20% – 30%
+                if (mesesRestantes <= 12f)
+                {
+                    return Mathf.Lerp(0.20f, 0.30f, Mathf.Clamp01(mesesRestantes / 12f));
+                }
+
+                float duracionTotal = Mathf.Max(25f, CalcularMesesEntre(fechaLanzamiento, fechaSalidaMercado));
+                float duracionIntermedia = Mathf.Max(1f, duracionTotal - 24f);
+                float progreso = Mathf.Clamp01((mesesDesdeLanzamiento - 12f) / duracionIntermedia);
+
+                if (progreso < 0.20f)
+                {
+                    // Rampa de adopción temprana hacia años pico (25% -> 80%)
+                    return Mathf.Lerp(0.25f, 0.80f, progreso / 0.20f);
+                }
+                if (progreso <= 0.55f)
+                {
+                    // Años pico crecientes (80% -> 100%)
+                    return Mathf.Lerp(0.80f, 1.00f, (progreso - 0.20f) / 0.35f);
+                }
+                if (progreso <= 0.85f)
+                {
+                    // Meseta pico madura (100% -> 80%)
+                    return Mathf.Lerp(1.00f, 0.80f, (progreso - 0.55f) / 0.30f);
+                }
+
+                // Descenso hacia fin de ciclo (80% -> 30%)
+                return Mathf.Lerp(0.80f, 0.30f, (progreso - 0.85f) / 0.15f);
+            }
+            else
+            {
+                // Consola sin retiro programado ("Activa")
+                if (mesesDesdeLanzamiento <= 24f)
+                {
+                    return Mathf.Lerp(0.25f, 0.80f, (mesesDesdeLanzamiento - 12f) / 12f);
+                }
+                if (mesesDesdeLanzamiento <= 60f)
+                {
+                    return Mathf.Lerp(0.80f, 1.00f, (mesesDesdeLanzamiento - 24f) / 36f);
+                }
+                return 1.00f;
+            }
+        }
+
+        /// <summary>
+        /// Devuelve la base instalada activa estimada (en consolas vendidas activas) para la fecha dada.
+        /// Si incluirProyeccionDevKit es true y la consola aún no sale, proyecta su arranque (20% de baseInstaladaMaxima)
+        /// para contratos de Título de Lanzamiento / DevKit.
+        /// </summary>
+        public long CalcularBaseInstaladaActiva(FechaCalendario fechaActual, bool incluirProyeccionDevKit = false)
+        {
+            if (baseInstaladaMaxima <= 0L)
+            {
+                ConsolasJuego.SincronizarBaseInstaladaSiFalta(this);
+            }
+            if (baseInstaladaMaxima <= 0L) return 0L;
+
+            float factor = CalcularFactorCurvaBaseInstalada(fechaActual);
+            if (factor <= 0f && incluirProyeccionDevKit && EvaluarEstadoEnFecha(fechaActual) == EstadoCicloConsola.NoLanzada)
+            {
+                // Proyección de ventana de lanzamiento (Año 1: ~20% de base máxima) para DevKit
+                factor = 0.20f;
+            }
+
+            return (long)Math.Round(baseInstaladaMaxima * (double)factor);
+        }
+
+        private static float CalcularMesesEntre(FechaCalendario inicio, FechaCalendario fin)
+        {
+            DateTime dtInicio = ConvertirADateTimeSeguro(inicio);
+            DateTime dtFin = ConvertirADateTimeSeguro(fin);
+            return (float)((dtFin - dtInicio).TotalDays / 30.4375d);
         }
 
         /// <summary>
@@ -439,7 +577,38 @@ namespace GameStudioDeals.UI.Gameplay
             }
             else
             {
+                SincronizarBasesInstaladas(catalogoConsolas);
                 VincularSucesorasGeneracionales(catalogoConsolas);
+            }
+        }
+
+        public static void SincronizarBaseInstaladaSiFalta(DatosConsola consola)
+        {
+            if (consola == null || consola.baseInstaladaMaxima > 0L) return;
+            if (_catalogoMaestroCache == null || _catalogoMaestroCache.Count < 48)
+            {
+                _catalogoMaestroCache = CrearCatalogoHistoricoPorDefecto();
+            }
+
+            for (int i = 0; i < _catalogoMaestroCache.Count; i++)
+            {
+                if (_catalogoMaestroCache[i] != null && _catalogoMaestroCache[i].CoincideId(consola.idConsola))
+                {
+                    consola.baseInstaladaMaxima = _catalogoMaestroCache[i].baseInstaladaMaxima;
+                    break;
+                }
+            }
+        }
+
+        public static void SincronizarBasesInstaladas(IList<DatosConsola> lista)
+        {
+            if (lista == null) return;
+            for (int i = 0; i < lista.Count; i++)
+            {
+                if (lista[i] != null && lista[i].baseInstaladaMaxima <= 0L)
+                {
+                    SincronizarBaseInstaladaSiFalta(lista[i]);
+                }
             }
         }
 
@@ -517,88 +686,88 @@ namespace GameStudioDeals.UI.Gameplay
                 // =============================================================
 
                 // 1. Sonymax (5)
-                new DatosConsola("playmax_1", "PlayMax 1", "PlayStation 1", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(9, 9, 1995),   F(1, 10, 2004),  120_000f, 1, 1.05f),
-                new DatosConsola("playmax_2", "PlayMax 2", "PlayStation 2", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(26, 10, 2000), F(8, 11, 2013),  160_000f, 2, 1.35f),
-                new DatosConsola("playmax_3", "PlayMax 3", "PlayStation 3", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(17, 11, 2006), F(29, 5, 2017),  200_000f, 2, 1.25f),
-                new DatosConsola("playmax_4", "PlayMax 4", "PlayStation 4", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(15, 11, 2013), F(31, 12, 2025), 220_000f, 2, 1.40f),
-                new DatosConsola("playmax_5", "PlayMax 5", "PlayStation 5", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(12, 11, 2020), Activa,          260_000f, 2, 1.45f),
+                new DatosConsola("playmax_1", "PlayMax 1", "PlayStation 1", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(9, 9, 1995),   F(1, 10, 2004),  120_000f, 1, 1.05f, 102_000_000L),
+                new DatosConsola("playmax_2", "PlayMax 2", "PlayStation 2", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(26, 10, 2000), F(8, 11, 2013),  160_000f, 2, 1.35f, 155_000_000L),
+                new DatosConsola("playmax_3", "PlayMax 3", "PlayStation 3", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(17, 11, 2006), F(29, 5, 2017),  200_000f, 2, 1.25f,  87_000_000L),
+                new DatosConsola("playmax_4", "PlayMax 4", "PlayStation 4", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(15, 11, 2013), F(31, 12, 2025), 220_000f, 2, 1.40f, 117_000_000L),
+                new DatosConsola("playmax_5", "PlayMax 5", "PlayStation 5", FabricanteConsola.Sonymax, "sonymax", TipoEmpresaConsola.Primordial, F(12, 11, 2020), Activa,          260_000f, 2, 1.45f,  75_000_000L),
 
                 // 2. Microbox (4)
-                new DatosConsola("microbox_clasica", "Microbox Clásica", "Xbox",            FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(15, 11, 2001), F(12, 8, 2008),  150_000f, 2, 0.95f),
-                new DatosConsola("microbox_360",     "Microbox 360",     "Xbox 360",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2005), F(20, 4, 2016),  180_000f, 2, 1.25f),
-                new DatosConsola("microbox_one",     "Microbox One",     "Xbox One",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2013), F(31, 12, 2023), 200_000f, 2, 1.15f),
-                new DatosConsola("microbox_series",  "Microbox Series",  "Xbox Series X/S", FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(10, 11, 2020), Activa,          240_000f, 2, 1.25f),
+                new DatosConsola("microbox_clasica", "Microbox Clásica", "Xbox",            FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(15, 11, 2001), F(12, 8, 2008),  150_000f, 2, 0.95f, 24_000_000L),
+                new DatosConsola("microbox_360",     "Microbox 360",     "Xbox 360",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2005), F(20, 4, 2016),  180_000f, 2, 1.25f, 84_000_000L),
+                new DatosConsola("microbox_one",     "Microbox One",     "Xbox One",        FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(22, 11, 2013), F(31, 12, 2023), 200_000f, 2, 1.15f, 58_000_000L),
+                new DatosConsola("microbox_series",  "Microbox Series",  "Xbox Series X/S", FabricanteConsola.Microbox, "microbox", TipoEmpresaConsola.Primordial, F(10, 11, 2020), Activa,          240_000f, 2, 1.25f, 35_000_000L),
 
                 // 3. Ninvento (6)
-                new DatosConsola("ninvento_64",       "Ninvento 64",       "Nintendo 64",       FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(29, 9, 1996),  F(20, 8, 2002),  110_000f, 1, 0.95f),
-                new DatosConsola("ninvento_cube",     "Ninvento Cube",     "GameCube",          FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2001), F(14, 8, 2007),  140_000f, 2, 1.00f),
-                new DatosConsola("ninvento_vii",      "Ninvento Vii",      "Wii",               FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(19, 11, 2006), F(20, 10, 2013), 150_000f, 2, 1.30f),
-                new DatosConsola("ninvento_vii_u",    "Ninvento Vii U",    "Wii U",             FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2012), F(31, 1, 2017),  160_000f, 2, 0.80f),
-                new DatosConsola("ninvento_switch",   "Ninvento Switch",   "Nintendo Switch",   FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(3, 3, 2017),   F(31, 12, 2027), 190_000f, 2, 1.45f),
-                new DatosConsola("ninvento_switch_2", "Ninvento Switch 2", "Nintendo Switch 2", FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(5, 6, 2025),   Activa,          230_000f, 2, 1.50f),
+                new DatosConsola("ninvento_64",       "Ninvento 64",       "Nintendo 64",       FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(29, 9, 1996),  F(20, 8, 2002),  110_000f, 1, 0.95f,  33_000_000L),
+                new DatosConsola("ninvento_cube",     "Ninvento Cube",     "GameCube",          FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2001), F(14, 8, 2007),  140_000f, 2, 1.00f,  22_000_000L),
+                new DatosConsola("ninvento_vii",      "Ninvento Vii",      "Wii",               FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(19, 11, 2006), F(20, 10, 2013), 150_000f, 2, 1.30f, 101_000_000L),
+                new DatosConsola("ninvento_vii_u",    "Ninvento Vii U",    "Wii U",             FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(18, 11, 2012), F(31, 1, 2017),  160_000f, 2, 0.80f,  13_500_000L),
+                new DatosConsola("ninvento_switch",   "Ninvento Switch",   "Nintendo Switch",   FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(3, 3, 2017),   F(31, 12, 2027), 190_000f, 2, 1.45f, 146_000_000L),
+                new DatosConsola("ninvento_switch_2", "Ninvento Switch 2", "Nintendo Switch 2", FabricanteConsola.Ninvento, "ninvento", TipoEmpresaConsola.Primordial, F(5, 6, 2025),   Activa,          230_000f, 2, 1.50f,  65_000_000L),
 
                 // 4. Segaia (1)
-                new DatosConsola("segaia_dream", "Segaia Dream", "Dreamcast", FabricanteConsola.Segaia, "segaia", TipoEmpresaConsola.Primordial, F(9, 9, 1999), F(14, 2, 2002), 100_000f, 1, 0.80f),
+                new DatosConsola("segaia_dream", "Segaia Dream", "Dreamcast", FabricanteConsola.Segaia, "segaia", TipoEmpresaConsola.Primordial, F(9, 9, 1999), F(14, 2, 2002), 100_000f, 1, 0.80f, 9_100_000L),
 
                 // =============================================================
                 // EMPRESAS ALEATORIAS (32 CONSOLAS)
                 // =============================================================
 
                 // 5. VortexSystems (2)
-                new DatosConsola("vortex_one", "Vortex One", "Potencia / Tech Gen 1", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(14, 10, 2010), F(15, 11, 2017), 210_000f, 2, 1.20f),
-                new DatosConsola("vortex_x",   "Vortex X",   "Potencia / Tech Gen 2", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(18, 10, 2018), Activa,          250_000f, 2, 1.35f),
+                new DatosConsola("vortex_one", "Vortex One", "Potencia / Tech Gen 1", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(14, 10, 2010), F(15, 11, 2017), 210_000f, 2, 1.20f, 45_000_000L),
+                new DatosConsola("vortex_x",   "Vortex X",   "Potencia / Tech Gen 2", FabricanteConsola.VortexSystems, "vortex_systems", TipoEmpresaConsola.Aleatoria, F(18, 10, 2018), Activa,          250_000f, 2, 1.35f, 68_000_000L),
 
                 // 6. KronoPlay (2)
-                new DatosConsola("krono_deck",   "Krono Deck",   "Híbrida Indie Gen 1", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(12, 6, 2014),  F(30, 9, 2021), 130_000f, 1, 1.10f),
-                new DatosConsola("krono_deck_2", "Krono Deck 2", "Híbrida Indie Gen 2", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(15, 11, 2021), Activa,         170_000f, 1, 1.25f),
+                new DatosConsola("krono_deck",   "Krono Deck",   "Híbrida Indie Gen 1", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(12, 6, 2014),  F(30, 9, 2021), 130_000f, 1, 1.10f, 28_000_000L),
+                new DatosConsola("krono_deck_2", "Krono Deck 2", "Híbrida Indie Gen 2", FabricanteConsola.KronoPlay, "kronoplay", TipoEmpresaConsola.Aleatoria, F(15, 11, 2021), Activa,         170_000f, 1, 1.25f, 48_000_000L),
 
                 // 7. Nebula Interactive (2)
-                new DatosConsola("nebula_core",  "Nebula Core",  "Online / Live Service Gen 1", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(8, 11, 2011),  F(20, 12, 2019), 180_000f, 2, 1.15f),
-                new DatosConsola("nebula_cloud", "Nebula Cloud", "Online / Live Service Gen 2", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(20, 11, 2020), Activa,          210_000f, 2, 1.25f),
+                new DatosConsola("nebula_core",  "Nebula Core",  "Online / Live Service Gen 1", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(8, 11, 2011),  F(20, 12, 2019), 180_000f, 2, 1.15f, 38_000_000L),
+                new DatosConsola("nebula_cloud", "Nebula Cloud", "Online / Live Service Gen 2", FabricanteConsola.NebulaInteractive, "nebula_interactive", TipoEmpresaConsola.Aleatoria, F(20, 11, 2020), Activa,          210_000f, 2, 1.25f, 55_000_000L),
 
                 // 8. AetherTech (3)
-                new DatosConsola("aether_pulse", "Aether Pulse", "Competidor Temprano Gen 1", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(5, 11, 2003),  F(10, 6, 2010), 150_000f, 2, 1.00f),
-                new DatosConsola("aether_nova",  "Aether Nova",  "Competidor Temprano Gen 2", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(12, 11, 2010), F(15, 8, 2018), 190_000f, 2, 1.15f),
-                new DatosConsola("aether_prism", "Aether Prism", "Competidor Temprano Gen 3", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(10, 11, 2018), Activa,         230_000f, 2, 1.25f),
+                new DatosConsola("aether_pulse", "Aether Pulse", "Competidor Temprano Gen 1", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(5, 11, 2003),  F(10, 6, 2010), 150_000f, 2, 1.00f, 26_000_000L),
+                new DatosConsola("aether_nova",  "Aether Nova",  "Competidor Temprano Gen 2", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(12, 11, 2010), F(15, 8, 2018), 190_000f, 2, 1.15f, 44_000_000L),
+                new DatosConsola("aether_prism", "Aether Prism", "Competidor Temprano Gen 3", FabricanteConsola.AetherTech, "aethertech", TipoEmpresaConsola.Aleatoria, F(10, 11, 2018), Activa,         230_000f, 2, 1.25f, 62_000_000L),
 
                 // 9. Hyperion Corp (3)
-                new DatosConsola("hyperion_128",      "Hyperion 128",      "Gama Alta Gen 1", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(22, 9, 2004),  F(30, 11, 2012), 185_000f, 2, 1.10f),
-                new DatosConsola("hyperion_evo",      "Hyperion Evo",      "Gama Alta Gen 2", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(19, 11, 2013), F(15, 10, 2021), 225_000f, 2, 1.25f),
-                new DatosConsola("hyperion_infinity", "Hyperion Infinity", "Gama Alta Gen 3", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(4, 11, 2021),  Activa,          270_000f, 2, 1.35f),
+                new DatosConsola("hyperion_128",      "Hyperion 128",      "Gama Alta Gen 1", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(22, 9, 2004),  F(30, 11, 2012), 185_000f, 2, 1.10f, 30_000_000L),
+                new DatosConsola("hyperion_evo",      "Hyperion Evo",      "Gama Alta Gen 2", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(19, 11, 2013), F(15, 10, 2021), 225_000f, 2, 1.25f, 52_000_000L),
+                new DatosConsola("hyperion_infinity", "Hyperion Infinity", "Gama Alta Gen 3", FabricanteConsola.HyperionCorp, "hyperion_corp", TipoEmpresaConsola.Aleatoria, F(4, 11, 2021),  Activa,          270_000f, 2, 1.35f, 70_000_000L),
 
                 // 10. Kitsune Works (4)
-                new DatosConsola("kitsune_pocket",  "Kitsune Pocket",  "Portátil JRPG Gen 1", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(21, 3, 2001),  F(10, 8, 2008),  125_000f, 1, 1.05f),
-                new DatosConsola("kitsune_dual",    "Kitsune Dual",    "Portátil JRPG Gen 2", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(15, 11, 2008), F(30, 6, 2016),  150_000f, 1, 1.20f),
-                new DatosConsola("kitsune_mirage",  "Kitsune Mirage",  "Portátil JRPG Gen 3", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(18, 5, 2016),  F(31, 12, 2023), 185_000f, 2, 1.25f),
-                new DatosConsola("kitsune_horizon", "Kitsune Horizon", "Portátil JRPG Gen 4", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(22, 11, 2023), Activa,          220_000f, 2, 1.35f),
+                new DatosConsola("kitsune_pocket",  "Kitsune Pocket",  "Portátil JRPG Gen 1", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(21, 3, 2001),  F(10, 8, 2008),  125_000f, 1, 1.05f, 34_000_000L),
+                new DatosConsola("kitsune_dual",    "Kitsune Dual",    "Portátil JRPG Gen 2", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(15, 11, 2008), F(30, 6, 2016),  150_000f, 1, 1.20f, 58_000_000L),
+                new DatosConsola("kitsune_mirage",  "Kitsune Mirage",  "Portátil JRPG Gen 3", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(18, 5, 2016),  F(31, 12, 2023), 185_000f, 2, 1.25f, 64_000_000L),
+                new DatosConsola("kitsune_horizon", "Kitsune Horizon", "Portátil JRPG Gen 4", FabricanteConsola.KitsuneWorks, "kitsune_works", TipoEmpresaConsola.Aleatoria, F(22, 11, 2023), Activa,          220_000f, 2, 1.35f, 72_000_000L),
 
                 // 11. Onyx Dynamics (4)
-                new DatosConsola("onyx_640",          "Onyx 640",          "Hardware Lujo Gen 1", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(10, 11, 2002), F(15, 9, 2009),  190_000f, 2, 1.05f),
-                new DatosConsola("onyx_cinema",       "Onyx Cinema",       "Hardware Lujo Gen 2", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(12, 11, 2009), F(20, 11, 2016), 230_000f, 2, 1.20f),
-                new DatosConsola("onyx_sovereign",    "Onyx Sovereign",    "Hardware Lujo Gen 3", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(8, 11, 2016),  F(31, 12, 2024), 260_000f, 2, 1.30f),
-                new DatosConsola("onyx_sovereign_ii", "Onyx Sovereign II", "Hardware Lujo Gen 4", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(14, 11, 2024), Activa,          295_000f, 2, 1.40f),
+                new DatosConsola("onyx_640",          "Onyx 640",          "Hardware Lujo Gen 1", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(10, 11, 2002), F(15, 9, 2009),  190_000f, 2, 1.05f, 20_000_000L),
+                new DatosConsola("onyx_cinema",       "Onyx Cinema",       "Hardware Lujo Gen 2", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(12, 11, 2009), F(20, 11, 2016), 230_000f, 2, 1.20f, 36_000_000L),
+                new DatosConsola("onyx_sovereign",    "Onyx Sovereign",    "Hardware Lujo Gen 3", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(8, 11, 2016),  F(31, 12, 2024), 260_000f, 2, 1.30f, 48_000_000L),
+                new DatosConsola("onyx_sovereign_ii", "Onyx Sovereign II", "Hardware Lujo Gen 4", FabricanteConsola.OnyxDynamics, "onyx_dynamics", TipoEmpresaConsola.Aleatoria, F(14, 11, 2024), Activa,          295_000f, 2, 1.40f, 55_000_000L),
 
                 // 12. Solaris Ent. (3)
-                new DatosConsola("solaris_move",      "Solaris Move",      "Movimiento / Familiar", FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(16, 11, 2005), F(20, 5, 2012),  145_000f, 1, 1.15f),
-                new DatosConsola("solaris_vision_vr", "Solaris Vision VR", "VR Gen 1",              FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(28, 10, 2012), F(10, 10, 2019), 185_000f, 2, 1.10f),
-                new DatosConsola("solaris_sphere",    "Solaris Sphere",    "VR / Familiar Gen 2",   FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(15, 11, 2019), Activa,          220_000f, 2, 1.25f),
+                new DatosConsola("solaris_move",      "Solaris Move",      "Movimiento / Familiar", FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(16, 11, 2005), F(20, 5, 2012),  145_000f, 1, 1.15f, 42_000_000L),
+                new DatosConsola("solaris_vision_vr", "Solaris Vision VR", "VR Gen 1",              FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(28, 10, 2012), F(10, 10, 2019), 185_000f, 2, 1.10f, 24_000_000L),
+                new DatosConsola("solaris_sphere",    "Solaris Sphere",    "VR / Familiar Gen 2",   FabricanteConsola.SolarisEnt, "solaris_ent", TipoEmpresaConsola.Aleatoria, F(15, 11, 2019), Activa,          220_000f, 2, 1.25f, 46_000_000L),
 
                 // 13. Valhalla Systems (3)
-                new DatosConsola("valhalla_core",   "Valhalla Core",   "RPG / Mundo Abierto Gen 1", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(24, 11, 2006), F(15, 11, 2014), 175_000f, 2, 1.15f),
-                new DatosConsola("valhalla_odin",   "Valhalla Odin",   "RPG / Mundo Abierto Gen 2", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(12, 11, 2014), F(20, 11, 2022), 215_000f, 2, 1.25f),
-                new DatosConsola("valhalla_asgard", "Valhalla Asgard", "RPG / Mundo Abierto Gen 3", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(17, 11, 2022), Activa,          255_000f, 2, 1.35f),
+                new DatosConsola("valhalla_core",   "Valhalla Core",   "RPG / Mundo Abierto Gen 1", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(24, 11, 2006), F(15, 11, 2014), 175_000f, 2, 1.15f, 35_000_000L),
+                new DatosConsola("valhalla_odin",   "Valhalla Odin",   "RPG / Mundo Abierto Gen 2", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(12, 11, 2014), F(20, 11, 2022), 215_000f, 2, 1.25f, 54_000_000L),
+                new DatosConsola("valhalla_asgard", "Valhalla Asgard", "RPG / Mundo Abierto Gen 3", FabricanteConsola.ValhallaSystems, "valhalla_systems", TipoEmpresaConsola.Aleatoria, F(17, 11, 2022), Activa,          255_000f, 2, 1.35f, 66_000_000L),
 
                 // 14. TitanGrid (3)
-                new DatosConsola("titan_arena", "Titan Arena", "Competitivo / Esports Gen 1", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(4, 10, 2007),  F(12, 12, 2014), 175_000f, 2, 1.15f),
-                new DatosConsola("titan_pro",   "Titan Pro",   "Competitivo / Esports Gen 2", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(10, 11, 2014), F(15, 11, 2021), 215_000f, 2, 1.25f),
-                new DatosConsola("titan_apex",  "Titan Apex",  "Competitivo / Esports Gen 3", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(19, 11, 2021), Activa,          250_000f, 2, 1.35f),
+                new DatosConsola("titan_arena", "Titan Arena", "Competitivo / Esports Gen 1", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(4, 10, 2007),  F(12, 12, 2014), 175_000f, 2, 1.15f, 32_000_000L),
+                new DatosConsola("titan_pro",   "Titan Pro",   "Competitivo / Esports Gen 2", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(10, 11, 2014), F(15, 11, 2021), 215_000f, 2, 1.25f, 50_000_000L),
+                new DatosConsola("titan_apex",  "Titan Apex",  "Competitivo / Esports Gen 3", FabricanteConsola.TitanGrid, "titangrid", TipoEmpresaConsola.Aleatoria, F(19, 11, 2021), Activa,          250_000f, 2, 1.35f, 64_000_000L),
 
                 // 15. PulseBox (2 — quiebra el 18/01/2023)
-                new DatosConsola("pulse_mini",   "Pulse Mini",   "Microconsola Gen 1", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(14, 6, 2013),  F(30, 9, 2018),  95_000f,  1, 0.85f),
-                new DatosConsola("pulse_stream", "Pulse Stream", "Nube / Microconsola", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(19, 11, 2019), F(18, 1, 2023), 120_000f, 1, 0.90f),
+                new DatosConsola("pulse_mini",   "Pulse Mini",   "Microconsola Gen 1", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(14, 6, 2013),  F(30, 9, 2018),  95_000f,  1, 0.85f, 12_000_000L),
+                new DatosConsola("pulse_stream", "Pulse Stream", "Nube / Microconsola", FabricanteConsola.PulseBox, "pulsebox", TipoEmpresaConsola.Aleatoria, F(19, 11, 2019), F(18, 1, 2023), 120_000f, 1, 0.90f, 16_000_000L),
 
                 // 16. Zenith Interactive (1)
-                new DatosConsola("zenith_one", "Zenith One", "Gigante Tech AAA", FabricanteConsola.ZenithInteractive, "zenith_interactive", TipoEmpresaConsola.Aleatoria, F(11, 11, 2021), Activa, 300_000f, 2, 1.50f)
+                new DatosConsola("zenith_one", "Zenith One", "Gigante Tech AAA", FabricanteConsola.ZenithInteractive, "zenith_interactive", TipoEmpresaConsola.Aleatoria, F(11, 11, 2021), Activa, 300_000f, 2, 1.50f, 78_000_000L)
             };
 
             VincularSucesorasGeneracionales(lista);
@@ -848,6 +1017,122 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
             return masReciente;
+        }
+
+        /// <summary>
+        /// Devuelve la próxima consola de una empresa (aún no lanzada) que esté a <= mesesLimite (18 meses por defecto)
+        /// de su fechaLanzamiento, siempre que la empresa participe en la partida actual.
+        /// </summary>
+        public DatosConsola ObtenerProximaConsolaDeEmpresa(
+            string nombreOIdEmpresa,
+            FechaCalendario? fecha = null,
+            int mesesLimite = DatosConsola.MesesVentanaDevKitProximaConsola)
+        {
+            ResolverReferencias();
+            AsegurarCatalogoInicializado();
+            if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return null;
+
+            FechaCalendario f = fecha ?? ObtenerFechaDesdeReloj();
+            DatosConsola candidata = null;
+
+            for (int i = 0; i < catalogoConsolas.Count; i++)
+            {
+                DatosConsola c = catalogoConsolas[i];
+                if (c == null) continue;
+                if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
+                if (!c.PerteneceAEmpresa(nombreOIdEmpresa)) continue;
+                if (!c.EstaProximaALanzarseEnFecha(f, mesesLimite)) continue;
+
+                if (candidata == null || c.fechaLanzamiento < candidata.fechaLanzamiento)
+                {
+                    candidata = c;
+                }
+            }
+
+            return candidata;
+        }
+
+        /// <summary>
+        /// Indica si la empresa puede ofertar exclusividades en esta fecha: tiene al menos una consola activa
+        /// O una próxima consola a <= 18 meses de lanzamiento (DevKit).
+        /// </summary>
+        public bool TieneConsolaActivaOProximaLaEmpresa(
+            string nombreOIdEmpresa,
+            FechaCalendario fecha,
+            int mesesLimiteProxima = DatosConsola.MesesVentanaDevKitProximaConsola)
+        {
+            return TieneConsolaActivaLaEmpresa(nombreOIdEmpresa, fecha) ||
+                   ObtenerProximaConsolaDeEmpresa(nombreOIdEmpresa, fecha, mesesLimiteProxima) != null;
+        }
+
+        /// <summary>
+        /// Selecciona una consola específica objetivo para un contrato de exclusividad de la empresa:
+        /// - Puede ser su consola vigente más reciente O una próxima consola a <= 18 meses (DevKit).
+        /// </summary>
+        public DatosConsola SeleccionarConsolaObjetivoParaExclusividad(
+            string nombreOIdEmpresa,
+            FechaCalendario fecha,
+            out bool esProximaConsolaDevKit,
+            int mesesLimiteProxima = DatosConsola.MesesVentanaDevKitProximaConsola)
+        {
+            esProximaConsolaDevKit = false;
+            DatosConsola vigente = ObtenerConsolaPrincipalDeEmpresa(nombreOIdEmpresa, fecha);
+            DatosConsola proxima = ObtenerProximaConsolaDeEmpresa(nombreOIdEmpresa, fecha, mesesLimiteProxima);
+
+            if (proxima != null && vigente != null)
+            {
+                // Si la consola vigente ya está en fin de ciclo o por azar (55%), priorizar la próxima consola DevKit
+                bool elegirProxima = vigente.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.FinDeCicloProximo ||
+                                     UnityEngine.Random.value < 0.55f;
+                if (elegirProxima)
+                {
+                    esProximaConsolaDevKit = true;
+                    return proxima;
+                }
+                return vigente;
+            }
+
+            if (proxima != null)
+            {
+                esProximaConsolaDevKit = true;
+                return proxima;
+            }
+
+            return vigente;
+        }
+
+        /// <summary>
+        /// Calcula requisitos técnicos (resolución mínima y FPS mínimos) acordes a la época/generación
+        /// de lanzamiento de la consola objetivo (y exigencia técnica del fabricante).
+        /// </summary>
+        public static void ObtenerRequisitosTecnicosPorEpoca(
+            DatosConsola consola,
+            bool exigeAltoRendimientoEmpresa,
+            out ResolucionObjetivo resolucionMinima,
+            out RendimientoFPS fpsMinimos)
+        {
+            int anoGen = consola != null && consola.fechaLanzamiento.EsValida ? consola.fechaLanzamiento.ano : 2000;
+
+            if (anoGen >= 2020)
+            {
+                resolucionMinima = exigeAltoRendimientoEmpresa ? ResolucionObjetivo.UHD4K : ResolucionObjetivo.QHD1440p;
+                fpsMinimos = RendimientoFPS.FPS60;
+            }
+            else if (anoGen >= 2013)
+            {
+                resolucionMinima = ResolucionObjetivo.FullHD1080p;
+                fpsMinimos = exigeAltoRendimientoEmpresa ? RendimientoFPS.FPS60 : RendimientoFPS.FPS30;
+            }
+            else if (anoGen >= 2005)
+            {
+                resolucionMinima = ResolucionObjetivo.HD720p;
+                fpsMinimos = exigeAltoRendimientoEmpresa ? RendimientoFPS.FPS60 : RendimientoFPS.FPS30;
+            }
+            else
+            {
+                resolucionMinima = ResolucionObjetivo.SD480p;
+                fpsMinimos = exigeAltoRendimientoEmpresa ? RendimientoFPS.FPS60 : RendimientoFPS.FPS30;
+            }
         }
 
         /// <summary>

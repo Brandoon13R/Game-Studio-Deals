@@ -115,6 +115,8 @@ namespace GameStudioDeals.UI.Gameplay
         public float multiplicadorMercadoTotal;
         public int plataformasActivas;
         public string empresaExclusivaActiva;
+        public string consolaExclusivaObjetivo;
+        public bool esExclusivaDevKit;
     }
 
     [Serializable]
@@ -437,30 +439,80 @@ namespace GameStudioDeals.UI.Gameplay
         public static string ObtenerNombrePlataformaAbierta(PlataformaLanzamiento plat) =>
             ObtenerDefinicionPlataforma(plat).nombreBase;
 
+        /// <summary>
+        /// Base instalada activa creciente según el año actual para plataformas abiertas (PC, iOS, Android).
+        /// </summary>
+        public static long CalcularBaseInstaladaPlataformaAbierta(PlataformaLanzamiento plat, int anoActual)
+        {
+            int ano = Mathf.Max(2000, anoActual);
+            switch (plat)
+            {
+                case PlataformaLanzamiento.PC:
+                {
+                    // Crecimiento sostenido del parque gamer de PC desde 2000 (45M) hasta 2030 (~310M)
+                    float t = Mathf.Clamp01((ano - 2000) / 30f);
+                    return (long)Math.Round(Mathf.Lerp(45_000_000f, 310_000_000f, t));
+                }
+                case PlataformaLanzamiento.IOSAppStore:
+                {
+                    if (ano < 2008) return 0L;
+                    float t = Mathf.Clamp01((ano - 2008) / 22f);
+                    return (long)Math.Round(Mathf.Lerp(15_000_000f, 220_000_000f, t));
+                }
+                case PlataformaLanzamiento.AndroidGooglePlay:
+                {
+                    if (ano < 2008) return 0L;
+                    float t = Mathf.Clamp01((ano - 2008) / 22f);
+                    return (long)Math.Round(Mathf.Lerp(10_000_000f, 280_000_000f, t));
+                }
+                default:
+                    return 0L;
+            }
+        }
+
+        public static bool ObtenerContratoExclusivoActivo(Exclusividad exclusividad, out Empresas contrato)
+        {
+            contrato = exclusividad != null ? exclusividad.ObtenerContratoActivoEnCartera() : null;
+            return contrato != null && !string.IsNullOrWhiteSpace(contrato.nombreEmpresa);
+        }
+
         public static bool ObtenerEmpresaExclusivaActiva(Exclusividad exclusividad, out string nombreEmpresa)
         {
-            nombreEmpresa = "";
-            if (exclusividad == null || exclusividad.ExclusividadFirmadas == null) return false;
-
-            for (int i = exclusividad.ExclusividadFirmadas.Count - 1; i >= 0; i--)
+            if (ObtenerContratoExclusivoActivo(exclusividad, out Empresas contrato))
             {
-                Empresas candidato = exclusividad.ExclusividadFirmadas[i];
-                if (candidato == null || string.IsNullOrWhiteSpace(candidato.nombreEmpresa)) continue;
-                if (candidato.estado == EstadoContratoExclusividad.Cumplido ||
-                    candidato.estado == EstadoContratoExclusividad.Fallido) continue;
-                nombreEmpresa = candidato.nombreEmpresa.Trim();
+                nombreEmpresa = contrato.nombreEmpresa.Trim();
                 return true;
             }
+            nombreEmpresa = "";
             return false;
         }
 
-        private static bool EstaConsolaAbierta(string idConsola, ConsolasJuego consolasJuego, FechaCalendario fecha, out DatosConsola consola)
+        public static bool EstaConsolaAbiertaOConDevKit(
+            string idConsola,
+            ConsolasJuego consolasJuego,
+            FechaCalendario fecha,
+            Exclusividad exclusividad,
+            out DatosConsola consola,
+            out bool esDevKitAnticipado)
         {
+            esDevKitAnticipado = false;
             consola = ConsolasJuego.ObtenerConsolaGlobalPorId(idConsola, consolasJuego);
             if (consola == null) return false;
-            return consolasJuego != null
+
+            bool abiertaNormal = consolasJuego != null
                 ? consolasJuego.EstaConsolaAbiertaParaLanzamiento(consola.idConsola, fecha)
                 : consola.EstaActivaEnFecha(fecha);
+            if (abiertaNormal) return true;
+
+            if (exclusividad != null &&
+                consola.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.NoLanzada &&
+                exclusividad.TieneDevKitActivoParaConsola(consola.idConsola, out _))
+            {
+                esDevKitAnticipado = true;
+                return true;
+            }
+
+            return false;
         }
 
         // =====================================================================
@@ -510,30 +562,44 @@ namespace GameStudioDeals.UI.Gameplay
                 datos.platAndroid = false;
             }
 
-            // Purgar consolas cerradas por fechaSalidaMercado, no lanzadas o de empresas fuera de partida
+            // Purgar consolas cerradas por fechaSalidaMercado, no lanzadas (salvo DevKit activo) o de empresas fuera de partida
             for (int i = datos.idsConsolasSeleccionadas.Count - 1; i >= 0; i--)
             {
-                if (!EstaConsolaAbierta(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, out _))
+                if (!EstaConsolaAbiertaOConDevKit(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, exclusividad, out _, out _))
                 {
                     datos.idsConsolasSeleccionadas.RemoveAt(i);
                 }
             }
 
-            // Si hay exclusividad activa, restringir a las consolas abiertas de esa empresa
-            if (consolasJuego != null && ObtenerEmpresaExclusivaActiva(exclusividad, out string empresaExcl))
+            // Si hay exclusividad activa, restringir a la consola objetivo del contrato (o a las abiertas de esa empresa si no especifica)
+            if (ObtenerContratoExclusivoActivo(exclusividad, out Empresas contratoActivo))
             {
-                List<DatosConsola> consolasExcl = consolasJuego.ObtenerConsolasActivasPorEmpresa(empresaExcl, fecha);
-                if (consolasExcl.Count > 0)
+                if (!string.IsNullOrWhiteSpace(contratoActivo.idConsolaObjetivo) &&
+                    EstaConsolaAbiertaOConDevKit(contratoActivo.idConsolaObjetivo, consolasJuego, fecha, exclusividad, out DatosConsola consolaObj, out _))
                 {
                     datos.platPC = false;
                     datos.platIOS = false;
                     datos.platAndroid = false;
                     datos.idsConsolasSeleccionadas.Clear();
-                    for (int i = 0; i < consolasExcl.Count; i++)
-                    {
-                        datos.EstablecerConsolaSeleccionada(consolasExcl[i].idConsola, true);
-                    }
+                    datos.EstablecerConsolaSeleccionada(consolaObj.idConsola, true);
                     return;
+                }
+
+                if (consolasJuego != null)
+                {
+                    List<DatosConsola> consolasExcl = consolasJuego.ObtenerConsolasActivasPorEmpresa(contratoActivo.nombreEmpresa, fecha);
+                    if (consolasExcl.Count > 0)
+                    {
+                        datos.platPC = false;
+                        datos.platIOS = false;
+                        datos.platAndroid = false;
+                        datos.idsConsolasSeleccionadas.Clear();
+                        for (int i = 0; i < consolasExcl.Count; i++)
+                        {
+                            datos.EstablecerConsolaSeleccionada(consolasExcl[i].idConsola, true);
+                        }
+                        return;
+                    }
                 }
             }
 
@@ -587,7 +653,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
                 {
-                    if (!EstaConsolaAbierta(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, out DatosConsola c)) continue;
+                    if (!EstaConsolaAbiertaOConDevKit(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, exclusividad, out DatosConsola c, out _)) continue;
                     if (tieneExclEmp && c.PerteneceAEmpresa(empExcl)) continue;
                     total += c.costoLicenciaUSD;
                 }
@@ -631,7 +697,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
                 {
-                    if (!EstaConsolaAbierta(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, out DatosConsola c)) continue;
+                    if (!EstaConsolaAbiertaOConDevKit(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, exclusividad, out DatosConsola c, out _)) continue;
                     if (++contadas > 1) semanas += c.semanasPorteo;
                 }
             }
@@ -700,9 +766,11 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             FechaCalendario fecha = fechaActual ?? (consolasJuego != null ? consolasJuego.FechaActual : new FechaCalendario(1, 1, anoActual));
-            if (ObtenerEmpresaExclusivaActiva(exclusividad, out string empExcl))
+            if (ObtenerContratoExclusivoActivo(exclusividad, out Empresas contratoExcl))
             {
-                res.empresaExclusivaActiva = empExcl;
+                res.empresaExclusivaActiva = contratoExcl.nombreEmpresa.Trim();
+                res.consolaExclusivaObjetivo = contratoExcl.nombreConsolaObjetivo;
+                res.esExclusivaDevKit = contratoExcl.esProximaConsolaDevKit;
             }
 
             float mult = 0f;
@@ -718,9 +786,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 for (int i = 0; i < datos.idsConsolasSeleccionadas.Count; i++)
                 {
-                    if (!EstaConsolaAbierta(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, out DatosConsola c)) continue;
+                    if (!EstaConsolaAbiertaOConDevKit(datos.idsConsolasSeleccionadas[i], consolasJuego, fecha, exclusividad, out DatosConsola c, out bool esDevKit)) continue;
                     activas++;
-                    mult += c.cuotaMercadoBase * Mathf.Max(0.5f, c.CalcularFactorMercadoEnFecha(fecha));
+                    float factorMercado = esDevKit ? 0.85f : Mathf.Max(0.5f, c.CalcularFactorMercadoEnFecha(fecha));
+                    mult += c.cuotaMercadoBase * factorMercado;
                 }
             }
 
