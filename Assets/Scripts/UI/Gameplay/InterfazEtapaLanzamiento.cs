@@ -842,8 +842,8 @@ namespace GameStudioDeals.UI.Gameplay
 
                     sw.titulo.text = esDevKit ? $"{c.nombreConsola}  •  {DatosConsola.EtiquetaDevKitLanzamiento}" : c.nombreConsola;
                     sw.meta.text = esDevKit
-                        ? $"{c.nombreEmpresa} • Estreno: {c.ObtenerTextoLanzamiento()} • Base est.: {baseCorto}"
-                        : $"{c.nombreEmpresa} • Base: {baseCorto} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
+                        ? $"{c.nombreEmpresa} • Estreno: {c.ObtenerTextoLanzamiento()}"
+                        : $"{c.nombreEmpresa} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
 
                     if (esDevKit)
                     {
@@ -1054,10 +1054,15 @@ namespace GameStudioDeals.UI.Gameplay
             int hypePct = Mathf.RoundToInt(logicaVideoJuegos.PorcentajeHypeActual);
             string interesadosCorto = SistemaHype.FormatearFansCorto(logicaVideoJuegos.UsuariosInteresadosActuales);
             string techoCorto = SistemaHype.FormatearFansCorto(dh.techoUsuariosInteresados);
-            string origenTecho = dh.usaTechoPorBaseInstalada ? "15% base consolas" : $"escala {datos.siglaEscalaProduccion}";
+            string origenTecho = dh.usaTechoPorBaseInstalada
+                ? $"Exclusivo 15% {(!string.IsNullOrEmpty(dh.nombreConsolaExclusivaTecho) ? dh.nombreConsolaExclusivaTecho : "consola")}"
+                : $"escala {datos.siglaEscalaProduccion}";
+            string extraPlatTxt = dh.usuariosPorPlataformasExtra > 0L
+                ? $" (+{SistemaHype.FormatearFansCorto(dh.usuariosPorPlataformasExtra)} multiplat.)"
+                : "";
             _resumenCostoEscalaText.text = $"ESCALA: {datos.siglaEscalaProduccion}  •  TOTAL: ${datos.costoTotalEstimadoUSD:N0} USD  •  Hype: {hypePct}% ({interesadosCorto}/{techoCorto})";
             _resumenDesgloseText.text =
-                $"Techo Hype ({origenTecho}) | Lanzamiento: +${datos.costoLanzamientoUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
+                $"Techo Hype ({origenTecho}){extraPlatTxt} | Lanzamiento: +${datos.costoLanzamientoUSD:N0} | {datos.semanasTotalesEstimadas} sem.";
 
             bool puedeIniciar = logicaVideoJuegos.ValidarOpcionesDesbloqueadasParaDesarrollo(out _);
             if (_btnIniciarDesarrollo != null) _btnIniciarDesarrollo.interactable = puedeIniciar;

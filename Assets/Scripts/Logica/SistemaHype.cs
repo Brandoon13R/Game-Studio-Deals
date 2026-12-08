@@ -24,6 +24,7 @@ namespace GameStudioDeals.UI.Gameplay
         public long usuariosBaseEstudio;
         public long usuariosPorProduccion;
         public long usuariosPorMarketing;
+        public long usuariosPorPlataformasExtra;
         public float bonoExposicionExclusividadPorcentaje;
         public long usuariosPorExposicionExclusividad;
         public float bonoSinergiaMusica;
@@ -32,6 +33,7 @@ namespace GameStudioDeals.UI.Gameplay
         // Resultado final de interés de compra y Techo Dinámico del 100%
         public long usuariosInteresadosFinal;
         public bool usaTechoPorBaseInstalada;
+        public string nombreConsolaExclusivaTecho;
         public long baseInstaladaActivaEvaluada;
         public long techoUsuariosInteresados;
         public float porcentajeHype;
@@ -89,9 +91,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         /// <summary>
         /// Calcula el techo de usuarios interesados para alcanzar el 100% de Hype:
-        /// - Si hay un contrato de exclusividad con consola objetivo -> 15% de la base instalada activa (o proyectada DevKit) de esa consola.
-        /// - Si hay consolas seleccionadas en el proyecto -> 15% de la suma de la base instalada activa de esas consolas.
-        /// - Si no hay consolas seleccionadas (etapas de producción previas) -> techo por escala (Indie 500K, AA 2.5M, AAA 10M).
+        /// - Si hay un contrato de exclusividad activo con consola objetivo -> 15% de la base instalada activa (o proyectada DevKit) de esa consola.
+        /// - Si es exclusivo de UNA sola consola (exactamente 1 consola seleccionada, SIN PC ni móviles) -> 15% de la base instalada activa de esa consola específica.
+        /// - Si es solo PC, plataformas abiertas o multiplataforma (>= 2 plataformas, p.ej. PC + consolas o varias consolas) -> techo por escala del proyecto (Indie 500K, AA 2.5M, AAA 10M).
         /// </summary>
         public static long CalcularTechoDinamicoHype(
             VideoJuegos.DatosProyectoVideojuego proyecto,
@@ -99,15 +101,19 @@ namespace GameStudioDeals.UI.Gameplay
             ConsolasJuego consolasJuego,
             Empresas contratoExclusividadActivo,
             out bool usaBaseInstalada,
-            out long baseInstaladaActivaTotal)
+            out long baseInstaladaActivaTotal,
+            out string nombreConsolaExclusiva)
         {
             usaBaseInstalada = false;
             baseInstaladaActivaTotal = 0L;
+            nombreConsolaExclusiva = "";
 
             EscalaProduccion escala = proyecto != null ? proyecto.escalaProduccion : EscalaProduccion.Indie;
 
-            // 1. Contrato de exclusividad vinculado a una consola específica
-            if (contratoExclusividadActivo != null && !string.IsNullOrWhiteSpace(contratoExclusividadActivo.idConsolaObjetivo))
+            // 1. Contrato de exclusividad activo vinculado a una consola específica
+            if (contratoExclusividadActivo != null &&
+                contratoExclusividadActivo.estado == EstadoContratoExclusividad.AceptadoEnCartera &&
+                !string.IsNullOrWhiteSpace(contratoExclusividadActivo.idConsolaObjetivo))
             {
                 DatosConsola consolaObjetivo = ConsolasJuego.ObtenerConsolaGlobalPorId(contratoExclusividadActivo.idConsolaObjetivo, consolasJuego);
                 if (consolaObjetivo != null)
@@ -117,21 +123,93 @@ namespace GameStudioDeals.UI.Gameplay
                     {
                         usaBaseInstalada = true;
                         baseInstaladaActivaTotal = baseObj;
+                        nombreConsolaExclusiva = consolaObjetivo.nombreConsola;
                         return Math.Max(10_000L, (long)Math.Round(baseObj * 0.15d));
                     }
                 }
             }
 
-            // 2. Consolas seleccionadas en Etapa de Lanzamiento
-            List<string> idsConsolas = proyecto?.lanzamiento?.idsConsolasSeleccionadas;
-            if (idsConsolas != null && idsConsolas.Count > 0)
+            // 2. Exclusivo voluntario: SOLO 1 consola seleccionada, sin PC ni iOS ni Android
+            DatosLanzamientoProyecto lanz = proyecto?.lanzamiento;
+            if (lanz != null && !lanz.platPC && !lanz.platIOS && !lanz.platAndroid &&
+                lanz.idsConsolasSeleccionadas != null && lanz.idsConsolasSeleccionadas.Count > 0)
             {
-                long sumaBase = 0L;
+                List<DatosConsola> consolasUnicas = new List<DatosConsola>();
                 HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                for (int i = 0; i < idsConsolas.Count; i++)
+                for (int i = 0; i < lanz.idsConsolasSeleccionadas.Count; i++)
                 {
-                    string id = idsConsolas[i];
+                    string id = lanz.idsConsolasSeleccionadas[i];
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    string norm = EmpresasConsolas.NormalizarClave(id);
+                    if (!vistas.Add(norm)) continue;
+
+                    DatosConsola c = ConsolasJuego.ObtenerConsolaGlobalPorId(id, consolasJuego);
+                    if (c != null) consolasUnicas.Add(c);
+                }
+
+                if (consolasUnicas.Count == 1)
+                {
+                    DatosConsola unica = consolasUnicas[0];
+                    bool esDevKitPermitida = contratoExclusividadActivo != null &&
+                                             contratoExclusividadActivo.esProximaConsolaDevKit &&
+                                             unica.CoincideId(contratoExclusividadActivo.idConsolaObjetivo);
+                    long baseUnica = unica.CalcularBaseInstaladaActiva(fechaActual, incluirProyeccionDevKit: esDevKitPermitida);
+                    if (baseUnica > 0L)
+                    {
+                        usaBaseInstalada = true;
+                        baseInstaladaActivaTotal = baseUnica;
+                        nombreConsolaExclusiva = unica.nombreConsola;
+                        return Math.Max(10_000L, (long)Math.Round(baseUnica * 0.15d));
+                    }
+                }
+            }
+
+            // 3. Solo PC, plataformas abiertas o Multiplataforma: techo estándar por escala (Indie 500K | AA 2.5M | AAA 10M)
+            return ObtenerTechoFansPorEscala(escala);
+        }
+
+        public static long CalcularTechoDinamicoHype(
+            VideoJuegos.DatosProyectoVideojuego proyecto,
+            FechaCalendario fechaActual,
+            ConsolasJuego consolasJuego,
+            Empresas contratoExclusividadActivo,
+            out bool usaBaseInstalada,
+            out long baseInstaladaActivaTotal)
+        {
+            return CalcularTechoDinamicoHype(
+                proyecto,
+                fechaActual,
+                consolasJuego,
+                contratoExclusividadActivo,
+                out usaBaseInstalada,
+                out baseInstaladaActivaTotal,
+                out _);
+        }
+
+        /// <summary>
+        /// En lanzamientos multiplataforma (ej. PC + PlayMax 5, o varias consolas a la vez), calcula el aumento
+        /// de usuarios interesados que aporta cada consola/plataforma adicional según su base instalada activa.
+        /// </summary>
+        public static long CalcularUsuariosPorPlataformasExtra(
+            DatosLanzamientoProyecto lanzamiento,
+            long interesBaseSinPlataformas,
+            FechaCalendario fechaActual,
+            ConsolasJuego consolasJuego,
+            bool esExclusivoUnaConsola)
+        {
+            if (esExclusivoUnaConsola || lanzamiento == null) return 0L;
+
+            long extraTotal = 0L;
+            long baseInteres = Math.Max(0L, interesBaseSinPlataformas);
+
+            // Consolas añadidas en multiplataforma (ej. PC + PlayMax 1, PC + PlayMax 5, etc.)
+            if (lanzamiento.idsConsolasSeleccionadas != null && lanzamiento.idsConsolasSeleccionadas.Count > 0)
+            {
+                HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < lanzamiento.idsConsolasSeleccionadas.Count; i++)
+                {
+                    string id = lanzamiento.idsConsolasSeleccionadas[i];
                     if (string.IsNullOrWhiteSpace(id)) continue;
                     string norm = EmpresasConsolas.NormalizarClave(id);
                     if (!vistas.Add(norm)) continue;
@@ -139,23 +217,35 @@ namespace GameStudioDeals.UI.Gameplay
                     DatosConsola c = ConsolasJuego.ObtenerConsolaGlobalPorId(id, consolasJuego);
                     if (c == null) continue;
 
-                    bool esDevKitPermitida = contratoExclusividadActivo != null &&
-                                             contratoExclusividadActivo.esProximaConsolaDevKit &&
-                                             c.CoincideId(contratoExclusividadActivo.idConsolaObjetivo);
+                    long baseActiva = c.CalcularBaseInstaladaActiva(fechaActual);
+                    if (baseActiva <= 0L) continue;
 
-                    sumaBase += c.CalcularBaseInstaladaActiva(fechaActual, incluirProyeccionDevKit: esDevKitPermitida);
-                }
-
-                if (sumaBase > 0L)
-                {
-                    usaBaseInstalada = true;
-                    baseInstaladaActivaTotal = sumaBase;
-                    return Math.Max(10_000L, (long)Math.Round(sumaBase * 0.15d));
+                    // Porcentaje proporcional al parque activo de esa consola (3% para consolas pequeñas hasta 22% para masivas)
+                    float ratioPlataforma = Mathf.Clamp((float)(baseActiva / 450_000_000d), 0.03f, 0.22f);
+                    long aporteProporcional = (long)Math.Round(baseInteres * (double)ratioPlataforma);
+                    long aporteOrganico = (long)Math.Round(baseActiva * 0.0005d);
+                    extraTotal += aporteProporcional + aporteOrganico;
                 }
             }
 
-            // 3. Sin consolas elegidas (etapas de producción previas): techo estimado por escala
-            return ObtenerTechoFansPorEscala(escala);
+            // Plataformas móviles añadidas junto a PC u otras plataformas (2008+)
+            if (fechaActual.ano >= 2008 && lanzamiento.ContarPlataformasTotalesActivas() > 1)
+            {
+                if (lanzamiento.platIOS)
+                {
+                    long baseIos = LanzamientosJuegos.CalcularBaseInstaladaPlataformaAbierta(PlataformaLanzamiento.IOSAppStore, fechaActual.ano);
+                    float ratio = Mathf.Clamp((float)(baseIos / 1_200_000_000d), 0.04f, 0.12f);
+                    extraTotal += (long)Math.Round(baseInteres * (double)ratio) + (long)Math.Round(baseIos * 0.0002d);
+                }
+                if (lanzamiento.platAndroid)
+                {
+                    long baseAnd = LanzamientosJuegos.CalcularBaseInstaladaPlataformaAbierta(PlataformaLanzamiento.AndroidGooglePlay, fechaActual.ano);
+                    float ratio = Mathf.Clamp((float)(baseAnd / 1_200_000_000d), 0.04f, 0.12f);
+                    extraTotal += (long)Math.Round(baseInteres * (double)ratio) + (long)Math.Round(baseAnd * 0.0002d);
+                }
+            }
+
+            return extraTotal;
         }
 
         public static float CalcularPorcentajeHype(long usuariosInteresados, long techoUsuarios)
@@ -232,6 +322,26 @@ namespace GameStudioDeals.UI.Gameplay
                 proyecto.idGenero,
                 Math.Max(0L, proyecto.fansPorMarketingManual) + Math.Max(0L, usuariosMarketingExtra));
 
+            // Determinar si es exclusivo de 1 sola consola (15% base instalada) o solo PC / multiplataforma (techo por escala)
+            long techoFinal = CalcularTechoDinamicoHype(
+                proyecto,
+                fecha,
+                consolasJuego,
+                contratoExclusividadActivo,
+                out bool usaBaseInstalada,
+                out long baseInstaladaActiva,
+                out string nombreConsolaExclusiva);
+
+            // 3B. Aumento de usuarios interesados por plataformas/consolas adicionales en multiplataforma
+            long interesAntesExtras = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing;
+            long usuariosPorPlataformasExtra = CalcularUsuariosPorPlataformasExtra(
+                proyecto.lanzamiento,
+                interesAntesExtras,
+                fecha,
+                consolasJuego,
+                esExclusivoUnaConsola: usaBaseInstalada);
+
+            // 3C. Bono gratuito de exposición de marca (+25% a +40%) únicamente cuando hay contrato de exclusividad
             float bonoExposicionExcl = 0f;
             long usuariosPorExposicionExcl = 0L;
             if (contratoExclusividadActivo != null &&
@@ -243,26 +353,16 @@ namespace GameStudioDeals.UI.Gameplay
                     BonoExposicionExclusividadMin,
                     BonoExposicionExclusividadMax);
 
-                long interesAntesDeExposicion = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing;
-                usuariosPorExposicionExcl = (long)Math.Round(interesAntesDeExposicion * (double)bonoExposicionExcl);
+                usuariosPorExposicionExcl = (long)Math.Round(interesAntesExtras * (double)bonoExposicionExcl);
             }
 
             // 4. Sinergias (multiplicadores porcentuales de música y mecánicas/temática)
             float bonoSinergiaMusica = CalcularBonoSinergiaMusica(proyecto);
             float bonoSinergiaMecanicas = CalcularBonoSinergiaMecanicasYTematica(proyecto);
 
-            long sumaAntesSinergias = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing + usuariosPorExposicionExcl;
+            long sumaAntesSinergias = interesAntesExtras + usuariosPorPlataformasExtra + usuariosPorExposicionExcl;
             long usuariosInteresadosFinal = (long)Math.Round(sumaAntesSinergias * (1d + bonoSinergiaMusica + bonoSinergiaMecanicas));
             if (usuariosInteresadosFinal < 0L) usuariosInteresadosFinal = 0L;
-
-            // Techo dinámico del 100% de Hype (escala vs. 15% de la suma de base instalada activa)
-            long techoFinal = CalcularTechoDinamicoHype(
-                proyecto,
-                fecha,
-                consolasJuego,
-                contratoExclusividadActivo,
-                out bool usaBaseInstalada,
-                out long baseInstaladaActiva);
 
             float porcentajeHype = CalcularPorcentajeHype(usuariosInteresadosFinal, techoFinal);
 
@@ -274,12 +374,14 @@ namespace GameStudioDeals.UI.Gameplay
                 usuariosBaseEstudio = usuariosBaseEstudio,
                 usuariosPorProduccion = usuariosPorProduccion,
                 usuariosPorMarketing = usuariosPorMarketing,
+                usuariosPorPlataformasExtra = usuariosPorPlataformasExtra,
                 bonoExposicionExclusividadPorcentaje = bonoExposicionExcl,
                 usuariosPorExposicionExclusividad = usuariosPorExposicionExcl,
                 bonoSinergiaMusica = bonoSinergiaMusica,
                 bonoSinergiaMecanicas = bonoSinergiaMecanicas,
                 usuariosInteresadosFinal = usuariosInteresadosFinal,
                 usaTechoPorBaseInstalada = usaBaseInstalada,
+                nombreConsolaExclusivaTecho = nombreConsolaExclusiva,
                 baseInstaladaActivaEvaluada = baseInstaladaActiva,
                 techoUsuariosInteresados = techoFinal,
                 porcentajeHype = porcentajeHype
