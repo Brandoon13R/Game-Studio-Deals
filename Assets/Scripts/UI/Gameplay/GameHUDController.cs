@@ -164,6 +164,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<JuegosEmpresas>();
             }
+            if (FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<Anuncios>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

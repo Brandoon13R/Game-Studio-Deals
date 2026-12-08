@@ -145,6 +145,15 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 gestorEmpresas.GenerarEmpresasParaNuevaPartida();
             }
+
+            // Reiniciar sistema de anuncios anti-spam y emitir anuncio de inauguración del estudio en el Día 1 (01/01/2000)
+            Anuncios gestorAnuncios = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
+            if (gestorAnuncios == null)
+            {
+                GameObject host = gameHudController != null ? gameHudController.gameObject : gameObject;
+                gestorAnuncios = host.AddComponent<Anuncios>();
+            }
+            gestorAnuncios.IniciarNuevaPartida(_companyName, _ownerName, new FechaCalendario(1, 1, 2000));
             if (gameHudController != null)
             {
                 gameHudController.CloseFeatureModal();
@@ -250,6 +259,16 @@ namespace GameStudioDeals.UI.MainMenu
                     }
                 }
             }
+
+            Anuncios anunciosCargados = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
+            if (anunciosCargados == null)
+            {
+                GameObject host = gameHudController != null ? gameHudController.gameObject : gameObject;
+                anunciosCargados = host.AddComponent<Anuncios>();
+            }
+            int anoAnuncio = slot.currentYear >= 2000 ? slot.currentYear : 2000;
+            int mesAnuncio = Mathf.Clamp(slot.currentMonth, 1, 12);
+            anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(1, mesAnuncio, anoAnuncio));
         }
 
         public void RefreshTopBarMetrics()
