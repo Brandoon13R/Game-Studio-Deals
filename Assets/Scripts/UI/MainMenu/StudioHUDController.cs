@@ -147,13 +147,23 @@ namespace GameStudioDeals.UI.MainMenu
             }
 
             // Reiniciar sistema de anuncios anti-spam y emitir anuncio de inauguración del estudio en el Día 1 (01/01/2000)
+            GameObject hostAnuncios = gameHudController != null ? gameHudController.gameObject : gameObject;
             Anuncios gestorAnuncios = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
             if (gestorAnuncios == null)
             {
-                GameObject host = gameHudController != null ? gameHudController.gameObject : gameObject;
-                gestorAnuncios = host.AddComponent<Anuncios>();
+                gestorAnuncios = hostAnuncios.AddComponent<Anuncios>();
             }
-            gestorAnuncios.IniciarNuevaPartida(_companyName, _ownerName, new FechaCalendario(1, 1, 2000));
+            InterfazAnuncios interfazAnuncios = FindAnyObjectByType<InterfazAnuncios>(FindObjectsInactive.Include);
+            if (interfazAnuncios == null)
+            {
+                interfazAnuncios = hostAnuncios.AddComponent<InterfazAnuncios>();
+            }
+            interfazAnuncios.ReiniciarYCerrar();
+            RegistroAnuncio anuncioInicio = gestorAnuncios.IniciarNuevaPartida(_companyName, _ownerName, new FechaCalendario(1, 1, 2000));
+            if (anuncioInicio != null)
+            {
+                interfazAnuncios.EncolarAnuncio(anuncioInicio);
+            }
             if (gameHudController != null)
             {
                 gameHudController.CloseFeatureModal();
@@ -260,12 +270,18 @@ namespace GameStudioDeals.UI.MainMenu
                 }
             }
 
+            GameObject hostAnunciosCarga = gameHudController != null ? gameHudController.gameObject : gameObject;
             Anuncios anunciosCargados = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
             if (anunciosCargados == null)
             {
-                GameObject host = gameHudController != null ? gameHudController.gameObject : gameObject;
-                anunciosCargados = host.AddComponent<Anuncios>();
+                anunciosCargados = hostAnunciosCarga.AddComponent<Anuncios>();
             }
+            InterfazAnuncios interfazAnunciosCarga = FindAnyObjectByType<InterfazAnuncios>(FindObjectsInactive.Include);
+            if (interfazAnunciosCarga == null)
+            {
+                interfazAnunciosCarga = hostAnunciosCarga.AddComponent<InterfazAnuncios>();
+            }
+            interfazAnunciosCarga.ReiniciarYCerrar();
             int anoAnuncio = slot.currentYear >= 2000 ? slot.currentYear : 2000;
             int mesAnuncio = Mathf.Clamp(slot.currentMonth, 1, 12);
             anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(1, mesAnuncio, anoAnuncio));
@@ -526,6 +542,9 @@ namespace GameStudioDeals.UI.MainMenu
 
             InterfazMenuProyectos menuProyectos = FindAnyObjectByType<InterfazMenuProyectos>(FindObjectsInactive.Include);
             if (menuProyectos != null) menuProyectos.CerrarMenuProyectos();
+
+            InterfazAnuncios interfazAnuncios = FindAnyObjectByType<InterfazAnuncios>(FindObjectsInactive.Include);
+            if (interfazAnuncios != null) interfazAnuncios.ReiniciarYCerrar();
 
             InterfazProduccionAvanzada prodAvanzada = FindAnyObjectByType<InterfazProduccionAvanzada>(FindObjectsInactive.Include);
             if (prodAvanzada != null) prodAvanzada.CerrarProduccionAvanzada();
