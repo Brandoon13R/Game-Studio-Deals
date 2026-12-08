@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GameStudioDeals.UI.Gameplay
@@ -15,27 +16,45 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public TipoProyectoHype tipoProyecto;
         public EscalaProduccion escalaEvaluada;
+
+        // Referencia de entrada (permanente del estudio; NO es Hype)
         public long fansTotalesEstudio;
-        public long fansBaseEstudio;
-        public long fansPorProduccion;
-        public long fansPorMarketing;
+
+        // 4 Fuentes de Usuarios Interesados en Comprar (temporales del proyecto actual)
+        public long usuariosBaseEstudio;
+        public long usuariosPorProduccion;
+        public long usuariosPorMarketing;
+        public float bonoExposicionExclusividadPorcentaje;
+        public long usuariosPorExposicionExclusividad;
         public float bonoSinergiaMusica;
         public float bonoSinergiaMecanicas;
-        public long fansEsperandoFinal;
-        public long techoFansEscala;
+
+        // Resultado final de interés de compra y Techo Dinámico del 100%
+        public long usuariosInteresadosFinal;
+        public bool usaTechoPorBaseInstalada;
+        public long baseInstaladaActivaEvaluada;
+        public long techoUsuariosInteresados;
         public float porcentajeHype;
+
+        // Compatibilidad con referencias previas
+        public long fansBaseEstudio => usuariosBaseEstudio;
+        public long fansPorProduccion => usuariosPorProduccion;
+        public long fansPorMarketing => usuariosPorMarketing + usuariosPorExposicionExclusividad;
+        public long fansEsperandoFinal => usuariosInteresadosFinal;
+        public long techoFansEscala => techoUsuariosInteresados;
     }
 
     /// <summary>
-    /// Sistema central de Hype y Fans Esperando:
-    /// - Separa Fans Totales del Estudio (permanentes) vs. Fans Esperando el Proyecto (temporales).
-    /// - Calcula fansEsperandoProyecto a partir de 4 fuentes:
-    ///   1. Base del Estudio (30% Nueva IP, 70% Secuela, 65% Remake)
-    ///   2. Atractivo de Producción (Gráficos con bono de era, Mundo/Escala + Modo Foto, Doblaje/Audio, Mecánicas clave)
-    ///   3. Campañas de Marketing (7 campañas del Paso 6 + parámetro opcional de marketing manual)
-    ///   4. Multiplicadores de Sinergia (Música + Mecánicas/Temática)
-    /// - Aplica techo de 100% Hype según la escala del proyecto:
-    ///   Indie = 500,000 | AA = 2,500,000 | AAA = 10,000,000.
+    /// Sistema central de Hype (Interés de Compra del Proyecto Actual):
+    /// - Representa únicamente a los usuarios interesados en comprar el proyecto actual (se reinicia en cada proyecto nuevo).
+    /// - Suma 4 fuentes:
+    ///   1. Base del Estudio: 30% Nueva IP | 70% Secuela | 65% Remake de los fans permanentes actuales.
+    ///   2. Atractivo de Producción: gráficos, mundo, doblaje/audio y mecánicas clave.
+    ///   3. Marketing: campañas activas + bono gratuito de exposición (+25% a +40%) si tiene exclusividad.
+    ///   4. Sinergias: multiplicadores porcentuales de música y mecánicas/temática.
+    /// - Techo Dinámico del 100% de Hype:
+    ///   * Sin consolas elegidas ni contrato vinculado: Indie 500K | AA 2.5M | AAA 10M.
+    ///   * Con consolas seleccionadas o contrato vinculado: 15% de la suma de la base instalada activa de esa(s) consola(s).
     /// </summary>
     public static class SistemaHype
     {
@@ -47,8 +66,14 @@ namespace GameStudioDeals.UI.Gameplay
         public const float PorcentajeBaseSecuela = 0.70f;
         public const float PorcentajeBaseRemake = 0.65f;
 
+        /// <summary>Porcentaje de la base instalada activa que define el 100% de Hype (15%).</summary>
+        public const float FactorTechoBaseInstalada = 0.15f;
+
+        public const float BonoExposicionExclusividadMin = 0.25f;
+        public const float BonoExposicionExclusividadMax = 0.40f;
+
         // =====================================================================
-        // 3. TECHO DE FANS POR ESCALA DEL PROYECTO (OPCIÓN 1)
+        // TECHO DINÁMICO DEL 100% DE HYPE (ESCALA VS. 15% BASE INSTALADA ACTIVA)
         // =====================================================================
 
         public static long ObtenerTechoFansPorEscala(EscalaProduccion escala)
@@ -62,92 +87,207 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        public static float CalcularPorcentajeHype(long fansEsperando, EscalaProduccion escala)
+        /// <summary>
+        /// Calcula el techo de usuarios interesados para alcanzar el 100% de Hype:
+        /// - Si hay un contrato de exclusividad con consola objetivo -> 15% de la base instalada activa (o proyectada DevKit) de esa consola.
+        /// - Si hay consolas seleccionadas en el proyecto -> 15% de la suma de la base instalada activa de esas consolas.
+        /// - Si no hay consolas seleccionadas (etapas de producción previas) -> techo por escala (Indie 500K, AA 2.5M, AAA 10M).
+        /// </summary>
+        public static long CalcularTechoDinamicoHype(
+            VideoJuegos.DatosProyectoVideojuego proyecto,
+            FechaCalendario fechaActual,
+            ConsolasJuego consolasJuego,
+            Empresas contratoExclusividadActivo,
+            out bool usaBaseInstalada,
+            out long baseInstaladaActivaTotal)
         {
-            long techo = ObtenerTechoFansPorEscala(escala);
-            if (techo <= 0L || fansEsperando <= 0L)
+            usaBaseInstalada = false;
+            baseInstaladaActivaTotal = 0L;
+
+            EscalaProduccion escala = proyecto != null ? proyecto.escalaProduccion : EscalaProduccion.Indie;
+
+            // 1. Contrato de exclusividad vinculado a una consola específica
+            if (contratoExclusividadActivo != null && !string.IsNullOrWhiteSpace(contratoExclusividadActivo.idConsolaObjetivo))
+            {
+                DatosConsola consolaObjetivo = ConsolasJuego.ObtenerConsolaGlobalPorId(contratoExclusividadActivo.idConsolaObjetivo, consolasJuego);
+                if (consolaObjetivo != null)
+                {
+                    long baseObj = consolaObjetivo.CalcularBaseInstaladaActiva(fechaActual, incluirProyeccionDevKit: contratoExclusividadActivo.esProximaConsolaDevKit);
+                    if (baseObj > 0L)
+                    {
+                        usaBaseInstalada = true;
+                        baseInstaladaActivaTotal = baseObj;
+                        return Math.Max(10_000L, (long)Math.Round(baseObj * 0.15d));
+                    }
+                }
+            }
+
+            // 2. Consolas seleccionadas en Etapa de Lanzamiento
+            List<string> idsConsolas = proyecto?.lanzamiento?.idsConsolasSeleccionadas;
+            if (idsConsolas != null && idsConsolas.Count > 0)
+            {
+                long sumaBase = 0L;
+                HashSet<string> vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < idsConsolas.Count; i++)
+                {
+                    string id = idsConsolas[i];
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    string norm = EmpresasConsolas.NormalizarClave(id);
+                    if (!vistas.Add(norm)) continue;
+
+                    DatosConsola c = ConsolasJuego.ObtenerConsolaGlobalPorId(id, consolasJuego);
+                    if (c == null) continue;
+
+                    bool esDevKitPermitida = contratoExclusividadActivo != null &&
+                                             contratoExclusividadActivo.esProximaConsolaDevKit &&
+                                             c.CoincideId(contratoExclusividadActivo.idConsolaObjetivo);
+
+                    sumaBase += c.CalcularBaseInstaladaActiva(fechaActual, incluirProyeccionDevKit: esDevKitPermitida);
+                }
+
+                if (sumaBase > 0L)
+                {
+                    usaBaseInstalada = true;
+                    baseInstaladaActivaTotal = sumaBase;
+                    return Math.Max(10_000L, (long)Math.Round(sumaBase * 0.15d));
+                }
+            }
+
+            // 3. Sin consolas elegidas (etapas de producción previas): techo estimado por escala
+            return ObtenerTechoFansPorEscala(escala);
+        }
+
+        public static float CalcularPorcentajeHype(long usuariosInteresados, long techoUsuarios)
+        {
+            if (techoUsuarios <= 0L || usuariosInteresados <= 0L)
             {
                 return 0f;
             }
 
-            return Mathf.Clamp((fansEsperando / (float)techo) * 100f, 0f, 100f);
+            return Mathf.Clamp((usuariosInteresados / (float)techoUsuarios) * 100f, 0f, 100f);
         }
 
-        public static string FormatearFansCorto(long fans)
+        public static float CalcularPorcentajeHype(long usuariosInteresados, EscalaProduccion escala)
         {
-            if (fans >= 1_000_000L)
+            return CalcularPorcentajeHype(usuariosInteresados, ObtenerTechoFansPorEscala(escala));
+        }
+
+        public static string FormatearFansCorto(long cantidad)
+        {
+            if (cantidad >= 1_000_000L)
             {
-                double m = fans / 1_000_000d;
+                double m = cantidad / 1_000_000d;
                 return m >= 10d ? $"{m:0.#}M" : $"{m:0.##}M";
             }
 
-            if (fans >= 1_000L)
+            if (cantidad >= 1_000L)
             {
-                double k = fans / 1_000d;
+                double k = cantidad / 1_000d;
                 return k >= 100d ? $"{Math.Round(k):0}K" : $"{k:0.#}K";
             }
 
-            return fans.ToString("N0");
+            return cantidad.ToString("N0");
         }
 
         // =====================================================================
-        // 2. CÁLCULO COMPLETO DE FANS ESPERANDO (4 FUENTES)
+        // CÁLCULO COMPLETO DE USUARIOS INTERESADOS EN COMPRAR (4 FUENTES)
         // =====================================================================
 
         public static DesgloseHypeProyecto CalcularHypeProyecto(
             long fansTotalesEstudio,
             VideoJuegos.DatosProyectoVideojuego proyecto,
             int anoActual,
-            long fansPorMarketingExtra = 0L)
+            long usuariosMarketingExtra = 0L,
+            FechaCalendario? fechaExacta = null,
+            ConsolasJuego consolasJuego = null,
+            Empresas contratoExclusividadActivo = null)
         {
+            FechaCalendario fecha = fechaExacta.HasValue && fechaExacta.Value.EsValida
+                ? fechaExacta.Value
+                : new FechaCalendario(1, 7, Mathf.Max(2000, anoActual));
+
             if (proyecto == null)
             {
                 return new DesgloseHypeProyecto
                 {
                     fansTotalesEstudio = Math.Max(0L, fansTotalesEstudio),
                     escalaEvaluada = EscalaProduccion.Indie,
-                    techoFansEscala = TechoFansIndie
+                    techoUsuariosInteresados = TechoFansIndie
                 };
             }
 
             long fansEstudioSeguro = Math.Max(0L, fansTotalesEstudio);
-            long fansBaseEstudio = CalcularFansBaseEstudio(fansEstudioSeguro, proyecto.tipoProyecto);
-            long fansPorProduccion = CalcularFansPorProduccion(proyecto, anoActual);
-            long fansPorMarketing = CalcularFansPorMarketing(
-                proyecto.lanzamiento,
-                anoActual,
-                proyecto.idGenero,
-                Math.Max(0L, proyecto.fansPorMarketingManual) + Math.Max(0L, fansPorMarketingExtra));
 
+            // 1. Base del Estudio (30% Nueva IP, 70% Secuela, 65% Remake)
+            long usuariosBaseEstudio = CalcularUsuariosBaseEstudio(fansEstudioSeguro, proyecto.tipoProyecto);
+
+            // 2. Atractivo de Producción (gráficos, mundo, doblaje/audio, mecánicas)
+            long usuariosPorProduccion = CalcularUsuariosPorProduccion(proyecto, fecha.ano);
+
+            // 3. Marketing (campañas activas + manual + bono gratuito de exposición por exclusividad +25% a +40%)
+            long usuariosPorMarketing = CalcularUsuariosPorMarketing(
+                proyecto.lanzamiento,
+                fecha.ano,
+                proyecto.idGenero,
+                Math.Max(0L, proyecto.fansPorMarketingManual) + Math.Max(0L, usuariosMarketingExtra));
+
+            float bonoExposicionExcl = 0f;
+            long usuariosPorExposicionExcl = 0L;
+            if (contratoExclusividadActivo != null &&
+                contratoExclusividadActivo.incluyeMarketingGratis &&
+                contratoExclusividadActivo.estado == EstadoContratoExclusividad.AceptadoEnCartera)
+            {
+                bonoExposicionExcl = Mathf.Clamp(
+                    contratoExclusividadActivo.bonoExposicionMarketingPorcentaje,
+                    BonoExposicionExclusividadMin,
+                    BonoExposicionExclusividadMax);
+
+                long interesAntesDeExposicion = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing;
+                usuariosPorExposicionExcl = (long)Math.Round(interesAntesDeExposicion * (double)bonoExposicionExcl);
+            }
+
+            // 4. Sinergias (multiplicadores porcentuales de música y mecánicas/temática)
             float bonoSinergiaMusica = CalcularBonoSinergiaMusica(proyecto);
             float bonoSinergiaMecanicas = CalcularBonoSinergiaMecanicasYTematica(proyecto);
 
-            // Fórmula oficial
-            long fansBase = fansBaseEstudio + fansPorProduccion + fansPorMarketing;
-            long fansEsperandoFinal = (long)Mathf.Round(fansBase * (1f + bonoSinergiaMusica + bonoSinergiaMecanicas));
-            if (fansEsperandoFinal < 0L) fansEsperandoFinal = 0L;
+            long sumaAntesSinergias = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing + usuariosPorExposicionExcl;
+            long usuariosInteresadosFinal = (long)Math.Round(sumaAntesSinergias * (1d + bonoSinergiaMusica + bonoSinergiaMecanicas));
+            if (usuariosInteresadosFinal < 0L) usuariosInteresadosFinal = 0L;
 
-            long techoEscala = ObtenerTechoFansPorEscala(proyecto.escalaProduccion);
-            float porcentajeHype = CalcularPorcentajeHype(fansEsperandoFinal, proyecto.escalaProduccion);
+            // Techo dinámico del 100% de Hype (escala vs. 15% de la suma de base instalada activa)
+            long techoFinal = CalcularTechoDinamicoHype(
+                proyecto,
+                fecha,
+                consolasJuego,
+                contratoExclusividadActivo,
+                out bool usaBaseInstalada,
+                out long baseInstaladaActiva);
+
+            float porcentajeHype = CalcularPorcentajeHype(usuariosInteresadosFinal, techoFinal);
 
             return new DesgloseHypeProyecto
             {
                 tipoProyecto = proyecto.tipoProyecto,
                 escalaEvaluada = proyecto.escalaProduccion,
                 fansTotalesEstudio = fansEstudioSeguro,
-                fansBaseEstudio = fansBaseEstudio,
-                fansPorProduccion = fansPorProduccion,
-                fansPorMarketing = fansPorMarketing,
+                usuariosBaseEstudio = usuariosBaseEstudio,
+                usuariosPorProduccion = usuariosPorProduccion,
+                usuariosPorMarketing = usuariosPorMarketing,
+                bonoExposicionExclusividadPorcentaje = bonoExposicionExcl,
+                usuariosPorExposicionExclusividad = usuariosPorExposicionExcl,
                 bonoSinergiaMusica = bonoSinergiaMusica,
                 bonoSinergiaMecanicas = bonoSinergiaMecanicas,
-                fansEsperandoFinal = fansEsperandoFinal,
-                techoFansEscala = techoEscala,
+                usuariosInteresadosFinal = usuariosInteresadosFinal,
+                usaTechoPorBaseInstalada = usaBaseInstalada,
+                baseInstaladaActivaEvaluada = baseInstaladaActiva,
+                techoUsuariosInteresados = techoFinal,
                 porcentajeHype = porcentajeHype
             };
         }
 
         // --- Fuente 1: Base del Estudio ---
-        public static long CalcularFansBaseEstudio(long fansTotalesEstudio, TipoProyectoHype tipoProyecto)
+        public static long CalcularUsuariosBaseEstudio(long fansTotalesEstudio, TipoProyectoHype tipoProyecto)
         {
             if (fansTotalesEstudio <= 0L) return 0L;
 
@@ -158,11 +298,14 @@ namespace GameStudioDeals.UI.Gameplay
                 _                        => PorcentajeBaseNuevaIP
             };
 
-            return (long)Mathf.Round(fansTotalesEstudio * ratio);
+            return (long)Math.Round(fansTotalesEstudio * (double)ratio);
         }
 
+        public static long CalcularFansBaseEstudio(long fansTotalesEstudio, TipoProyectoHype tipoProyecto) =>
+            CalcularUsuariosBaseEstudio(fansTotalesEstudio, tipoProyecto);
+
         // --- Fuente 2: Atractivo de Producción ---
-        public static long CalcularFansPorProduccion(VideoJuegos.DatosProyectoVideojuego proyecto, int anoActual)
+        public static long CalcularUsuariosPorProduccion(VideoJuegos.DatosProyectoVideojuego proyecto, int anoActual)
         {
             if (proyecto == null) return 0L;
 
@@ -172,39 +315,38 @@ namespace GameStudioDeals.UI.Gameplay
             if (proyecto.calidadGrafica != null)
             {
                 var g = proyecto.calidadGrafica;
-                long fansGraficos = 0L;
+                long interesGraficos = 0L;
                 int nivelesModernos = 0;
 
-                fansGraficos += EvaluarFansNivelGrafico(g.texturas, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.iluminacion, anoActual, ref nivelesModernos);
-                if (g.activarSombras) fansGraficos += EvaluarFansNivelGrafico(g.sombras, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.efectosVisuales, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.fisica, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.destruccion, anoActual, ref nivelesModernos);
-                if (g.activarAgua) fansGraficos += EvaluarFansNivelGrafico(g.agua, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.reflejos, anoActual, ref nivelesModernos);
-                fansGraficos += EvaluarFansNivelGrafico(g.clima, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.texturas, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.iluminacion, anoActual, ref nivelesModernos);
+                if (g.activarSombras) interesGraficos += EvaluarInteresNivelGrafico(g.sombras, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.efectosVisuales, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.fisica, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.destruccion, anoActual, ref nivelesModernos);
+                if (g.activarAgua) interesGraficos += EvaluarInteresNivelGrafico(g.agua, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.reflejos, anoActual, ref nivelesModernos);
+                interesGraficos += EvaluarInteresNivelGrafico(g.clima, anoActual, ref nivelesModernos);
 
-                if (g.animaciones == NivelAnimaciones.HechasAMano) fansGraficos += 20_000L;
+                if (g.animaciones == NivelAnimaciones.HechasAMano) interesGraficos += 20_000L;
                 else if (g.animaciones == NivelAnimaciones.CapturaMovimiento)
                 {
-                    fansGraficos += 75_000L;
+                    interesGraficos += 75_000L;
                     if (anoActual <= 2012) nivelesModernos++;
                 }
 
                 if (g.activarExpresionesFaciales)
                 {
-                    fansGraficos += g.expresionesFaciales == NivelExpresionesFaciales.CapturaFacial3D ? 60_000L : 20_000L;
+                    interesGraficos += g.expresionesFaciales == NivelExpresionesFaciales.CapturaFacial3D ? 60_000L : 20_000L;
                 }
 
-                // Bono extra si la tecnología gráfica es puntera para el año actual
                 if (nivelesModernos > 0)
                 {
                     float multModerno = 1f + Mathf.Min(0.35f, nivelesModernos * 0.05f);
-                    fansGraficos = (long)Mathf.Round(fansGraficos * multModerno);
+                    interesGraficos = (long)Math.Round(interesGraficos * (double)multModerno);
                 }
 
-                total += fansGraficos;
+                total += interesGraficos;
             }
 
             // 2B. Mundo y Escala (Estructura del mapa + Modo Foto con buena calidad gráfica)
@@ -228,16 +370,15 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 2C. Doblaje y Audio (prestigio del estudio + cantidad de idiomas + audio)
+            // 2C. Doblaje y Audio
             if (proyecto.idiomasDoblaje != null && proyecto.idiomasDoblaje.activarDoblaje)
             {
                 DatosEmpresaDoblaje estudio = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(proyecto.idiomasDoblaje.indiceEmpresaDoblaje);
                 if (estudio != null)
                 {
-                    // Escala de prestigio: calidadVoces 20..99 -> ~12K hasta ~260K fans
                     float prestigio01 = Mathf.Clamp01((estudio.calidadVoces - 15f) / 85f);
-                    long fansEstudio = (long)Mathf.Round(12_000f + (prestigio01 * prestigio01 * 248_000f));
-                    total += fansEstudio;
+                    long interesEstudio = (long)Math.Round(12_000d + (prestigio01 * prestigio01 * 248_000d));
+                    total += interesEstudio;
                 }
 
                 int idiomasActivos = proyecto.idiomasDoblaje.ContarIdiomasActivos();
@@ -270,7 +411,10 @@ namespace GameStudioDeals.UI.Gameplay
             return total;
         }
 
-        private static long EvaluarFansNivelGrafico(NivelCalidadGrafica nivel, int anoActual, ref int nivelesModernos)
+        public static long CalcularFansPorProduccion(VideoJuegos.DatosProyectoVideojuego proyecto, int anoActual) =>
+            CalcularUsuariosPorProduccion(proyecto, anoActual);
+
+        private static long EvaluarInteresNivelGrafico(NivelCalidadGrafica nivel, int anoActual, ref int nivelesModernos)
         {
             switch (nivel)
             {
@@ -300,13 +444,13 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         // --- Fuente 3: Campañas de Marketing ---
-        public static long CalcularFansPorMarketing(
+        public static long CalcularUsuariosPorMarketing(
             DatosLanzamientoProyecto lanzamiento,
             int anoActual,
             string idGenero = "",
-            long fansMarketingExtra = 0L)
+            long usuariosMarketingExtra = 0L)
         {
-            long total = Math.Max(0L, fansMarketingExtra);
+            long total = Math.Max(0L, usuariosMarketingExtra);
             if (lanzamiento == null) return total;
 
             string gen = (idGenero ?? string.Empty).Trim().ToLowerInvariant();
@@ -350,6 +494,13 @@ namespace GameStudioDeals.UI.Gameplay
             return total;
         }
 
+        public static long CalcularFansPorMarketing(
+            DatosLanzamientoProyecto lanzamiento,
+            int anoActual,
+            string idGenero = "",
+            long fansMarketingExtra = 0L) =>
+            CalcularUsuariosPorMarketing(lanzamiento, anoActual, idGenero, fansMarketingExtra);
+
         // --- Fuente 4: Multiplicadores de Sinergia ---
         public static float CalcularBonoSinergiaMusica(VideoJuegos.DatosProyectoVideojuego proyecto)
         {
@@ -362,41 +513,28 @@ namespace GameStudioDeals.UI.Gameplay
             if (proyecto == null) return 0f;
 
             float bonoMecanicas = Mathf.Max(0f, proyecto.evaluacionMecanicas.bonoHypePorcentaje) / 100f;
-
-            // Bono adicional por compatibilidad Temática + Género
-            float bonoTematica = proyecto.sinergiaTematicaGenero.nivel == NivelSinergia.Excelente
-                ? 0.10f
-                : 0f;
+            float bonoTematica = proyecto.sinergiaTematicaGenero.nivel == NivelSinergia.Excelente ? 0.10f : 0f;
 
             return bonoMecanicas + bonoTematica;
         }
 
-        // =====================================================================
-        // CRECIMIENTO DE FANS PERMANENTES DEL ESTUDIO AL LANZAR UN JUEGO
-        // =====================================================================
-
         /// <summary>
-        /// Calcula cuántos fans permanentes gana el estudio (fansTotalesEstudio) al lanzar un juego,
-        /// según los fans esperando el proyecto y su calificación final (0–100).
+        /// Compatibilidad heredada: delega el cálculo de conversión de fans a SistemaFansEstudio.cs
+        /// usando las copias vendidas (o usuarios interesados como respaldo si aún no hay ventas cerradas).
         /// </summary>
         public static long CalcularNuevosFansEstudioAlLanzar(
-            long fansEsperandoProyecto,
+            long copiasVendidasOInteresados,
             float calificacionFinal0a100,
-            EscalaProduccion escala)
+            EscalaProduccion escala,
+            long fansActualesEstudio = 0L,
+            TipoProyectoHype tipoProyecto = TipoProyectoHype.NuevaIP)
         {
-            if (calificacionFinal0a100 < 50f)
-            {
-                return 0L;
-            }
-
-            float tasaConversion;
-            if (calificacionFinal0a100 >= 95f) tasaConversion = 0.65f;
-            else if (calificacionFinal0a100 >= 85f) tasaConversion = 0.45f;
-            else if (calificacionFinal0a100 >= 70f) tasaConversion = 0.25f;
-            else tasaConversion = 0.10f;
-
-            long baseFans = Math.Max(fansEsperandoProyecto, ObtenerTechoFansPorEscala(escala) / 20L);
-            return (long)Mathf.Round(baseFans * tasaConversion);
+            ResultadoConversionFans res = SistemaFansEstudio.EvaluarConversionFinVentas(
+                fansActualesEstudio,
+                copiasVendidasOInteresados,
+                calificacionFinal0a100,
+                tipoProyecto);
+            return res.deltaFans;
         }
     }
 }

@@ -152,9 +152,11 @@ namespace GameStudioDeals.UI.Gameplay
         public string NombreVideojuegoActual => nombreVideojuegoActual;
         public float CostoTotalProduccionUSD => costoTotalProduccionUSD;
         public long FansTotalesEstudio => studioHudController != null ? studioHudController.FansTotalesEstudio : fansTotalesEstudioRespaldo;
-        public long FansEsperandoProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.fansEsperandoProyecto : 0L;
+        public long UsuariosInteresadosProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.fansEsperandoProyecto : 0L;
+        public long UsuariosInteresadosActuales => UsuariosInteresadosProyecto;
+        public long FansEsperandoProyecto => UsuariosInteresadosProyecto;
         public float PorcentajeHypeProyecto => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.porcentajeHypeProyecto : 0f;
-        public long FansEsperandoActuales => FansEsperandoProyecto;
+        public long FansEsperandoActuales => UsuariosInteresadosProyecto;
         public float PorcentajeHypeActual => PorcentajeHypeProyecto;
         public DesgloseHypeProyecto DesgloseHypeActual => proyectoActualEnConfiguracion != null ? proyectoActualEnConfiguracion.desgloseHype : default;
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
@@ -745,9 +747,10 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Calcula y actualiza en vivo fansEsperandoProyecto y porcentajeHypeProyecto
-        /// sumando las 4 fuentes (Base del Estudio, Producción, Marketing y Sinergias)
-        /// y aplicando el techo de fans de la escala actual (Indie 500K, AA 2.5M, AAA 10M).
+        /// Calcula y actualiza en vivo los usuarios interesados en comprar el proyecto actual y su % de Hype:
+        /// - Suma las 4 fuentes (Base del Estudio, Producción, Marketing + bono exposición exclusividad y Sinergias).
+        /// - Usa techo dinámico: 15% de la base instalada activa de las consolas seleccionadas o del contrato exclusivo;
+        ///   si aún no hay consolas elegidas, usa techo por escala (Indie 500K, AA 2.5M, AAA 10M).
         /// </summary>
         public DesgloseHypeProyecto CalcularYActualizarHypeProyecto(long fansMarketingExtra = 0L)
         {
@@ -757,13 +760,20 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
             }
 
+            Empresas contratoActivo = exclusividadManager != null
+                ? exclusividadManager.ObtenerContratoActivoEnCartera()
+                : null;
+
             DesgloseHypeProyecto desglose = SistemaHype.CalcularHypeProyecto(
                 FansTotalesEstudio,
                 proyectoActualEnConfiguracion,
                 AnoActualJuego,
-                fansMarketingExtra);
+                fansMarketingExtra,
+                fechaExacta: FechaActualJuego,
+                consolasJuego: consolasJuego,
+                contratoExclusividadActivo: contratoActivo);
 
-            proyectoActualEnConfiguracion.fansEsperandoProyecto = desglose.fansEsperandoFinal;
+            proyectoActualEnConfiguracion.fansEsperandoProyecto = desglose.usuariosInteresadosFinal;
             proyectoActualEnConfiguracion.porcentajeHypeProyecto = desglose.porcentajeHype;
             proyectoActualEnConfiguracion.desgloseHype = desglose;
 
@@ -772,7 +782,8 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Genera ofertas de exclusividad usando el Hype y la escala real del proyecto actual.
+        /// Genera ofertas de exclusividad usando el Hype (usuarios interesados), la escala del proyecto
+        /// y los fans permanentes actuales del estudio.
         /// </summary>
         public void GenerarOfertasExclusividadParaProyectoActual(int notaUltimoJuego = 80)
         {
@@ -787,39 +798,63 @@ namespace GameStudioDeals.UI.Gameplay
                 proyectoActualEnConfiguracion.fansEsperandoProyecto,
                 notaUltimoJuego,
                 AnoActualJuego,
-                proyectoActualEnConfiguracion.escalaProduccion);
+                proyectoActualEnConfiguracion.escalaProduccion,
+                FansTotalesEstudio);
         }
 
         /// <summary>
-        /// Al lanzar un juego bien valorado, convierte parte de los fans esperando en fans permanentes del estudio
-        /// y los sincroniza con StudioHUDController (y por tanto con GuardarPartida).
+        /// Invocable al finalizar el periodo de ventas de un juego: convierte copias vendidas en nuevos fans
+        /// permanentes del estudio o descuenta fans actuales según la Nota Final (0–100) y el tipo de proyecto.
+        /// </summary>
+        public ResultadoConversionFans RegistrarResultadoVentasEnFansEstudio(
+            DatosProyectoVideojuego proyectoLanzado,
+            long copiasVendidas,
+            float calificacionFinal0a100)
+        {
+            ResolverReferencias();
+
+            TipoProyectoHype tipo = proyectoLanzado != null ? proyectoLanzado.tipoProyecto : TipoProyectoHype.NuevaIP;
+            ResultadoConversionFans resultado = SistemaFansEstudio.EvaluarConversionFinVentas(
+                FansTotalesEstudio,
+                copiasVendidas,
+                calificacionFinal0a100,
+                tipo);
+
+            if (proyectoLanzado != null)
+            {
+                proyectoLanzado.unidadesVendidas = Math.Max(0L, copiasVendidas);
+                proyectoLanzado.calificacionFinal = Mathf.Clamp(calificacionFinal0a100, 0f, 100f);
+            }
+
+            if (studioHudController != null)
+            {
+                studioHudController.EstablecerFansEstudio(resultado.fansResultantes);
+            }
+            else
+            {
+                fansTotalesEstudioRespaldo = resultado.fansResultantes;
+            }
+
+            return resultado;
+        }
+
+        /// <summary>
+        /// Compatibilidad heredada: delega en RegistrarResultadoVentasEnFansEstudio usando las copias vendidas
+        /// del proyecto (o usuarios interesados como respaldo si aún no se registraron copias).
         /// </summary>
         public long RegistrarCrecimientoFansAlLanzar(DatosProyectoVideojuego proyectoLanzado, float calificacionFinal0a100)
         {
-            ResolverReferencias();
             if (proyectoLanzado == null)
             {
                 return 0L;
             }
 
-            long nuevosFans = SistemaHype.CalcularNuevosFansEstudioAlLanzar(
-                proyectoLanzado.fansEsperandoProyecto,
-                calificacionFinal0a100,
-                proyectoLanzado.escalaProduccion);
+            long copiasBase = proyectoLanzado.unidadesVendidas > 0L
+                ? proyectoLanzado.unidadesVendidas
+                : proyectoLanzado.fansEsperandoProyecto;
 
-            if (nuevosFans > 0L)
-            {
-                if (studioHudController != null)
-                {
-                    studioHudController.SumarFansEstudio(nuevosFans);
-                }
-                else
-                {
-                    fansTotalesEstudioRespaldo += nuevosFans;
-                }
-            }
-
-            return nuevosFans;
+            ResultadoConversionFans res = RegistrarResultadoVentasEnFansEstudio(proyectoLanzado, copiasBase, calificacionFinal0a100);
+            return res.deltaFans;
         }
 
         // =====================================================================
