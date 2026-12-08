@@ -415,10 +415,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (LanzamientosJuegos.ObtenerEmpresaExclusivaActiva(exclusividadManager, out string emp))
             {
-                bool esDeEmpresaExclusiva =
-                    EmpresasConsolas.NormalizarClave(consola.nombreEmpresa) == EmpresasConsolas.NormalizarClave(emp) ||
-                    EmpresasConsolas.NormalizarClave(consola.idEmpresa) == EmpresasConsolas.NormalizarClave(emp);
-                if (!esDeEmpresaExclusiva)
+                if (!consola.PerteneceAEmpresa(emp))
                 {
                     _mensajeFeedback = $"Contrato de exclusividad activo con {emp}: solo puedes lanzar en consolas de {emp}.";
                     RefrescarDatosYVisual();
@@ -827,9 +824,7 @@ namespace GameStudioDeals.UI.Gameplay
                         ? $"Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}"
                         : $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
 
-                    bool esDeExclusiva = tieneExcl &&
-                        (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == normExcl ||
-                         EmpresasConsolas.NormalizarClave(c.idEmpresa) == normExcl);
+                    bool esDeExclusiva = tieneExcl && c.PerteneceAEmpresa(empExcl);
 
                     if (tieneExcl)
                     {
@@ -851,7 +846,7 @@ namespace GameStudioDeals.UI.Gameplay
                 else
                 {
                     DefinicionPlataforma def = LanzamientosJuegos.ObtenerDefinicionPlataforma(e.platFija);
-                    sw.titulo.text = LanzamientosJuegos.ObtenerNombreGeneracionalPlataforma(e.platFija, ano);
+                    sw.titulo.text = LanzamientosJuegos.ObtenerNombrePlataformaAbierta(e.platFija);
                     string costoLabel = e.platFija == PlataformaLanzamiento.PC
                         ? "Sin licencia"
                         : $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoLicenciaYPorteoUSD)} • +{def.semanasExtraPorteo}s";

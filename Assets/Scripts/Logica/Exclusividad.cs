@@ -273,119 +273,68 @@ namespace GameStudioDeals.UI.Gameplay
             LimpiarOfertasDeEmpresasInactivas(f);
         }
 
-        private void SincronizarPerfilesConEmpresasConsolas()
+        /// <summary>
+        /// Sincroniza la lista de perfiles runtime (relación 0-100 y cooldown) tomando como única
+        /// fuente de verdad el catálogo maestro de EmpresasConsolas.cs y las ventanas históricas de ConsolasJuego.cs.
+        /// </summary>
+        private void AsegurarPerfilesInicializados()
         {
-            if (empresasConsolas == null) return;
-            List<DefinicionEmpresaConsola> todas = new List<DefinicionEmpresaConsola>(empresasConsolas.CatalogoMaestro);
-            for (int i = 0; i < todas.Count; i++)
+            if (perfilesEmpresas == null)
             {
-                DefinicionEmpresaConsola def = todas[i];
+                perfilesEmpresas = new List<PerfilEmpresaExclusividad>();
+            }
+
+            IReadOnlyList<DefinicionEmpresaConsola> catalogo = empresasConsolas != null
+                ? empresasConsolas.CatalogoMaestro
+                : EmpresasConsolas.CrearCatalogoMaestroEmpresas();
+
+            for (int i = 0; i < catalogo.Count; i++)
+            {
+                DefinicionEmpresaConsola def = catalogo[i];
                 if (def == null) continue;
-                bool yaExiste = false;
+
+                ConsolasJuego.ObtenerVentanaHistoricaEmpresa(def.nombreEmpresa, out FechaCalendario inicio, out FechaCalendario fin);
+                int anoEntrada = inicio.EsValida ? inicio.ano : 2000;
+                int anoSalida = fin.EsValida ? fin.ano : 0;
+
+                PerfilEmpresaExclusividad existente = null;
                 for (int j = 0; j < perfilesEmpresas.Count; j++)
                 {
-                    if (perfilesEmpresas[j] != null &&
-                        EmpresasConsolas.NormalizarClave(perfilesEmpresas[j].nombreEmpresa) == EmpresasConsolas.NormalizarClave(def.nombreEmpresa))
+                    if (perfilesEmpresas[j] != null && def.CoincideCon(perfilesEmpresas[j].nombreEmpresa))
                     {
-                        yaExiste = true;
+                        existente = perfilesEmpresas[j];
                         break;
                     }
                 }
-                if (!yaExiste)
+
+                if (existente != null)
                 {
-                    ConsolasJuego.ObtenerVentanaHistoricaEmpresa(def.nombreEmpresa, out FechaCalendario inicio, out FechaCalendario fin);
+                    // Preservar relacionActual y mesesCooldown, actualizando metadatos desde la fuente única
+                    existente.nombreEmpresa = def.nombreEmpresa;
+                    existente.anoEntrada = anoEntrada;
+                    existente.anoSalidaMercado = anoSalida;
+                    existente.umbralMinimoNota = def.umbralMinimoNota;
+                    existente.umbralMinimoHype = def.umbralMinimoHype;
+                    existente.exigeGraficosAltosO60FPS = def.exigeGraficosAltosO60FPS;
+                }
+                else
+                {
                     perfilesEmpresas.Add(new PerfilEmpresaExclusividad(
                         nombreEmpresa: def.nombreEmpresa,
-                        anoEntrada: inicio.EsValida ? inicio.ano : 2000,
+                        anoEntrada: anoEntrada,
                         umbralMinimoNota: def.umbralMinimoNota,
                         umbralMinimoHype: def.umbralMinimoHype,
                         generosPreferidos: def.generosPreferidos,
                         tematicasPreferidas: def.tematicasPreferidas,
                         exigeGraficosAltosO60FPS: def.exigeGraficosAltosO60FPS,
-                        anoSalidaMercado: fin.EsValida ? fin.ano : 0));
+                        anoSalidaMercado: anoSalida));
                 }
             }
         }
 
-        private void AsegurarPerfilesInicializados()
+        private void SincronizarPerfilesConEmpresasConsolas()
         {
-            if (perfilesEmpresas != null && perfilesEmpresas.Count > 0)
-            {
-                // Garantizar migración de datos históricos si la escena tenía perfiles serializados previos
-                bool tieneVortex = false;
-                for (int i = 0; i < perfilesEmpresas.Count; i++)
-                {
-                    PerfilEmpresaExclusividad p = perfilesEmpresas[i];
-                    if (p == null) continue;
-                    if (string.Equals(p.nombreEmpresa?.Trim(), "Segaia", StringComparison.OrdinalIgnoreCase) && p.anoSalidaMercado <= 0)
-                    {
-                        p.anoSalidaMercado = 2002;
-                    }
-                    if (string.Equals(p.nombreEmpresa?.Trim(), "Vortex Systems", StringComparison.OrdinalIgnoreCase))
-                    {
-                        tieneVortex = true;
-                    }
-                }
-                if (!tieneVortex)
-                {
-                    perfilesEmpresas.Add(new PerfilEmpresaExclusividad(
-                        nombreEmpresa: "Vortex Systems",
-                        anoEntrada: 2010,
-                        umbralMinimoNota: 78,
-                        umbralMinimoHype: 60f,
-                        generosPreferidos: new[] { "carreras", "accion", "fps" },
-                        tematicasPreferidas: new[] { "scifi", "cyberpunk" },
-                        exigeGraficosAltosO60FPS: true,
-                        anoSalidaMercado: 0));
-                }
-                return;
-            }
-
-            perfilesEmpresas = new List<PerfilEmpresaExclusividad>
-            {
-                new PerfilEmpresaExclusividad(
-                    nombreEmpresa: "Segaia",
-                    anoEntrada: 2000,
-                    umbralMinimoNota: 70,
-                    umbralMinimoHype: 50f,
-                    generosPreferidos: new[] { "accion", "carreras", "plataformas" },
-                    tematicasPreferidas: new[] { "scifi", "urbano", "aventura" },
-                    exigeGraficosAltosO60FPS: false,
-                    anoSalidaMercado: 2002),
-
-                new PerfilEmpresaExclusividad(
-                    nombreEmpresa: "Microbox",
-                    anoEntrada: 2001,
-                    umbralMinimoNota: 75,
-                    umbralMinimoHype: 55f,
-                    generosPreferidos: new[] { "fps", "accion", "carreras" },
-                    tematicasPreferidas: new[] { "scifi", "guerra", "cyberpunk" }),
-
-                new PerfilEmpresaExclusividad(
-                    nombreEmpresa: "Sonymax",
-                    anoEntrada: 2000,
-                    umbralMinimoNota: 85,
-                    umbralMinimoHype: 65f,
-                    generosPreferidos: new[] { "aventura", "rpg", "soulslike", "accion" },
-                    tematicasPreferidas: new[] { "fantasia_oscura", "postapocaliptico", "misterio" }),
-
-                new PerfilEmpresaExclusividad(
-                    nombreEmpresa: "Ninvento",
-                    anoEntrada: 2000,
-                    umbralMinimoNota: 90,
-                    umbralMinimoHype: 75f,
-                    generosPreferidos: new[] { "plataformas", "aventura", "rpg" },
-                    tematicasPreferidas: new[] { "fantasia", "familiar", "medieval" }),
-
-                new PerfilEmpresaExclusividad(
-                    nombreEmpresa: "Vortex Systems",
-                    anoEntrada: 2010,
-                    umbralMinimoNota: 78,
-                    umbralMinimoHype: 60f,
-                    generosPreferidos: new[] { "carreras", "accion", "fps" },
-                    tematicasPreferidas: new[] { "scifi", "cyberpunk" },
-                    exigeGraficosAltosO60FPS: true)
-            };
+            AsegurarPerfilesInicializados();
         }
 
         /// <summary>
@@ -400,12 +349,11 @@ namespace GameStudioDeals.UI.Gameplay
                 return null;
             }
 
-            string buscado = nombreEmpresa.Trim();
+            string buscadoNorm = EmpresasConsolas.NormalizarClave(nombreEmpresa);
             for (int i = 0; i < perfilesEmpresas.Count; i++)
             {
                 PerfilEmpresaExclusividad perfil = perfilesEmpresas[i];
-                if (perfil != null &&
-                    string.Equals(perfil.nombreEmpresa?.Trim(), buscado, StringComparison.OrdinalIgnoreCase))
+                if (perfil != null && EmpresasConsolas.NormalizarClave(perfil.nombreEmpresa) == buscadoNorm)
                 {
                     return perfil;
                 }

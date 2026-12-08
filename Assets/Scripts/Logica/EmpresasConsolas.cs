@@ -78,6 +78,14 @@ namespace GameStudioDeals.UI.Gameplay
         public bool exigeGraficosAltosO60FPS = false;
         public bool activaEnPartidaActual = false;
 
+        public bool CoincideCon(string nombreOId)
+        {
+            if (string.IsNullOrWhiteSpace(nombreOId)) return false;
+            string norm = EmpresasConsolas.NormalizarClave(nombreOId);
+            return EmpresasConsolas.NormalizarClave(idEmpresa) == norm ||
+                   EmpresasConsolas.NormalizarClave(nombreEmpresa) == norm;
+        }
+
         public DefinicionEmpresaConsola()
         {
         }
@@ -453,12 +461,10 @@ namespace GameStudioDeals.UI.Gameplay
             }
             if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return null;
 
-            string norm = NormalizarClave(nombreOIdEmpresa);
             for (int i = 0; i < catalogoMaestro.Count; i++)
             {
                 DefinicionEmpresaConsola emp = catalogoMaestro[i];
-                if (emp == null) continue;
-                if (NormalizarClave(emp.idEmpresa) == norm || NormalizarClave(emp.nombreEmpresa) == norm)
+                if (emp != null && emp.CoincideCon(nombreOIdEmpresa))
                 {
                     return emp;
                 }

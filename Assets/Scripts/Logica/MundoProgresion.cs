@@ -135,8 +135,7 @@ namespace GameStudioDeals.UI.Gameplay
         public const int CostoPTSContenidoPostGame = 8;
         public const int CostoPTSSoporteMods = 10;
 
-        private static readonly HashSet<string> DesbloqueosMundo =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly RegistroDesbloqueos RegistroMundo = new RegistroDesbloqueos(PrefijoIdMundo);
 
         // =====================================================================
         // PERSISTENCIA Y DESBLOQUEOS PERMANENTES
@@ -144,20 +143,9 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static string ObtenerIdSwitch(TipoSwitchMundo sw) => $"{PrefijoIdMundo}sw_{(int)sw}";
 
-        public static List<string> ObtenerIdsMundoDesbloqueados() => new List<string>(DesbloqueosMundo);
+        public static List<string> ObtenerIdsMundoDesbloqueados() => RegistroMundo.ObtenerIds();
 
-        public static void CargarMundoDesbloqueado(IEnumerable<string> ids)
-        {
-            DesbloqueosMundo.Clear();
-            if (ids == null) return;
-            foreach (string id in ids)
-            {
-                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith(PrefijoIdMundo, StringComparison.OrdinalIgnoreCase))
-                {
-                    DesbloqueosMundo.Add(id.Trim());
-                }
-            }
-        }
+        public static void CargarMundoDesbloqueado(IEnumerable<string> ids) => RegistroMundo.CargarDesde(ids);
 
         // =====================================================================
         // EVALUACIÓN DE ESTADOS (3 ESTADOS HISTÓRICOS + PTS)
@@ -172,7 +160,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaEstructuraMapaDesbloqueada(EstructuraMapa mapa)
         {
             if (mapa != EstructuraMapa.MundoAbiertoMasivo) return true;
-            return DesbloqueosMundo.Contains(IdMapaMasivo);
+            return RegistroMundo.EstaDesbloqueado(IdMapaMasivo);
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoEstructuraMapa(EstructuraMapa mapa, int anoActual)
@@ -188,7 +176,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (mapa == EstructuraMapa.MundoAbiertoMasivo)
             {
-                DesbloqueosMundo.Add(IdMapaMasivo);
+                RegistroMundo.Desbloquear(IdMapaMasivo);
             }
         }
 
@@ -211,7 +199,7 @@ namespace GameStudioDeals.UI.Gameplay
         };
 
         public static bool EstaSwitchDesbloqueado(TipoSwitchMundo sw) =>
-            DesbloqueosMundo.Contains(ObtenerIdSwitch(sw));
+            RegistroMundo.EstaDesbloqueado(ObtenerIdSwitch(sw));
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoSwitch(TipoSwitchMundo sw, int anoActual)
         {
@@ -223,7 +211,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static void MarcarSwitchDesbloqueado(TipoSwitchMundo sw)
         {
-            DesbloqueosMundo.Add(ObtenerIdSwitch(sw));
+            RegistroMundo.Desbloquear(ObtenerIdSwitch(sw));
         }
 
         public static bool EstaSwitchActivo(DatosMundoProgresionProyecto datos, TipoSwitchMundo sw)

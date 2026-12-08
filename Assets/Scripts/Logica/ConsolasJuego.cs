@@ -34,6 +34,11 @@ namespace GameStudioDeals.UI.Gameplay
     [Serializable]
     public class DatosConsola
     {
+        public const float MultiplicadorVentasRetirada = 0.330f;
+        public const int MesesAvisoSalidaProxima = 12;
+        public const string MensajeSalidaProxima = "Saldrá del mercado próximamente";
+        public const string EtiquetaUltimoTitulo = "Último título de la consola";
+
         [Header("Identidad")]
         public string idConsola;
         public string nombreConsola;
@@ -165,6 +170,62 @@ namespace GameStudioDeals.UI.Gameplay
         public string ObtenerTextoLanzamiento() => fechaLanzamiento.FormatearDDMMYYYY();
         public string ObtenerTextoRetiro() => TieneRetiroProgramado ? fechaSalidaMercado.FormatearDDMMYYYY() : "Activa";
 
+        public bool CoincideId(string id)
+        {
+            return !string.IsNullOrWhiteSpace(id) &&
+                   EmpresasConsolas.NormalizarClave(idConsola) == EmpresasConsolas.NormalizarClave(id);
+        }
+
+        public bool PerteneceAEmpresa(string nombreOIdEmpresa)
+        {
+            if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return false;
+            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
+            return EmpresasConsolas.NormalizarClave(idEmpresa) == norm ||
+                   EmpresasConsolas.NormalizarClave(nombreEmpresa) == norm;
+        }
+
+        /// <summary>
+        /// Evalúa si faltan <= mesesLimite (12 meses por defecto) para la salida del mercado de esta consola.
+        /// </summary>
+        public bool EstaProximaASalirEnFecha(FechaCalendario fechaActual, int mesesLimite = MesesAvisoSalidaProxima)
+        {
+            if (!TieneRetiroProgramado || !EstaActivaEnFecha(fechaActual)) return false;
+            return FechaEstaDentroDeMeses(fechaActual, fechaSalidaMercado, mesesLimite);
+        }
+
+        public static bool FechaEstaDentroDeMeses(FechaCalendario fechaActual, FechaCalendario fechaObjetivo, int mesesLimite = MesesAvisoSalidaProxima)
+        {
+            if (!fechaActual.EsValida || !fechaObjetivo.EsValida) return false;
+            if (fechaActual >= fechaObjetivo) return false;
+
+            DateTime dtActual = ConvertirADateTimeSeguro(fechaActual);
+            DateTime dtObjetivo = ConvertirADateTimeSeguro(fechaObjetivo);
+            return dtActual.AddMonths(Mathf.Max(1, mesesLimite)) >= dtObjetivo;
+        }
+
+        private static DateTime ConvertirADateTimeSeguro(FechaCalendario f)
+        {
+            int ano = Mathf.Clamp(f.ano, 1, 9999);
+            int mes = Mathf.Clamp(f.mes, 1, 12);
+            int dia = Mathf.Clamp(f.dia, 1, DateTime.DaysInMonth(ano, mes));
+            return new DateTime(ano, mes, dia);
+        }
+
+        /// <summary>
+        /// Regla flexible de ciclo de vida al lanzar un juego:
+        /// - Consola retirada: 0.330f (penalización únicamente en esa consola).
+        /// - Consola activa: 1.0f (multiplicador normal).
+        /// </summary>
+        public float ObtenerMultiplicadorVentasPorCiclo(FechaCalendario fechaLanzamientoJuego)
+        {
+            return ObtenerMultiplicadorVentasPorEstado(EvaluarEstadoEnFecha(fechaLanzamientoJuego));
+        }
+
+        public static float ObtenerMultiplicadorVentasPorEstado(EstadoCicloConsola estado)
+        {
+            return estado == EstadoCicloConsola.Retirada ? MultiplicadorVentasRetirada : 1.0f;
+        }
+
         public static string ObtenerNombreEmpresaFabricante(FabricanteConsola fabricante) => fabricante switch
         {
             FabricanteConsola.Sonymax           => "Sonymax",
@@ -205,6 +266,30 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private FechaCalendario fechaActual = new FechaCalendario(1, 1, 2000);
 
         private bool _inicializado;
+        private static List<DatosConsola> _catalogoMaestroCache;
+
+        /// <summary>
+        /// Busca una consola por ID usando la instancia en escena si existe, o el catálogo maestro en caché.
+        /// </summary>
+        public static DatosConsola ObtenerConsolaGlobalPorId(string idConsola, ConsolasJuego instanciaOpcional = null)
+        {
+            if (instanciaOpcional != null) return instanciaOpcional.ObtenerConsolaPorId(idConsola);
+            if (string.IsNullOrWhiteSpace(idConsola)) return null;
+
+            if (_catalogoMaestroCache == null || _catalogoMaestroCache.Count < 48)
+            {
+                _catalogoMaestroCache = CrearCatalogoHistoricoPorDefecto();
+            }
+
+            for (int i = 0; i < _catalogoMaestroCache.Count; i++)
+            {
+                if (_catalogoMaestroCache[i] != null && _catalogoMaestroCache[i].CoincideId(idConsola))
+                {
+                    return _catalogoMaestroCache[i];
+                }
+            }
+            return null;
+        }
 
         public IReadOnlyList<DatosConsola> CatalogoConsolas
         {
@@ -578,15 +663,12 @@ namespace GameStudioDeals.UI.Gameplay
             List<DatosConsola> resultado = new List<DatosConsola>();
             if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return resultado;
 
-            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
                 DatosConsola c = catalogoConsolas[i];
                 if (c == null) continue;
                 if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
-                if ((EmpresasConsolas.NormalizarClave(c.nombreEmpresa) == norm ||
-                     EmpresasConsolas.NormalizarClave(c.idEmpresa) == norm) &&
-                    c.EstaActivaEnFecha(f))
+                if (c.PerteneceAEmpresa(nombreOIdEmpresa) && c.EstaActivaEnFecha(f))
                 {
                     resultado.Add(c);
                 }
@@ -604,7 +686,6 @@ namespace GameStudioDeals.UI.Gameplay
             List<DatosConsola> resultado = new List<DatosConsola>();
             if (string.IsNullOrWhiteSpace(nombreOIdEmpresa)) return resultado;
 
-            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
             FechaCalendario inicioAno = new FechaCalendario(1, 1, ano);
             FechaCalendario finAno = new FechaCalendario(31, 12, ano);
 
@@ -613,8 +694,7 @@ namespace GameStudioDeals.UI.Gameplay
                 DatosConsola c = catalogoConsolas[i];
                 if (c == null) continue;
                 if (!PerteneceAEmpresaActivaEnPartida(c)) continue;
-                if (EmpresasConsolas.NormalizarClave(c.nombreEmpresa) != norm &&
-                    EmpresasConsolas.NormalizarClave(c.idEmpresa) != norm) continue;
+                if (!c.PerteneceAEmpresa(nombreOIdEmpresa)) continue;
 
                 bool yaSalioEnAno = c.fechaLanzamiento <= finAno;
                 bool sigueAbiertaEnAno = !c.TieneRetiroProgramado || c.fechaSalidaMercado > inicioAno;
@@ -646,11 +726,10 @@ namespace GameStudioDeals.UI.Gameplay
             AsegurarCatalogoInicializado();
             if (string.IsNullOrWhiteSpace(idConsola)) return null;
 
-            string norm = EmpresasConsolas.NormalizarClave(idConsola);
             for (int i = 0; i < catalogoConsolas.Count; i++)
             {
                 DatosConsola c = catalogoConsolas[i];
-                if (c != null && EmpresasConsolas.NormalizarClave(c.idConsola) == norm)
+                if (c != null && c.CoincideId(idConsola))
                 {
                     return c;
                 }
@@ -685,15 +764,16 @@ namespace GameStudioDeals.UI.Gameplay
             primeraSalida = FechaCalendario.SinFecha;
             cierreDefinitivo = FechaCalendario.SinFecha;
 
-            string norm = EmpresasConsolas.NormalizarClave(nombreOIdEmpresa);
-            List<DatosConsola> todas = CrearCatalogoHistoricoPorDefecto();
-            bool algunaSinRetiro = false;
-
-            for (int i = 0; i < todas.Count; i++)
+            if (_catalogoMaestroCache == null || _catalogoMaestroCache.Count < 48)
             {
-                DatosConsola c = todas[i];
-                if (EmpresasConsolas.NormalizarClave(c.idEmpresa) != norm &&
-                    EmpresasConsolas.NormalizarClave(c.nombreEmpresa) != norm) continue;
+                _catalogoMaestroCache = CrearCatalogoHistoricoPorDefecto();
+            }
+
+            bool algunaSinRetiro = false;
+            for (int i = 0; i < _catalogoMaestroCache.Count; i++)
+            {
+                DatosConsola c = _catalogoMaestroCache[i];
+                if (c == null || !c.PerteneceAEmpresa(nombreOIdEmpresa)) continue;
 
                 if (!primeraSalida.EsValida || c.fechaLanzamiento < primeraSalida)
                 {

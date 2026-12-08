@@ -192,38 +192,22 @@ namespace GameStudioDeals.UI.Gameplay
         // REGISTRO DE TECNOLOGÍAS GRÁFICAS DESBLOQUEADAS PERMANENTEMENTE
         // =====================================================================
 
-        private static readonly HashSet<string> TecnologiasGraficasDesbloqueadas =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly RegistroDesbloqueos RegistroGraficos = new RegistroDesbloqueos("graf_");
 
         public static bool EstaTecnologiaGraficaDesbloqueada(string idTecnologia)
         {
             if (string.IsNullOrWhiteSpace(idTecnologia)) return true;
-            return TecnologiasGraficasDesbloqueadas.Contains(idTecnologia);
+            return RegistroGraficos.EstaDesbloqueado(idTecnologia);
         }
 
-        public static void MarcarTecnologiaGraficaDesbloqueada(string idTecnologia)
-        {
-            if (string.IsNullOrWhiteSpace(idTecnologia)) return;
-            TecnologiasGraficasDesbloqueadas.Add(idTecnologia.Trim());
-        }
+        public static void MarcarTecnologiaGraficaDesbloqueada(string idTecnologia) =>
+            RegistroGraficos.Desbloquear(idTecnologia);
 
-        public static List<string> ObtenerIdsTecnologiasGraficasDesbloqueadas()
-        {
-            return new List<string>(TecnologiasGraficasDesbloqueadas);
-        }
+        public static List<string> ObtenerIdsTecnologiasGraficasDesbloqueadas() =>
+            RegistroGraficos.ObtenerIds();
 
-        public static void CargarTecnologiasGraficasDesbloqueadas(IEnumerable<string> ids)
-        {
-            TecnologiasGraficasDesbloqueadas.Clear();
-            if (ids == null) return;
-            foreach (string id in ids)
-            {
-                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("graf_", StringComparison.OrdinalIgnoreCase))
-                {
-                    TecnologiasGraficasDesbloqueadas.Add(id.Trim());
-                }
-            }
-        }
+        public static void CargarTecnologiasGraficasDesbloqueadas(IEnumerable<string> ids) =>
+            RegistroGraficos.CargarDesde(ids);
 
         /// <summary>
         /// Devuelve el año histórico y costo independiente de desbloqueo permanente (PTS + USD)

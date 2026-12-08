@@ -159,8 +159,7 @@ namespace GameStudioDeals.UI.Gameplay
         public const int CostoPTSAccesibilidadVisual = 5;
         public const int CostoPTSAccesibilidadJugabilidad = 5;
 
-        private static readonly HashSet<string> DesbloqueosTecnicos =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly RegistroDesbloqueos RegistroTecnico = new RegistroDesbloqueos(PrefijoIdTecnico);
 
         // =====================================================================
         // PERSISTENCIA Y DESBLOQUEOS PERMANENTES
@@ -170,20 +169,9 @@ namespace GameStudioDeals.UI.Gameplay
         public static string ObtenerIdFPS(RendimientoFPS fps) => $"{PrefijoIdTecnico}fps_{(int)fps}";
         public static string ObtenerIdSwitch(TipoSwitchTecnico sw) => $"{PrefijoIdTecnico}sw_{(int)sw}";
 
-        public static List<string> ObtenerIdsTecnicosDesbloqueados() => new List<string>(DesbloqueosTecnicos);
+        public static List<string> ObtenerIdsTecnicosDesbloqueados() => RegistroTecnico.ObtenerIds();
 
-        public static void CargarTecnicosDesbloqueados(IEnumerable<string> ids)
-        {
-            DesbloqueosTecnicos.Clear();
-            if (ids == null) return;
-            foreach (string id in ids)
-            {
-                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith(PrefijoIdTecnico, StringComparison.OrdinalIgnoreCase))
-                {
-                    DesbloqueosTecnicos.Add(id.Trim());
-                }
-            }
-        }
+        public static void CargarTecnicosDesbloqueados(IEnumerable<string> ids) => RegistroTecnico.CargarDesde(ids);
 
         // =====================================================================
         // DEPENDENCIAS CON PESTAÑA 5 (PVP/BR, CO-OP Y LIVE SERVICE)
@@ -257,7 +245,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaResolucionDesbloqueada(ResolucionObjetivo res)
         {
             if (res == ResolucionObjetivo.SD480p) return true;
-            return DesbloqueosTecnicos.Contains(ObtenerIdResolucion(res));
+            return RegistroTecnico.EstaDesbloqueado(ObtenerIdResolucion(res));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoResolucion(ResolucionObjetivo res, int anoActual)
@@ -272,7 +260,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarResolucionDesbloqueada(ResolucionObjetivo res)
         {
             if (res == ResolucionObjetivo.SD480p) return;
-            DesbloqueosTecnicos.Add(ObtenerIdResolucion(res));
+            RegistroTecnico.Desbloquear(ObtenerIdResolucion(res));
         }
 
         public static int ObtenerAnoFPS(RendimientoFPS fps) => fps switch
@@ -294,7 +282,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaFPSDesbloqueado(RendimientoFPS fps)
         {
             if (fps == RendimientoFPS.FPS30) return true;
-            return DesbloqueosTecnicos.Contains(ObtenerIdFPS(fps));
+            return RegistroTecnico.EstaDesbloqueado(ObtenerIdFPS(fps));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoFPS(RendimientoFPS fps, int anoActual)
@@ -309,7 +297,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarFPSDesbloqueado(RendimientoFPS fps)
         {
             if (fps == RendimientoFPS.FPS30) return;
-            DesbloqueosTecnicos.Add(ObtenerIdFPS(fps));
+            RegistroTecnico.Desbloquear(ObtenerIdFPS(fps));
         }
 
         public static int ObtenerAnoOptimizacionHardware(NivelOptimizacionHardware opt) =>
@@ -340,7 +328,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static bool EstaSwitchDesbloqueado(TipoSwitchTecnico sw)
         {
-            return DesbloqueosTecnicos.Contains(ObtenerIdSwitch(sw));
+            return RegistroTecnico.EstaDesbloqueado(ObtenerIdSwitch(sw));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoSwitch(TipoSwitchTecnico sw, int anoActual)
@@ -353,7 +341,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static void MarcarSwitchDesbloqueado(TipoSwitchTecnico sw)
         {
-            DesbloqueosTecnicos.Add(ObtenerIdSwitch(sw));
+            RegistroTecnico.Desbloquear(ObtenerIdSwitch(sw));
         }
 
         public static void EstablecerSwitchActivo(DatosCalidadTecnicaProyecto datos, TipoSwitchTecnico sw, bool activo)

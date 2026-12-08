@@ -388,17 +388,13 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Regla flexible: multiplicador de ventas por ciclo de consola (0.330f si ya está retirada; 1.0f si sigue activa).
+        /// Regla flexible: delega el multiplicador por ciclo de consola a DatosConsola (fuente única).
         /// </summary>
-        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado)
-        {
-            return VideoJuegos.ObtenerMultiplicadorVentasPorCiclo(estado);
-        }
+        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado) =>
+            DatosConsola.ObtenerMultiplicadorVentasPorEstado(estado);
 
-        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaActual)
-        {
-            return VideoJuegos.ObtenerMultiplicadorVentasPorCiclo(consola, fechaActual);
-        }
+        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaActual) =>
+            consola != null ? consola.ObtenerMultiplicadorVentasPorCiclo(fechaActual) : 1.0f;
 
         /// <summary>
         /// Finaliza el desarrollo cuando el proyecto llegó al 100%, evalúa cada consola conservada

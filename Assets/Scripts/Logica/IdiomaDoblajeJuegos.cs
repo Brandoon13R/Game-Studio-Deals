@@ -76,11 +76,8 @@ namespace GameStudioDeals.UI.Gameplay
         public const string PrefijoIdEstudio = "doblaje_estudio_";
         public const string PrefijoIdIdioma = "doblaje_idioma_";
 
-        private static readonly HashSet<string> EstudiosDesbloqueados =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        private static readonly HashSet<string> IdiomasDesbloqueados =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly RegistroDesbloqueos RegistroDoblaje =
+            new RegistroDesbloqueos(PrefijoIdEstudio, PrefijoIdIdioma);
 
         public static readonly DatosEmpresaDoblaje[] EmpresasDoblaje =
         {
@@ -112,7 +109,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             int clamped = Mathf.Clamp(indice, 0, EmpresasDoblaje.Length - 1);
             if (clamped == 0) return true; // GarageMic Audio desbloqueado gratis desde el inicio
-            return EstudiosDesbloqueados.Contains(ObtenerIdEstudio(clamped));
+            return RegistroDoblaje.EstaDesbloqueado(ObtenerIdEstudio(clamped));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoEstudio(int indice)
@@ -126,7 +123,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             int clamped = Mathf.Clamp(indice, 0, EmpresasDoblaje.Length - 1);
             if (clamped <= 0) return;
-            EstudiosDesbloqueados.Add(ObtenerIdEstudio(clamped));
+            RegistroDoblaje.Desbloquear(ObtenerIdEstudio(clamped));
         }
 
         public static string ObtenerIdIdioma(IdiomaDoblaje idioma)
@@ -148,7 +145,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaIdiomaDesbloqueado(IdiomaDoblaje idioma)
         {
             if (idioma == IdiomaDoblaje.Ingles) return true; // Inglés gratis y predefinido
-            return IdiomasDesbloqueados.Contains(ObtenerIdIdioma(idioma));
+            return RegistroDoblaje.EstaDesbloqueado(ObtenerIdIdioma(idioma));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoIdioma(IdiomaDoblaje idioma)
@@ -161,7 +158,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarIdiomaDesbloqueado(IdiomaDoblaje idioma)
         {
             if (idioma == IdiomaDoblaje.Ingles) return;
-            IdiomasDesbloqueados.Add(ObtenerIdIdioma(idioma));
+            RegistroDoblaje.Desbloquear(ObtenerIdIdioma(idioma));
         }
 
         public static bool EstaIdiomaActivo(DatosIdiomasDoblajeProyecto doblaje, IdiomaDoblaje idioma)
@@ -196,32 +193,9 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        public static List<string> ObtenerIdsEstudiosDesbloqueados()
-        {
-            List<string> todos = new List<string>(EstudiosDesbloqueados);
-            todos.AddRange(IdiomasDesbloqueados);
-            return todos;
-        }
+        public static List<string> ObtenerIdsEstudiosDesbloqueados() => RegistroDoblaje.ObtenerIds();
 
-        public static void CargarEstudiosDesbloqueados(IEnumerable<string> ids)
-        {
-            EstudiosDesbloqueados.Clear();
-            IdiomasDesbloqueados.Clear();
-            if (ids == null) return;
-            foreach (string id in ids)
-            {
-                if (string.IsNullOrWhiteSpace(id)) continue;
-                string limpio = id.Trim();
-                if (limpio.StartsWith(PrefijoIdEstudio, StringComparison.OrdinalIgnoreCase))
-                {
-                    EstudiosDesbloqueados.Add(limpio);
-                }
-                else if (limpio.StartsWith(PrefijoIdIdioma, StringComparison.OrdinalIgnoreCase))
-                {
-                    IdiomasDesbloqueados.Add(limpio);
-                }
-            }
-        }
+        public static void CargarEstudiosDesbloqueados(IEnumerable<string> ids) => RegistroDoblaje.CargarDesde(ids);
 
         public static void AplicarRestricciones(DatosIdiomasDoblajeProyecto doblaje)
         {

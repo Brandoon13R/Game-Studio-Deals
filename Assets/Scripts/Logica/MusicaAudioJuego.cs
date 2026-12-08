@@ -86,8 +86,7 @@ namespace GameStudioDeals.UI.Gameplay
         public const string IdTramoPistas25 = "audio_ost_25";
         public const string IdTramoPistas40 = "audio_ost_40";
 
-        private static readonly HashSet<string> DesbloqueosAudio =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly RegistroDesbloqueos RegistroAudio = new RegistroDesbloqueos(PrefijoIdAudio);
 
         // =====================================================================
         // REGISTRO DE DESBLOQUEOS PERMANENTES DE MÚSICA Y AUDIO
@@ -124,7 +123,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaSFXDesbloqueado(NivelEfectosSonidoSFX sfx)
         {
             if (sfx == NivelEfectosSonidoSFX.LibreriaBasica) return true;
-            return DesbloqueosAudio.Contains(ObtenerIdSFX(sfx));
+            return RegistroAudio.EstaDesbloqueado(ObtenerIdSFX(sfx));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoSFX(NivelEfectosSonidoSFX sfx)
@@ -138,13 +137,13 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarSFXDesbloqueado(NivelEfectosSonidoSFX sfx)
         {
             if (sfx == NivelEfectosSonidoSFX.LibreriaBasica) return;
-            DesbloqueosAudio.Add(ObtenerIdSFX(sfx));
+            RegistroAudio.Desbloquear(ObtenerIdSFX(sfx));
         }
 
         public static bool EstaComposicionDesbloqueada(NivelComposicionMusical nivel)
         {
             if (nivel == NivelComposicionMusical.MusicaLibreriaStock) return true;
-            return DesbloqueosAudio.Contains(ObtenerIdComposicion(nivel));
+            return RegistroAudio.EstaDesbloqueado(ObtenerIdComposicion(nivel));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoComposicion(NivelComposicionMusical nivel)
@@ -157,7 +156,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarComposicionDesbloqueada(NivelComposicionMusical nivel)
         {
             if (nivel == NivelComposicionMusical.MusicaLibreriaStock) return;
-            DesbloqueosAudio.Add(ObtenerIdComposicion(nivel));
+            RegistroAudio.Desbloquear(ObtenerIdComposicion(nivel));
         }
 
         public static int ObtenerAnoDesbloqueoTecnologia(TecnologiaAudio tecnologia) => tecnologia switch
@@ -171,7 +170,7 @@ namespace GameStudioDeals.UI.Gameplay
         public static bool EstaTecnologiaAudioDesbloqueada(TecnologiaAudio tecnologia)
         {
             if (tecnologia == TecnologiaAudio.Estereo20) return true;
-            return DesbloqueosAudio.Contains(ObtenerIdTecnologia(tecnologia));
+            return RegistroAudio.EstaDesbloqueado(ObtenerIdTecnologia(tecnologia));
         }
 
         public static EstadoDesbloqueoOpcion EvaluarEstadoTecnologiaAudio(TecnologiaAudio tecnologia, int anoActual)
@@ -194,14 +193,14 @@ namespace GameStudioDeals.UI.Gameplay
         public static void MarcarTecnologiaAudioDesbloqueada(TecnologiaAudio tecnologia)
         {
             if (tecnologia == TecnologiaAudio.Estereo20) return;
-            DesbloqueosAudio.Add(ObtenerIdTecnologia(tecnologia));
+            RegistroAudio.Desbloquear(ObtenerIdTecnologia(tecnologia));
         }
 
         public static int ObtenerMaxPistasDesbloqueadas()
         {
-            if (DesbloqueosAudio.Contains(IdTramoPistas40)) return TopePistasTramo3;
-            if (DesbloqueosAudio.Contains(IdTramoPistas25)) return TopePistasTramo2;
-            if (DesbloqueosAudio.Contains(IdTramoPistas15)) return TopePistasTramo1;
+            if (RegistroAudio.EstaDesbloqueado(IdTramoPistas40)) return TopePistasTramo3;
+            if (RegistroAudio.EstaDesbloqueado(IdTramoPistas25)) return TopePistasTramo2;
+            if (RegistroAudio.EstaDesbloqueado(IdTramoPistas15)) return TopePistasTramo1;
             return MinPistasOST;
         }
 
@@ -247,29 +246,11 @@ namespace GameStudioDeals.UI.Gameplay
             return false;
         }
 
-        public static void MarcarTramoPistasDesbloqueado(string idTramo)
-        {
-            if (string.IsNullOrWhiteSpace(idTramo)) return;
-            DesbloqueosAudio.Add(idTramo.Trim());
-        }
+        public static void MarcarTramoPistasDesbloqueado(string idTramo) => RegistroAudio.Desbloquear(idTramo);
 
-        public static List<string> ObtenerIdsAudioDesbloqueados()
-        {
-            return new List<string>(DesbloqueosAudio);
-        }
+        public static List<string> ObtenerIdsAudioDesbloqueados() => RegistroAudio.ObtenerIds();
 
-        public static void CargarAudioDesbloqueado(IEnumerable<string> ids)
-        {
-            DesbloqueosAudio.Clear();
-            if (ids == null) return;
-            foreach (string id in ids)
-            {
-                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith(PrefijoIdAudio, StringComparison.OrdinalIgnoreCase))
-                {
-                    DesbloqueosAudio.Add(id.Trim());
-                }
-            }
-        }
+        public static void CargarAudioDesbloqueado(IEnumerable<string> ids) => RegistroAudio.CargarDesde(ids);
 
         public static TecnologiaAudio ObtenerMaximaTecnologiaDisponible(int anoActual)
         {

@@ -15,8 +15,8 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public const int LongitudMinimaNombre = 2;
         public const int LongitudMaximaNombre = 45;
-        public const float MultiplicadorVentasConsolaRetirada = 0.330f;
-        public const string EtiquetaUltimoTituloConsola = "Último título de la consola";
+        public const float MultiplicadorVentasConsolaRetirada = DatosConsola.MultiplicadorVentasRetirada;
+        public const string EtiquetaUltimoTituloConsola = DatosConsola.EtiquetaUltimoTitulo;
 
         [Serializable]
         public class ResultadoLanzamientoConsola
@@ -807,22 +807,13 @@ namespace GameStudioDeals.UI.Gameplay
         // =====================================================================
 
         /// <summary>
-        /// Devuelve el multiplicador de ventas por ciclo de vida de una consola:
-        /// - Consola retirada al lanzar: 0.330f (penalización aplicada únicamente a esa consola).
-        /// - Consola activa/vigente: 1.0f (conserva su multiplicador normal).
+        /// Delega el multiplicador de ventas por ciclo de vida de consola a DatosConsola (fuente única).
         /// </summary>
-        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado)
-        {
-            return estado == EstadoCicloConsola.Retirada
-                ? MultiplicadorVentasConsolaRetirada
-                : 1.0f;
-        }
+        public static float ObtenerMultiplicadorVentasPorCiclo(EstadoCicloConsola estado) =>
+            DatosConsola.ObtenerMultiplicadorVentasPorEstado(estado);
 
-        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaLanzamiento)
-        {
-            if (consola == null) return 1.0f;
-            return ObtenerMultiplicadorVentasPorCiclo(consola.EvaluarEstadoEnFecha(fechaLanzamiento));
-        }
+        public static float ObtenerMultiplicadorVentasPorCiclo(DatosConsola consola, FechaCalendario fechaLanzamiento) =>
+            consola != null ? consola.ObtenerMultiplicadorVentasPorCiclo(fechaLanzamiento) : 1.0f;
 
         /// <summary>
         /// Evalúa todas las consolas conservadas del proyecto al llegar al 100% y presionar LANZAR JUEGO:
@@ -851,33 +842,22 @@ namespace GameStudioDeals.UI.Gameplay
             proyecto.ultimoTituloConsola = false;
             proyecto.etiquetaUltimoTitulo = "";
 
-            // Usar la lista conservada al iniciar el desarrollo (o la de lanzamiento si no se copió previamente)
             List<string> idsConsolas = (proyecto.consolasConservadasAlIniciar != null && proyecto.consolasConservadasAlIniciar.Count > 0)
                 ? proyecto.consolasConservadasAlIniciar
                 : proyecto.lanzamiento?.idsConsolasSeleccionadas;
 
             if (idsConsolas != null)
             {
-                List<DatosConsola> catalogoFallback = gestorConsolas == null
-                    ? ConsolasJuego.CrearCatalogoHistoricoPorDefecto()
-                    : null;
-
                 for (int i = 0; i < idsConsolas.Count; i++)
                 {
-                    string id = idsConsolas[i];
-                    if (string.IsNullOrWhiteSpace(id)) continue;
-
-                    DatosConsola consola = gestorConsolas != null
-                        ? gestorConsolas.ObtenerConsolaPorId(id)
-                        : BuscarConsolaEnLista(catalogoFallback, id);
-
+                    DatosConsola consola = ConsolasJuego.ObtenerConsolaGlobalPorId(idsConsolas[i], gestorConsolas);
                     if (consola == null) continue;
 
                     EstadoCicloConsola estado = consola.EvaluarEstadoEnFecha(fechaLanzamiento);
                     bool esRetirada = estado == EstadoCicloConsola.Retirada;
-                    float mult = ObtenerMultiplicadorVentasPorCiclo(estado);
+                    float mult = consola.ObtenerMultiplicadorVentasPorCiclo(fechaLanzamiento);
 
-                    ResultadoLanzamientoConsola res = new ResultadoLanzamientoConsola
+                    resultados.Add(new ResultadoLanzamientoConsola
                     {
                         idConsola = consola.idConsola,
                         nombreConsola = consola.nombreConsola,
@@ -886,15 +866,13 @@ namespace GameStudioDeals.UI.Gameplay
                         ultimoTituloConsola = esRetirada,
                         etiquetaEstado = esRetirada ? EtiquetaUltimoTituloConsola : "Vigente",
                         multiplicadorVentasPorCiclo = mult
-                    };
+                    });
 
                     if (esRetirada)
                     {
                         proyecto.ultimoTituloConsola = true;
                         proyecto.etiquetaUltimoTitulo = EtiquetaUltimoTituloConsola;
                     }
-
-                    resultados.Add(res);
                 }
             }
 
@@ -902,10 +880,6 @@ namespace GameStudioDeals.UI.Gameplay
             return resultados;
         }
 
-        /// <summary>
-        /// Devuelve el multiplicador de ventas aplicable a una consola concreta de un proyecto ya lanzado
-        /// (0.330f si esa consola se retiró durante el desarrollo; 1.0f para consolas activas o PC/móvil).
-        /// </summary>
         public static float ObtenerMultiplicadorVentasConsolaEnProyecto(DatosProyectoVideojuego proyecto, string idConsola)
         {
             if (proyecto?.resultadosConsolasAlLanzar == null || string.IsNullOrWhiteSpace(idConsola))
@@ -924,20 +898,6 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             return 1.0f;
-        }
-
-        private static DatosConsola BuscarConsolaEnLista(List<DatosConsola> lista, string idConsola)
-        {
-            if (lista == null || string.IsNullOrWhiteSpace(idConsola)) return null;
-            string norm = EmpresasConsolas.NormalizarClave(idConsola);
-            for (int i = 0; i < lista.Count; i++)
-            {
-                if (lista[i] != null && EmpresasConsolas.NormalizarClave(lista[i].idConsola) == norm)
-                {
-                    return lista[i];
-                }
-            }
-            return null;
         }
 
         public bool RegistrarProyectoParaDesarrollo(out DatosProyectoVideojuego proyectoRegistrado, out string mensajeEstado)
@@ -1116,344 +1076,197 @@ namespace GameStudioDeals.UI.Gameplay
                    studioHudController.CurrentMoneyMxn >= costoUSD;
         }
 
-        public bool IntentarDesbloquearTecnologiaGrafica(string claveOpcion, int nivel, out string mensaje)
+        /// <summary>
+        /// Plantilla única OOP para cualquier desbloqueo permanente (evita duplicar la lógica de
+        /// validación por año, cobro PTS/USD, persistencia y refresco en 12 métodos distintos).
+        /// </summary>
+        private bool EjecutarDesbloqueoPermanente(
+            string nombreVisible,
+            EstadoDesbloqueoOpcion estado,
+            int anoRequerido,
+            int costoPTS,
+            long costoUSD,
+            Action aplicarDesbloqueo,
+            out string mensaje,
+            string mensajeExitoPersonalizado = null)
         {
             ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            EstadoDesbloqueoOpcion estado = ReglasProduccion.EvaluarEstadoGrafico(claveOpcion, nivel, anoActual, out DatosDesbloqueoTecnologia info);
 
             if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
             {
-                mensaje = $"{info.nombreVisible} ya está desbloqueado.";
+                mensaje = $"{nombreVisible} ya está desbloqueado.";
                 return true;
             }
 
             if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
             {
-                mensaje = $"{info.nombreVisible} estará disponible a partir del año {info.anoDesbloqueo}.";
+                mensaje = $"{nombreVisible} estará disponible a partir del año {anoRequerido}.";
                 return false;
             }
 
-            if (!TryGastarRecursosInvestigacion(info.costoPTS, info.costoUSD, out mensaje))
+            if (!TryGastarRecursosInvestigacion(costoPTS, costoUSD, out mensaje))
             {
                 return false;
             }
 
-            ReglasProduccion.MarcarTecnologiaGraficaDesbloqueada(info.idTecnologia);
+            aplicarDesbloqueo?.Invoke();
             GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
             SincronizarDatosProyectoEnConfiguracion();
 
-            mensaje = $"¡{info.nombreVisible} desbloqueado permanentemente! (-{info.costoPTS} PTS, -${info.costoUSD:N0} USD)";
+            if (!string.IsNullOrEmpty(mensajeExitoPersonalizado))
+            {
+                mensaje = mensajeExitoPersonalizado;
+            }
+            else
+            {
+                string costeTexto = costoUSD > 0L
+                    ? $"-{costoPTS} PTS • -{IdiomaDoblajeJuegos.FormatearCostoCorto(costoUSD)}"
+                    : $"-{costoPTS} PTS";
+                mensaje = $"¡{nombreVisible} desbloqueado permanentemente! ({costeTexto})";
+            }
+
             Debug.Log($"[VideoJuegos] {mensaje}");
             return true;
+        }
+
+        public bool IntentarDesbloquearTecnologiaGrafica(string claveOpcion, int nivel, out string mensaje)
+        {
+            EstadoDesbloqueoOpcion estado = ReglasProduccion.EvaluarEstadoGrafico(claveOpcion, nivel, AnoActualJuego, out DatosDesbloqueoTecnologia info);
+            return EjecutarDesbloqueoPermanente(
+                info.nombreVisible, estado, info.anoDesbloqueo, info.costoPTS, info.costoUSD,
+                () => ReglasProduccion.MarcarTecnologiaGraficaDesbloqueada(info.idTecnologia), out mensaje);
         }
 
         public bool IntentarDesbloquearEstudioDoblaje(int indiceEstudio, out string mensaje)
         {
-            ResolverReferencias();
             DatosEmpresaDoblaje empresa = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(indiceEstudio);
-
-            if (IdiomaDoblajeJuegos.EstaEstudioDesbloqueado(indiceEstudio))
-            {
-                mensaje = $"{empresa.nombre} ya está desbloqueado.";
-                return true;
-            }
-
-            int costoPTS = IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS;
-            if (!TryGastarRecursosInvestigacion(costoPTS, IdiomaDoblajeJuegos.CostoDesbloqueoEstudioUSD, out mensaje))
-            {
-                return false;
-            }
-
-            IdiomaDoblajeJuegos.MarcarEstudioDesbloqueado(indiceEstudio);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡Estudio '{empresa.nombre}' desbloqueado permanentemente! (-{costoPTS} PTS)";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            EstadoDesbloqueoOpcion estado = IdiomaDoblajeJuegos.EstaEstudioDesbloqueado(indiceEstudio)
+                ? EstadoDesbloqueoOpcion.Desbloqueado : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+            return EjecutarDesbloqueoPermanente(
+                $"Estudio '{empresa.nombre}'", estado, 2000,
+                IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS, IdiomaDoblajeJuegos.CostoDesbloqueoEstudioUSD,
+                () => IdiomaDoblajeJuegos.MarcarEstudioDesbloqueado(indiceEstudio), out mensaje);
         }
 
         public bool IntentarDesbloquearComposicionMusical(NivelComposicionMusical nivel, out string mensaje)
         {
-            ResolverReferencias();
-            string nombre = MusicaAudioJuego.FormatearComposicion(nivel);
-
-            if (MusicaAudioJuego.EstaComposicionDesbloqueada(nivel))
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-
-            int costoPTS = MusicaAudioJuego.CostoDesbloqueoComposicionPTS;
-            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
-            {
-                return false;
-            }
-
-            MusicaAudioJuego.MarcarComposicionDesbloqueada(nivel);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            EstadoDesbloqueoOpcion estado = MusicaAudioJuego.EstaComposicionDesbloqueada(nivel)
+                ? EstadoDesbloqueoOpcion.Desbloqueado : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+            return EjecutarDesbloqueoPermanente(
+                MusicaAudioJuego.FormatearComposicion(nivel), estado, 2000,
+                MusicaAudioJuego.CostoDesbloqueoComposicionPTS, 0L,
+                () => MusicaAudioJuego.MarcarComposicionDesbloqueada(nivel), out mensaje);
         }
 
         public bool IntentarDesbloquearTecnologiaAudio(TecnologiaAudio tech, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = MusicaAudioJuego.FormatearTecnologiaAudio(tech);
-            EstadoDesbloqueoOpcion estado = MusicaAudioJuego.EvaluarEstadoTecnologiaAudio(tech, anoActual);
-
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {MusicaAudioJuego.ObtenerAnoDesbloqueoTecnologia(tech)}.";
-                return false;
-            }
-
-            int costoPTS = MusicaAudioJuego.CostoDesbloqueoTecnologiaPTS;
-            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
-            {
-                return false;
-            }
-
-            MusicaAudioJuego.MarcarTecnologiaAudioDesbloqueada(tech);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                MusicaAudioJuego.FormatearTecnologiaAudio(tech),
+                MusicaAudioJuego.EvaluarEstadoTecnologiaAudio(tech, AnoActualJuego),
+                MusicaAudioJuego.ObtenerAnoDesbloqueoTecnologia(tech),
+                MusicaAudioJuego.CostoDesbloqueoTecnologiaPTS, 0L,
+                () => MusicaAudioJuego.MarcarTecnologiaAudioDesbloqueada(tech), out mensaje);
         }
 
         public bool IntentarDesbloquearSiguienteTramoPistasOST(out string mensaje)
         {
-            ResolverReferencias();
             if (!MusicaAudioJuego.ObtenerSiguienteTramoPistas(out string idTramo, out int nuevoTope, out int pistasExtra, out int costoPTS))
             {
                 mensaje = "Ya tienes las 40 pistas OST desbloqueadas.";
                 return true;
             }
-
-            if (!TryGastarRecursosInvestigacion(costoPTS, 0L, out mensaje))
-            {
-                return false;
-            }
-
-            MusicaAudioJuego.MarcarTramoPistasDesbloqueado(idTramo);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡+{pistasExtra} pistas OST desbloqueadas! Ahora puedes usar hasta {nuevoTope} pistas (-{costoPTS} PTS).";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                "Pistas OST", EstadoDesbloqueoOpcion.ListoParaInvestigar, 2000, costoPTS, 0L,
+                () => MusicaAudioJuego.MarcarTramoPistasDesbloqueado(idTramo), out mensaje,
+                $"¡+{pistasExtra} pistas OST desbloqueadas! Ahora puedes usar hasta {nuevoTope} pistas (-{costoPTS} PTS).");
         }
 
         public bool IntentarDesbloquearSFX(NivelEfectosSonidoSFX sfx, out string mensaje)
         {
-            ResolverReferencias();
-            string nombre = MusicaAudioJuego.FormatearSFX(sfx);
-            if (MusicaAudioJuego.EstaSFXDesbloqueado(sfx))
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-
             MusicaAudioJuego.ObtenerCostoDesbloqueoSFX(sfx, out int costoPTS, out long costoUSD);
-            if (!TryGastarRecursosInvestigacion(costoPTS, costoUSD, out mensaje))
-            {
-                return false;
-            }
-
-            MusicaAudioJuego.MarcarSFXDesbloqueado(sfx);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{costoPTS} PTS • -{IdiomaDoblajeJuegos.FormatearCostoCorto(costoUSD)})";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            EstadoDesbloqueoOpcion estado = MusicaAudioJuego.EstaSFXDesbloqueado(sfx)
+                ? EstadoDesbloqueoOpcion.Desbloqueado : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+            return EjecutarDesbloqueoPermanente(
+                MusicaAudioJuego.FormatearSFX(sfx), estado, 2000, costoPTS, costoUSD,
+                () => MusicaAudioJuego.MarcarSFXDesbloqueado(sfx), out mensaje);
         }
 
         public bool IntentarDesbloquearIdiomaDoblaje(IdiomaDoblaje idioma, out string mensaje)
         {
-            ResolverReferencias();
-            string nombre = IdiomaDoblajeJuegos.FormatearNombreIdioma(idioma);
-            if (IdiomaDoblajeJuegos.EstaIdiomaDesbloqueado(idioma))
-            {
-                mensaje = $"El idioma {nombre} ya está desbloqueado.";
-                return true;
-            }
-
-            int costoPTS = IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaPTS;
-            long costoUSD = IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaUSD;
-            if (!TryGastarRecursosInvestigacion(costoPTS, costoUSD, out mensaje))
-            {
-                return false;
-            }
-
-            IdiomaDoblajeJuegos.MarcarIdiomaDesbloqueado(idioma);
-            if (proyectoActualEnConfiguracion?.idiomasDoblaje != null)
-            {
-                IdiomaDoblajeJuegos.EstablecerIdiomaActivo(proyectoActualEnConfiguracion.idiomasDoblaje, idioma, true);
-                IdiomaDoblajeJuegos.AplicarRestricciones(proyectoActualEnConfiguracion.idiomasDoblaje);
-            }
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-
-            mensaje = $"¡Idioma {nombre} desbloqueado permanentemente! (-{costoPTS} PTS)";
-            Debug.Log($"[VideoJuegos] {mensaje}");
-            return true;
+            EstadoDesbloqueoOpcion estado = IdiomaDoblajeJuegos.EstaIdiomaDesbloqueado(idioma)
+                ? EstadoDesbloqueoOpcion.Desbloqueado : EstadoDesbloqueoOpcion.ListoParaInvestigar;
+            return EjecutarDesbloqueoPermanente(
+                $"Idioma {IdiomaDoblajeJuegos.FormatearNombreIdioma(idioma)}", estado, 2000,
+                IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaPTS, IdiomaDoblajeJuegos.CostoDesbloqueoIdiomaUSD,
+                () =>
+                {
+                    IdiomaDoblajeJuegos.MarcarIdiomaDesbloqueado(idioma);
+                    if (proyectoActualEnConfiguracion?.idiomasDoblaje != null)
+                    {
+                        IdiomaDoblajeJuegos.EstablecerIdiomaActivo(proyectoActualEnConfiguracion.idiomasDoblaje, idioma, true);
+                        IdiomaDoblajeJuegos.AplicarRestricciones(proyectoActualEnConfiguracion.idiomasDoblaje);
+                    }
+                }, out mensaje);
         }
 
         public bool IntentarDesbloquearResolucion(ResolucionObjetivo res, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = CalidadTecnicaJuegos.FormatearResolucion(res);
-            EstadoDesbloqueoOpcion estado = CalidadTecnicaJuegos.EvaluarEstadoResolucion(res, anoActual);
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {CalidadTecnicaJuegos.ObtenerAnoResolucion(res)}.";
-                return false;
-            }
-
-            int pts = CalidadTecnicaJuegos.ObtenerCostoPTSResolucion(res);
-            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
-
-            CalidadTecnicaJuegos.MarcarResolucionDesbloqueada(res);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-            mensaje = $"¡Resolución {nombre} desbloqueada permanentemente! (-{pts} PTS)";
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                $"Resolución {CalidadTecnicaJuegos.FormatearResolucion(res)}",
+                CalidadTecnicaJuegos.EvaluarEstadoResolucion(res, AnoActualJuego),
+                CalidadTecnicaJuegos.ObtenerAnoResolucion(res),
+                CalidadTecnicaJuegos.ObtenerCostoPTSResolucion(res), 0L,
+                () => CalidadTecnicaJuegos.MarcarResolucionDesbloqueada(res), out mensaje);
         }
 
         public bool IntentarDesbloquearFPS(RendimientoFPS fps, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = CalidadTecnicaJuegos.FormatearFPS(fps);
-            EstadoDesbloqueoOpcion estado = CalidadTecnicaJuegos.EvaluarEstadoFPS(fps, anoActual);
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {CalidadTecnicaJuegos.ObtenerAnoFPS(fps)}.";
-                return false;
-            }
-
-            int pts = CalidadTecnicaJuegos.ObtenerCostoPTSFPS(fps);
-            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
-
-            CalidadTecnicaJuegos.MarcarFPSDesbloqueado(fps);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                CalidadTecnicaJuegos.FormatearFPS(fps),
+                CalidadTecnicaJuegos.EvaluarEstadoFPS(fps, AnoActualJuego),
+                CalidadTecnicaJuegos.ObtenerAnoFPS(fps),
+                CalidadTecnicaJuegos.ObtenerCostoPTSFPS(fps), 0L,
+                () => CalidadTecnicaJuegos.MarcarFPSDesbloqueado(fps), out mensaje);
         }
 
         public bool IntentarDesbloquearSwitchTecnico(TipoSwitchTecnico sw, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = CalidadTecnicaJuegos.FormatearNombreSwitch(sw);
-            EstadoDesbloqueoOpcion estado = CalidadTecnicaJuegos.EvaluarEstadoSwitch(sw, anoActual);
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {CalidadTecnicaJuegos.ObtenerAnoSwitch(sw)}.";
-                return false;
-            }
-
-            int pts = CalidadTecnicaJuegos.ObtenerCostoPTSSwitch(sw);
-            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
-
-            CalidadTecnicaJuegos.MarcarSwitchDesbloqueado(sw);
-            if (proyectoActualEnConfiguracion?.calidadTecnica != null)
-            {
-                CalidadTecnicaJuegos.EstablecerSwitchActivo(proyectoActualEnConfiguracion.calidadTecnica, sw, true);
-            }
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                CalidadTecnicaJuegos.FormatearNombreSwitch(sw),
+                CalidadTecnicaJuegos.EvaluarEstadoSwitch(sw, AnoActualJuego),
+                CalidadTecnicaJuegos.ObtenerAnoSwitch(sw),
+                CalidadTecnicaJuegos.ObtenerCostoPTSSwitch(sw), 0L,
+                () =>
+                {
+                    CalidadTecnicaJuegos.MarcarSwitchDesbloqueado(sw);
+                    if (proyectoActualEnConfiguracion?.calidadTecnica != null)
+                        CalidadTecnicaJuegos.EstablecerSwitchActivo(proyectoActualEnConfiguracion.calidadTecnica, sw, true);
+                }, out mensaje);
         }
 
         public bool IntentarDesbloquearEstructuraMapa(EstructuraMapa mapa, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = MundoProgresion.FormatearEstructuraMapa(mapa);
-            EstadoDesbloqueoOpcion estado = MundoProgresion.EvaluarEstadoEstructuraMapa(mapa, anoActual);
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {MundoProgresion.ObtenerAnoEstructuraMapa(mapa)}.";
-                return false;
-            }
-
-            int pts = MundoProgresion.ObtenerCostoPTSEstructuraMapa(mapa);
-            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
-
-            MundoProgresion.MarcarEstructuraMapaDesbloqueada(mapa);
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                MundoProgresion.FormatearEstructuraMapa(mapa),
+                MundoProgresion.EvaluarEstadoEstructuraMapa(mapa, AnoActualJuego),
+                MundoProgresion.ObtenerAnoEstructuraMapa(mapa),
+                MundoProgresion.ObtenerCostoPTSEstructuraMapa(mapa), 0L,
+                () => MundoProgresion.MarcarEstructuraMapaDesbloqueada(mapa), out mensaje);
         }
 
         public bool IntentarDesbloquearSwitchMundo(TipoSwitchMundo sw, out string mensaje)
         {
-            ResolverReferencias();
-            int anoActual = AnoActualJuego;
-            string nombre = MundoProgresion.FormatearNombreSwitch(sw);
-            EstadoDesbloqueoOpcion estado = MundoProgresion.EvaluarEstadoSwitch(sw, anoActual);
-            if (estado == EstadoDesbloqueoOpcion.Desbloqueado)
-            {
-                mensaje = $"{nombre} ya está desbloqueado.";
-                return true;
-            }
-            if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
-            {
-                mensaje = $"{nombre} estará disponible a partir del año {MundoProgresion.ObtenerAnoSwitch(sw)}.";
-                return false;
-            }
-
-            int pts = MundoProgresion.ObtenerCostoPTSSwitch(sw);
-            if (!TryGastarRecursosInvestigacion(pts, 0L, out mensaje)) return false;
-
-            MundoProgresion.MarcarSwitchDesbloqueado(sw);
-            if (proyectoActualEnConfiguracion?.mundoProgresion != null)
-            {
-                MundoProgresion.EstablecerSwitchActivo(proyectoActualEnConfiguracion.mundoProgresion, sw, true);
-            }
-            GuardarPartida.RegistrarYGuardarDesbloqueosActuales();
-            SincronizarDatosProyectoEnConfiguracion();
-            mensaje = $"¡{nombre} desbloqueado permanentemente! (-{pts} PTS)";
-            return true;
+            return EjecutarDesbloqueoPermanente(
+                MundoProgresion.FormatearNombreSwitch(sw),
+                MundoProgresion.EvaluarEstadoSwitch(sw, AnoActualJuego),
+                MundoProgresion.ObtenerAnoSwitch(sw),
+                MundoProgresion.ObtenerCostoPTSSwitch(sw), 0L,
+                () =>
+                {
+                    MundoProgresion.MarcarSwitchDesbloqueado(sw);
+                    if (proyectoActualEnConfiguracion?.mundoProgresion != null)
+                        MundoProgresion.EstablecerSwitchActivo(proyectoActualEnConfiguracion.mundoProgresion, sw, true);
+                }, out mensaje);
         }
 
         public bool ValidarOpcionesDesbloqueadasParaDesarrollo(out string mensajeBloqueo)
