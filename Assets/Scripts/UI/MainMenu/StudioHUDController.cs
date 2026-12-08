@@ -102,6 +102,13 @@ namespace GameStudioDeals.UI.MainMenu
         public void InitializeNewCompany(string ownerName, string companyName)
         {
             LimpiarDesarrolloYSesionActiva(pausarReloj: false);
+            GuardarPartida.ReiniciarTodosLosDesbloqueos();
+
+            Exclusividad gestorExcl = FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
+            if (gestorExcl != null)
+            {
+                gestorExcl.ReiniciarParaNuevaPartida();
+            }
 
             _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
@@ -181,10 +188,11 @@ namespace GameStudioDeals.UI.MainMenu
                 gameHudController.ApplySavedThemeImmediate();
             }
 
+            GuardarPartida.ReiniciarTodosLosDesbloqueos();
             GuardarPartida gestorGuardado = FindAnyObjectByType<GuardarPartida>(FindObjectsInactive.Include);
             if (gestorGuardado != null)
             {
-                gestorGuardado.CargarDesbloqueosGuardados(slot.slotId);
+                gestorGuardado.CargarDesbloqueosGuardados(slot.slotId, slot.idsDesbloqueados);
             }
         }
 
@@ -417,6 +425,8 @@ namespace GameStudioDeals.UI.MainMenu
             if (pausarReloj && timeControlManager != null)
             {
                 timeControlManager.SetSpeedState(TimeControlManager.TimeSpeedState.Paused);
+                // Al salir al Menú Principal, descartar desbloqueos no guardados en memoria
+                GuardarPartida.ReiniciarTodosLosDesbloqueos();
             }
 
             DesarrolloJuegoManager gestorDesarrollo = FindAnyObjectByType<DesarrolloJuegoManager>(FindObjectsInactive.Include);

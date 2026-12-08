@@ -682,6 +682,23 @@ namespace GameStudioDeals.UI.Gameplay
         // =====================================================================
 
         /// <summary>
+        /// Limpia el borrador de proyecto y el historial en memoria al comenzar una partida nueva
+        /// o cargar otra ranura, asegurando que no se hereden idiomas/opciones de otra partida.
+        /// </summary>
+        public void ReiniciarParaNuevaPartida()
+        {
+            ResolverReferencias();
+            nombreVideojuegoActual = "Proyecto Sin Nombre";
+            proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            proyectoActivoEnDesarrollo = null;
+            if (historialVideojuegosCreados != null)
+            {
+                historialVideojuegosCreados.Clear();
+            }
+            SincronizarDatosProyectoEnConfiguracion();
+        }
+
+        /// <summary>
         /// Reinicia los contadores temporales de Hype al iniciar un nuevo proyecto (Nueva IP, Secuela o Remake)
         /// y recalcula en vivo el Hype inicial.
         /// </summary>

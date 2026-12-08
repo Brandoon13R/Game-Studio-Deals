@@ -306,8 +306,11 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<DatosEstiloVisual> OnEstiloVisualCambiado;
         public event Action<DatosDimension, DatosEstiloVisual> OnDimensionYEstiloConfirmados;
 
+        private bool[] _estadoDesbloqueoEstiloInicial;
+
         private void Awake()
         {
+            CapturarEstadoEstilosInicial();
             if (timeControlManager == null)
             {
                 timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>();
@@ -316,6 +319,67 @@ namespace GameStudioDeals.UI.Gameplay
             SincronizarMultiplicadoresIncrementales();
             SincronizarDesbloqueosPorAno(AnoActualJuego);
             SeleccionarDimension(TipoDimension.Dimension2D);
+        }
+
+        private void CapturarEstadoEstilosInicial()
+        {
+            if (_estadoDesbloqueoEstiloInicial != null || catalogoEstilosVisuales == null) return;
+            _estadoDesbloqueoEstiloInicial = new bool[catalogoEstilosVisuales.Length];
+            for (int i = 0; i < catalogoEstilosVisuales.Length; i++)
+            {
+                _estadoDesbloqueoEstiloInicial[i] = catalogoEstilosVisuales[i] != null && catalogoEstilosVisuales[i].desbloqueadoPorDefecto;
+            }
+        }
+
+        public void ReiniciarDesbloqueosPorDefecto()
+        {
+            CapturarEstadoEstilosInicial();
+            if (catalogoEstilosVisuales == null || _estadoDesbloqueoEstiloInicial == null) return;
+            for (int i = 0; i < catalogoEstilosVisuales.Length && i < _estadoDesbloqueoEstiloInicial.Length; i++)
+            {
+                if (catalogoEstilosVisuales[i] != null)
+                {
+                    catalogoEstilosVisuales[i].desbloqueadoPorDefecto = _estadoDesbloqueoEstiloInicial[i];
+                }
+            }
+            SincronizarDesbloqueosPorAno(AnoActualJuego);
+            SeleccionarDimension(TipoDimension.Dimension2D);
+        }
+
+        public List<string> ObtenerIdsEstilosDesbloqueadosExtra()
+        {
+            CapturarEstadoEstilosInicial();
+            List<string> ids = new List<string>();
+            if (catalogoEstilosVisuales == null || _estadoDesbloqueoEstiloInicial == null) return ids;
+            for (int i = 0; i < catalogoEstilosVisuales.Length && i < _estadoDesbloqueoEstiloInicial.Length; i++)
+            {
+                if (catalogoEstilosVisuales[i] != null && catalogoEstilosVisuales[i].desbloqueadoPorDefecto && !_estadoDesbloqueoEstiloInicial[i])
+                {
+                    ids.Add($"estilo_{catalogoEstilosVisuales[i].idEstilo}");
+                }
+            }
+            return ids;
+        }
+
+        public void CargarEstilosDesbloqueadosExtra(IEnumerable<string> ids)
+        {
+            ReiniciarDesbloqueosPorDefecto();
+            if (ids == null || catalogoEstilosVisuales == null) return;
+            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string id in ids)
+            {
+                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("estilo_", StringComparison.OrdinalIgnoreCase))
+                {
+                    set.Add(id.Trim().Substring("estilo_".Length));
+                }
+            }
+            for (int i = 0; i < catalogoEstilosVisuales.Length; i++)
+            {
+                if (catalogoEstilosVisuales[i] != null && set.Contains(catalogoEstilosVisuales[i].idEstilo))
+                {
+                    catalogoEstilosVisuales[i].desbloqueadoPorDefecto = true;
+                }
+            }
         }
 
         /// <summary>

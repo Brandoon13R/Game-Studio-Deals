@@ -363,6 +363,27 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Reinicia ofertas, contratos firmados, conflictos, relaciones y cooldowns al comenzar una partida nueva.
+        /// </summary>
+        public void ReiniciarParaNuevaPartida()
+        {
+            exclusividadDisponibles.Clear();
+            exclusividadFirmadas.Clear();
+            conflictosAcumulados = 0;
+            _ultimoPorcentajeHype = 0f;
+
+            AsegurarPerfilesInicializados();
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                if (perfilesEmpresas[i] == null) continue;
+                perfilesEmpresas[i].relacionActual = 0;
+                perfilesEmpresas[i].mesesCooldown = 0;
+            }
+
+            OnExclusividadesActualizadas?.Invoke();
+        }
+
+        /// <summary>
         /// Reduce en 1 mes el castigo de enfriamiento (cooldown) de todas las empresas penalizadas (mínimo 0).
         /// </summary>
         public void AvanzarMesCooldowns()

@@ -86,7 +86,12 @@ namespace GameStudioDeals.UI.Gameplay
         private void Awake()
         {
             ResolverReferencias();
-            CargarDesbloqueosGuardados();
+            // Eliminar clave global antigua de PlayerPrefs para evitar contaminación entre partidas
+            if (PlayerPrefs.HasKey(PrefsKeyDesbloqueosPermanentes))
+            {
+                PlayerPrefs.DeleteKey(PrefsKeyDesbloqueosPermanentes);
+                PlayerPrefs.Save();
+            }
             ConfigurarBotones();
             EstablecerMenuDesplegableAbierto(false);
             CerrarPanelGuardarPartida();
@@ -95,7 +100,6 @@ namespace GameStudioDeals.UI.Gameplay
         private void OnEnable()
         {
             ResolverReferencias();
-            CargarDesbloqueosGuardados();
             if (themeController != null)
             {
                 themeController.OnThemeApplied += HandleThemeApplied;
@@ -946,7 +950,8 @@ namespace GameStudioDeals.UI.Gameplay
                 activeProjectProgress = activeProg,
                 activeDeal = "Oficina Independiente",
                 lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                idsEmpresasConsolas = empresasPartida
+                idsEmpresasConsolas = empresasPartida,
+                idsDesbloqueados = RecopilarTodosLosDesbloqueosActuales()
             };
         }
 
@@ -1171,6 +1176,26 @@ namespace GameStudioDeals.UI.Gameplay
                 if (!string.IsNullOrWhiteSpace(mundoIds[i])) conjunto.Add(mundoIds[i]);
             }
 
+            TematicasJuegos tematicas = FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
+            if (tematicas != null)
+            {
+                List<string> temIds = tematicas.ObtenerIdsTematicasDesbloqueadasExtra();
+                for (int i = 0; i < temIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(temIds[i])) conjunto.Add(temIds[i]);
+                }
+            }
+
+            DimensionEstiloVisual dimEst = FindAnyObjectByType<DimensionEstiloVisual>(FindObjectsInactive.Include);
+            if (dimEst != null)
+            {
+                List<string> estIds = dimEst.ObtenerIdsEstilosDesbloqueadosExtra();
+                for (int i = 0; i < estIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(estIds[i])) conjunto.Add(estIds[i]);
+                }
+            }
+
             return new List<string>(conjunto);
         }
 
@@ -1182,11 +1207,45 @@ namespace GameStudioDeals.UI.Gameplay
             MusicaAudioJuego.CargarAudioDesbloqueado(lista);
             CalidadTecnicaJuegos.CargarTecnicosDesbloqueados(lista);
             MundoProgresion.CargarMundoDesbloqueado(lista);
+
+            TematicasJuegos tematicas = FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
+            if (tematicas != null)
+            {
+                tematicas.CargarTematicasDesbloqueadasExtra(lista);
+            }
+
+            DimensionEstiloVisual dimEst = FindAnyObjectByType<DimensionEstiloVisual>(FindObjectsInactive.Include);
+            if (dimEst != null)
+            {
+                dimEst.CargarEstilosDesbloqueadosExtra(lista);
+            }
         }
 
         /// <summary>
-        /// Sincroniza la lista serializable interna y persiste los desbloqueos permanentes
-        /// en PlayerPrefs y (cuando se guarda en ranura) en un archivo dedicado por slotId.
+        /// Reinicia absolutamente todos los desbloqueos de todos los sistemas al estado inicial
+        /// de una partida nueva (sin heredar desbloqueos de partidas anteriores).
+        /// </summary>
+        public static void ReiniciarTodosLosDesbloqueos()
+        {
+            AplicarListaDesbloqueosASistemas(Array.Empty<string>());
+
+            GuardarPartida instancia = FindAnyObjectByType<GuardarPartida>(FindObjectsInactive.Include);
+            if (instancia != null)
+            {
+                instancia.desbloqueosPermanentes = new List<string>();
+                instancia.fansTotalesEstudio = 0L;
+            }
+
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (vj != null)
+            {
+                vj.ReiniciarParaNuevaPartida();
+            }
+        }
+
+        /// <summary>
+        /// Sincroniza la lista en memoria de la partida actual y, únicamente cuando se guarda en una
+        /// ranura específica (slotId), persiste el archivo dedicado a esa ranura (nunca en PlayerPrefs global).
         /// </summary>
         public static void RegistrarYGuardarDesbloqueosActuales(string slotId = null)
         {
@@ -1205,62 +1264,48 @@ namespace GameStudioDeals.UI.Gameplay
                 fansGuardar = instancia.fansTotalesEstudio;
             }
 
+            // Solo escribir a disco cuando se guarda explícitamente una ranura de partida (aislamiento total por partida)
+            if (string.IsNullOrWhiteSpace(slotId))
+            {
+                return;
+            }
+
             DatosDesbloqueosGuardados payload = new DatosDesbloqueosGuardados
             {
-                slotId = slotId ?? "",
+                slotId = slotId,
                 fansTotalesEstudio = fansGuardar,
                 idsDesbloqueados = actuales
             };
 
             string json = JsonUtility.ToJson(payload, true);
-            PlayerPrefs.SetString(PrefsKeyDesbloqueosPermanentes, json);
-            PlayerPrefs.Save();
 
-            if (!string.IsNullOrWhiteSpace(slotId))
+            try
             {
-                try
+                string ruta = ObtenerRutaArchivoDesbloqueos(slotId);
+                string dir = Path.GetDirectoryName(ruta);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
-                    string ruta = ObtenerRutaArchivoDesbloqueos(slotId);
-                    string dir = Path.GetDirectoryName(ruta);
-                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    {
-                        Directory.CreateDirectory(dir);
-                    }
-                    File.WriteAllText(ruta, json);
+                    Directory.CreateDirectory(dir);
                 }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[GuardarPartida] No se pudo guardar archivo de desbloqueos para '{slotId}': {ex.Message}");
-                }
+                File.WriteAllText(ruta, json);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GuardarPartida] No se pudo guardar archivo de desbloqueos para '{slotId}': {ex.Message}");
             }
         }
 
         /// <summary>
-        /// Carga los desbloqueos permanentes desde la ranura indicada (si existe) o desde PlayerPrefs
-        /// y los sincroniza con ReglasProduccion e IdiomaDoblajeJuegos.
+        /// Carga EXCLUSIVAMENTE los desbloqueos pertenecientes a la ranura indicada (reemplazando
+        /// completamente cualquier estado previo en memoria; nunca mezcla desbloqueos de otras partidas).
         /// </summary>
-        public void CargarDesbloqueosGuardados(string slotId = null)
+        public void CargarDesbloqueosGuardados(string slotId, IEnumerable<string> idsDesdeSlot = null)
         {
             DatosDesbloqueosGuardados cargados = null;
 
-            string slotObjetivo = slotId;
-            if (string.IsNullOrWhiteSpace(slotObjetivo) && studioHudController != null && !string.IsNullOrWhiteSpace(studioHudController.CompanyName))
+            if (!string.IsNullOrWhiteSpace(slotId))
             {
-                List<SaveSlotData> slots = SaveSystemManager.LoadAllSaveSlots();
-                for (int i = 0; i < slots.Count; i++)
-                {
-                    if (string.Equals(slots[i].studioName, studioHudController.CompanyName, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(slots[i].ownerName, studioHudController.OwnerName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        slotObjetivo = slots[i].slotId;
-                        break;
-                    }
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(slotObjetivo))
-            {
-                string ruta = ObtenerRutaArchivoDesbloqueos(slotObjetivo);
+                string ruta = ObtenerRutaArchivoDesbloqueos(slotId);
                 if (File.Exists(ruta))
                 {
                     try
@@ -1278,33 +1323,33 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            if (cargados == null && PlayerPrefs.HasKey(PrefsKeyDesbloqueosPermanentes))
+            HashSet<string> idsDeEstaPartida = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (cargados != null && cargados.idsDesbloqueados != null)
             {
-                try
+                for (int i = 0; i < cargados.idsDesbloqueados.Count; i++)
                 {
-                    string jsonPrefs = PlayerPrefs.GetString(PrefsKeyDesbloqueosPermanentes, "");
-                    if (!string.IsNullOrWhiteSpace(jsonPrefs))
-                    {
-                        cargados = JsonUtility.FromJson<DatosDesbloqueosGuardados>(jsonPrefs);
-                    }
+                    if (!string.IsNullOrWhiteSpace(cargados.idsDesbloqueados[i]))
+                        idsDeEstaPartida.Add(cargados.idsDesbloqueados[i].Trim());
                 }
-                catch (Exception ex)
+            }
+            if (idsDesdeSlot != null)
+            {
+                foreach (string id in idsDesdeSlot)
                 {
-                    Debug.LogWarning($"[GuardarPartida] Error al leer desbloqueos de PlayerPrefs: {ex.Message}");
+                    if (!string.IsNullOrWhiteSpace(id))
+                        idsDeEstaPartida.Add(id.Trim());
                 }
             }
 
-            List<string> idsFinales = (cargados != null && cargados.idsDesbloqueados != null)
-                ? new List<string>(cargados.idsDesbloqueados)
-                : new List<string>();
-
-            // Mantener unión con cualquier desbloqueo que ya se haya hecho en la sesión activa
-            List<string> yaActivos = RecopilarTodosLosDesbloqueosActuales();
-            HashSet<string> union = new HashSet<string>(idsFinales, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < yaActivos.Count; i++) union.Add(yaActivos[i]);
-
-            desbloqueosPermanentes = new List<string>(union);
+            // Reemplazo estricto (NUNCA unión con otra sesión previa)
+            desbloqueosPermanentes = new List<string>(idsDeEstaPartida);
             AplicarListaDesbloqueosASistemas(desbloqueosPermanentes);
+
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (vj != null)
+            {
+                vj.ReiniciarParaNuevaPartida();
+            }
 
             if (cargados != null && cargados.fansTotalesEstudio > 0L)
             {

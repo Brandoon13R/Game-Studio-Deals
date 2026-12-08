@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GameStudioDeals.UI.MainMenu;
 using TMPro;
 using UnityEngine;
@@ -406,8 +407,11 @@ namespace GameStudioDeals.UI.Gameplay
         /// </summary>
         public event Action<DatosTematica> OnTematicaConfirmada;
 
+        private bool[] _estadoDesbloqueoInicial;
+
         private void Awake()
         {
+            CapturarEstadoDesbloqueoInicial();
             if (themeController == null)
             {
                 themeController = FindAnyObjectByType<MenuThemeController>();
@@ -758,6 +762,67 @@ namespace GameStudioDeals.UI.Gameplay
             if (botonConfirmarTematica != null)
             {
                 botonConfirmarTematica.interactable = _tematicaActualSeleccionada != null;
+            }
+        }
+
+        private void CapturarEstadoDesbloqueoInicial()
+        {
+            if (_estadoDesbloqueoInicial != null || catalogoTematicas == null) return;
+            _estadoDesbloqueoInicial = new bool[catalogoTematicas.Length];
+            for (int i = 0; i < catalogoTematicas.Length; i++)
+            {
+                _estadoDesbloqueoInicial[i] = catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto;
+            }
+        }
+
+        public void ReiniciarDesbloqueosPorDefecto()
+        {
+            CapturarEstadoDesbloqueoInicial();
+            if (catalogoTematicas == null || _estadoDesbloqueoInicial == null) return;
+            for (int i = 0; i < catalogoTematicas.Length && i < _estadoDesbloqueoInicial.Length; i++)
+            {
+                if (catalogoTematicas[i] != null)
+                {
+                    catalogoTematicas[i].desbloqueadaPorDefecto = _estadoDesbloqueoInicial[i];
+                }
+            }
+            _indiceTematicaSeleccionada = -1;
+            _tematicaActualSeleccionada = null;
+        }
+
+        public List<string> ObtenerIdsTematicasDesbloqueadasExtra()
+        {
+            CapturarEstadoDesbloqueoInicial();
+            List<string> ids = new List<string>();
+            if (catalogoTematicas == null || _estadoDesbloqueoInicial == null) return ids;
+            for (int i = 0; i < catalogoTematicas.Length && i < _estadoDesbloqueoInicial.Length; i++)
+            {
+                if (catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto && !_estadoDesbloqueoInicial[i])
+                {
+                    ids.Add($"tematica_{catalogoTematicas[i].idTematica}");
+                }
+            }
+            return ids;
+        }
+
+        public void CargarTematicasDesbloqueadasExtra(IEnumerable<string> ids)
+        {
+            ReiniciarDesbloqueosPorDefecto();
+            if (ids == null || catalogoTematicas == null) return;
+            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string id in ids)
+            {
+                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("tematica_", StringComparison.OrdinalIgnoreCase))
+                {
+                    set.Add(id.Trim().Substring("tematica_".Length));
+                }
+            }
+            for (int i = 0; i < catalogoTematicas.Length; i++)
+            {
+                if (catalogoTematicas[i] != null && set.Contains(catalogoTematicas[i].idTematica))
+                {
+                    catalogoTematicas[i].desbloqueadaPorDefecto = true;
+                }
             }
         }
 
