@@ -132,6 +132,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private DatosProyectoVideojuego proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
         [SerializeField] private DatosProyectoVideojuego proyectoActivoEnDesarrollo;
         [SerializeField] private List<DatosProyectoVideojuego> historialVideojuegosCreados = new List<DatosProyectoVideojuego>();
+        [SerializeField] private HistorialEstudioResenas historialResenas = new HistorialEstudioResenas();
 
         [Header("Referencias a los Módulos de Lógica")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
@@ -162,6 +163,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosProyectoVideojuego ProyectoActualEnConfiguracion => proyectoActualEnConfiguracion;
         public DatosProyectoVideojuego ProyectoActivoEnDesarrollo => proyectoActivoEnDesarrollo;
         public IReadOnlyList<DatosProyectoVideojuego> HistorialVideojuegosCreados => historialVideojuegosCreados;
+        public HistorialEstudioResenas HistorialResenas => historialResenas ?? (historialResenas = new HistorialEstudioResenas());
         public int TotalVideojuegosCreados => historialVideojuegosCreados != null ? historialVideojuegosCreados.Count : 0;
 
         public PerfilReglasProduccion PerfilReglasActual { get; private set; }
@@ -700,6 +702,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 historialVideojuegosCreados.Clear();
             }
+            HistorialResenas.ReiniciarParaNuevaPartida();
             SincronizarDatosProyectoEnConfiguracion();
         }
 

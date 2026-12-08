@@ -23,6 +23,7 @@ namespace GameStudioDeals.UI.MainMenu
         public string lastSavedTimestamp = "2026-11-26 12:55";
         public List<string> idsEmpresasConsolas = new List<string>();
         public List<string> idsDesbloqueados = new List<string>();
+        public string datosResenasJson = "";
     }
 
     /// <summary>

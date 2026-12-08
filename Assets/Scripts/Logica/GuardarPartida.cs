@@ -935,6 +935,11 @@ namespace GameStudioDeals.UI.Gameplay
                 ? new List<string>(gestorEmpresas.IdsEmpresasActivasEnPartida)
                 : new List<string>();
 
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            string resenasJson = vj != null
+                ? JsonUtility.ToJson(vj.HistorialResenas.ExportarDatos())
+                : "";
+
             return new SaveSlotData
             {
                 slotId = slotId,
@@ -951,7 +956,8 @@ namespace GameStudioDeals.UI.Gameplay
                 activeDeal = "Oficina Independiente",
                 lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
                 idsEmpresasConsolas = empresasPartida,
-                idsDesbloqueados = RecopilarTodosLosDesbloqueosActuales()
+                idsDesbloqueados = RecopilarTodosLosDesbloqueosActuales(),
+                datosResenasJson = resenasJson
             };
         }
 

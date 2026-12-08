@@ -37,6 +37,8 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private ConsolasJuego consolasJuego;
+        [SerializeField] private Exclusividad exclusividadManager;
+        [SerializeField] private InterfazResenasLanzamiento interfazResenas;
 
         [Header("Configuración de Ritmo de Burbujas")]
         [Tooltip("Cada cuántos días del calendario se genera una burbuja de progreso.")]
@@ -53,11 +55,13 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private int semanasTotales;
 
         private VideoJuegos.DatosProyectoVideojuego _proyectoActual;
+        private InformeResenasLanzamiento _ultimoInformeResenas;
         private int _diasTotales = 1;
         private int _diasTranscurridos = 0;
         private int _contadorDiasBurbuja = 0;
 
         public VideoJuegos.DatosProyectoVideojuego ProyectoActual => _proyectoActual;
+        public InformeResenasLanzamiento UltimoInformeResenas => _ultimoInformeResenas;
         public bool EnDesarrollo => enDesarrollo;
         public bool ListoParaLanzar => listoParaLanzar;
         public FaseDesarrolloJuego FaseActual => faseActual;
@@ -86,6 +90,8 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<float, FaseDesarrolloJuego> OnProgresoActualizado;
         public event Action<VideoJuegos.DatosProyectoVideojuego> OnDesarrolloListoParaLanzar;
         public event Action<VideoJuegos.DatosProyectoVideojuego, int, int, int> OnJuegoLanzado;
+        public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnResenasGeneradas;
+        public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnPostLanzamientoCompletado;
         public event Action OnDesarrolloCancelado;
 
         private void Awake()
@@ -127,6 +133,14 @@ namespace GameStudioDeals.UI.Gameplay
             if (consolasJuego == null)
             {
                 consolasJuego = GetComponent<ConsolasJuego>() ?? FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+            }
+            if (exclusividadManager == null)
+            {
+                exclusividadManager = GetComponent<Exclusividad>() ?? FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
+            }
+            if (interfazResenas == null)
+            {
+                interfazResenas = GetComponent<InterfazResenasLanzamiento>() ?? FindAnyObjectByType<InterfazResenasLanzamiento>(FindObjectsInactive.Include);
             }
         }
 
@@ -344,11 +358,23 @@ namespace GameStudioDeals.UI.Gameplay
 
         private float CalcularProbabilidadBugFase2()
         {
-            // Base 20% en Fase 2; se reduce según la reducción de bugs de Calidad Técnica (QA)
+            // Base 20% en Fase 2; mitigado por Calidad Técnica (QA) y escalado por Sobrecarga de Mecánicas (Zona Amarilla / Roja)
             float reduccion = _proyectoActual != null
                 ? Mathf.Clamp01(_proyectoActual.resumenCalidadTecnica.reduccionBugsPorcentaje / 100f)
                 : 0f;
-            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)), 0.05f, 0.22f);
+
+            float multSobrecarga = 1.0f;
+            if (_proyectoActual != null)
+            {
+                var sc = SistemaResenasJuego.EvaluarSobrecargaMecanicas(
+                    _proyectoActual.mecanicasSistemas,
+                    _proyectoActual.idGenero,
+                    _proyectoActual.idTematica,
+                    _proyectoActual.escalaProduccion);
+                multSobrecarga = sc.multiplicadorBugsDesarrollo;
+            }
+
+            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.05f, 0.40f);
         }
 
         /// <summary>
@@ -428,6 +454,45 @@ namespace GameStudioDeals.UI.Gameplay
             System.Collections.Generic.List<VideoJuegos.ResultadoLanzamientoConsola> evalConsolas =
                 VideoJuegos.EvaluarConsolasAlLanzar(lanzado, fechaActual, consolasJuego);
 
+            // Evaluar Reseñas y Calidad (5 reglas de balance + 5 empresas de reseñas)
+            Empresas contratoActivo = exclusividadManager != null
+                ? exclusividadManager.ObtenerContratoActivoEnCartera()
+                : null;
+            HistorialEstudioResenas historial = logicaVideoJuegos != null
+                ? logicaVideoJuegos.HistorialResenas
+                : null;
+
+            InformeResenasLanzamiento informe = SistemaResenasJuego.EvaluarProyectoTerminado(new ParametrosEvaluacionResena
+            {
+                proyecto = lanzado,
+                puntosDiseno = disenoFinal,
+                puntosTecnologia = techFinal,
+                bugsActuales = bugsFinal,
+                anoActual = fechaActual.ano,
+                fechaLanzamiento = fechaActual,
+                cantidadEmpleados = 1,
+                nivelQA = lanzado.calidadTecnica != null ? (int)lanzado.calidadTecnica.nivelTestingQA : 0,
+                historialEstudio = historial,
+                contratoExclusividadActivo = contratoActivo,
+                consolasJuego = consolasJuego
+            });
+
+            _ultimoInformeResenas = informe;
+            lanzado.calificacionFinal = informe.notaFinal;
+
+            // Registrar lanzamiento en historial para futuras evaluaciones de Estándar Móvil (récord) y Fatiga de Fórmula
+            if (historial != null)
+            {
+                historial.RegistrarLanzamiento(
+                    lanzado.nombreVideojuego,
+                    lanzado.idGenero,
+                    lanzado.idTematica,
+                    fechaActual.ano,
+                    lanzado.escalaProduccion,
+                    informe.notaFinal,
+                    disenoFinal + techFinal);
+            }
+
             enDesarrollo = false;
             listoParaLanzar = false;
             faseActual = FaseDesarrolloJuego.Inactivo;
@@ -456,10 +521,84 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO ({fechaActual})! '{lanzado.nombreVideojuego}' — Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal} | Hype: {lanzado.porcentajeHypeProyecto:0}%.{detalleCiclo}");
+            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO ({fechaActual})! '{lanzado.nombreVideojuego}' — Nota Final: {informe.notaFinal}/100 ({SistemaFansEstudio.FormatearCategoria(informe.categoriaRecepcion)}) | Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal}.{detalleCiclo}");
             OnProgresoActualizado?.Invoke(0f, faseActual);
+            OnResenasGeneradas?.Invoke(lanzado, informe);
             OnJuegoLanzado?.Invoke(lanzado, disenoFinal, techFinal, bugsFinal);
+
+            // Abrir modal de reseñas; al confirmar/cerrar se ejecuta el flujo post-lanzamiento (ventas, fans, exclusividad)
+            if (interfazResenas == null)
+            {
+                interfazResenas = gameObject.AddComponent<InterfazResenasLanzamiento>();
+            }
+            if (interfazResenas != null && isActiveAndEnabled)
+            {
+                interfazResenas.MostrarInformeResenas(informe, infConfirmado =>
+                {
+                    AplicarPostLanzamientoDeInforme(lanzado, infConfirmado);
+                });
+            }
+            else
+            {
+                AplicarPostLanzamientoDeInforme(lanzado, informe);
+            }
+
             return true;
+        }
+
+        /// <summary>
+        /// Ejecuta el cierre post-lanzamiento al confirmar/cerrar el modal de reseñas:
+        /// 1. Registra copias vendidas e ingresos estimados en el proyecto y en el capital del estudio.
+        /// 2. Convierte copias vendidas en fans (o descuenta fans) mediante SistemaFansEstudio.
+        /// 3. Evalúa el contrato de exclusividad activo en cartera contra la Nota Final.
+        /// </summary>
+        public void AplicarPostLanzamientoDeInforme(
+            VideoJuegos.DatosProyectoVideojuego proyectoLanzado,
+            InformeResenasLanzamiento informe)
+        {
+            if (proyectoLanzado == null || informe == null) return;
+            ResolverReferencias();
+
+            proyectoLanzado.calificacionFinal = informe.notaFinal;
+            proyectoLanzado.unidadesVendidas = informe.copiasVendidasEstimadas;
+            proyectoLanzado.ingresosAcumuladosUSD = informe.ingresosEstimadosUSD;
+
+            if (studioHudController != null && informe.ingresosEstimadosUSD > 0f)
+            {
+                studioHudController.SumarDinero((long)Math.Round(informe.ingresosEstimadosUSD));
+            }
+
+            // 1. Conversión de ventas a Fans Permanentes del Estudio
+            if (logicaVideoJuegos != null)
+            {
+                logicaVideoJuegos.RegistrarResultadoVentasEnFansEstudio(
+                    proyectoLanzado,
+                    informe.copiasVendidasEstimadas,
+                    informe.notaFinal);
+            }
+            else if (studioHudController != null)
+            {
+                SistemaFansEstudio.AplicarAlFinalizarVentas(
+                    studioHudController,
+                    informe.copiasVendidasEstimadas,
+                    informe.notaFinal,
+                    proyectoLanzado.tipoProyecto);
+            }
+
+            // 2. Validación del contrato de exclusividad activo (si existe)
+            if (exclusividadManager != null)
+            {
+                Empresas contratoActivo = exclusividadManager.ObtenerContratoActivoEnCartera();
+                if (contratoActivo != null)
+                {
+                    exclusividadManager.EvaluarResultadoContrato(
+                        contratoActivo,
+                        proyectoLanzado.nombreVideojuego,
+                        informe.notaFinal);
+                }
+            }
+
+            OnPostLanzamientoCompletado?.Invoke(proyectoLanzado, informe);
         }
 
         /// <summary>
@@ -493,6 +632,11 @@ namespace GameStudioDeals.UI.Gameplay
             if (burbujas != null)
             {
                 burbujas.DetenerYLimpiarBurbujas();
+            }
+
+            if (interfazResenas != null)
+            {
+                interfazResenas.CerrarSinConfirmar();
             }
 
             if (limpiarTopHud && studioHudController != null)

@@ -195,6 +195,23 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 gestorGuardado.CargarDesbloqueosGuardados(slot.slotId, slot.idsDesbloqueados);
             }
+
+            if (!string.IsNullOrWhiteSpace(slot.datosResenasJson))
+            {
+                VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+                if (vj != null)
+                {
+                    try
+                    {
+                        DatosPersistenciaResenas datosRes = JsonUtility.FromJson<DatosPersistenciaResenas>(slot.datosResenasJson);
+                        vj.HistorialResenas.ImportarDatos(datosRes);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[StudioHUDController] No se pudo restaurar historial de reseñas: {ex.Message}");
+                    }
+                }
+            }
         }
 
         public void RefreshTopBarMetrics()
