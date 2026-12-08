@@ -51,6 +51,7 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private MainMenuController mainMenuController;
 
         public event Action OnCreateGameRequested;
+        public event Action<long> OnFansEstudioCambiados;
 
         private string _ownerName = "Fundador";
         private string _companyName = "Mi Estudio";
@@ -300,6 +301,7 @@ namespace GameStudioDeals.UI.MainMenu
 
             _currentFans = Math.Max(0L, _currentFans + cantidadFans);
             RefreshTopBarMetrics();
+            OnFansEstudioCambiados?.Invoke(_currentFans);
         }
 
         /// <summary>
@@ -309,6 +311,7 @@ namespace GameStudioDeals.UI.MainMenu
         {
             _currentFans = Math.Max(0L, totalFans);
             RefreshTopBarMetrics();
+            OnFansEstudioCambiados?.Invoke(_currentFans);
         }
 
         /// <summary>
