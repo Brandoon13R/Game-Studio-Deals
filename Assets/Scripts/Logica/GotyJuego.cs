@@ -36,8 +36,16 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     // =========================================================================
-    // MODELOS POO DE CANDIDATOS, GALA Y TROFEOS INDEPENDIENTES
+    // MODELOS POO DE CANDIDATOS, PODIO, REGISTRO DE PARTIDA Y TROFEOS
     // =========================================================================
+
+    public enum MedallaGoty
+    {
+        Ninguna = 0,
+        Oro = 1,
+        Plata = 2,
+        Bronce = 3
+    }
 
     [Serializable]
     public class CandidatoGoty
@@ -51,8 +59,12 @@ namespace GameStudioDeals.UI.Gameplay
         public bool esDelJugador = false;
         public string idGenero = "";
         public string idTematica = "";
+        /// <summary>Posición real obtenida en el Top 5 (1 = Oro/GOTY, 2 = Plata, 3 = Bronce, 4 y 5 = Finalistas; 0 = sin clasificar).</summary>
+        [Range(0, 5)] public int posicionFinal = 0;
 
         [NonSerialized] public VideoJuegos.DatosProyectoVideojuego proyectoJugador;
+
+        public MedallaGoty Medalla => GotyJuego.ObtenerMedallaPorPosicion(posicionFinal);
 
         public CandidatoGoty() { }
 
@@ -80,6 +92,23 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     /// <summary>
+    /// Registro persistente de clasificación en los Game Awards (Top 5) para cualquier juego del estudio del jugador.
+    /// Almacena la posicionObtenida (1 a 5) y la medalla alcanzada (Oro, Plata, Bronce o Ninguna).
+    /// </summary>
+    [Serializable]
+    public class RegistroGoty
+    {
+        public int ano = 2000;
+        public string nombreJuego = "";
+        [Range(1, 5)] public int posicionObtenida = 5;
+        public MedallaGoty medalla = MedallaGoty.Ninguna;
+        public int notaGeneral = 0;
+        public long copiasVendidas = 0L;
+        public string plataformaPrincipal = "";
+        public string fechaObtencion = "";
+    }
+
+    /// <summary>
     /// Trofeo independiente obtenido por el estudio al ganar el Juego del Año (GOTY).
     /// Listo para conectarse a una futura sección dedicada de vitrina/trofeos del estudio.
     /// </summary>
@@ -101,10 +130,11 @@ namespace GameStudioDeals.UI.Gameplay
         public int totalNominacionesJugador = 0;
         public List<int> anosCelebrados = new List<int>();
         public List<TrofeoGotyEstudio> trofeosGoty = new List<TrofeoGotyEstudio>();
+        public List<RegistroGoty> registrosGoty = new List<RegistroGoty>();
     }
 
     /// <summary>
-    /// Sección lógica independiente de Trofeos GOTY del estudio (persistible por ranura de partida).
+    /// Sección lógica independiente de Trofeos y Registros de Podio GOTY del estudio (persistible por ranura de partida).
     /// </summary>
     [Serializable]
     public class HistorialTrofeosGoty
@@ -112,11 +142,28 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private int totalNominacionesJugador = 0;
         [SerializeField] private List<int> anosCelebrados = new List<int>();
         [SerializeField] private List<TrofeoGotyEstudio> trofeosGoty = new List<TrofeoGotyEstudio>();
+        [SerializeField] private List<RegistroGoty> registrosGoty = new List<RegistroGoty>();
 
         public int TotalNominacionesJugador => totalNominacionesJugador;
         public int TotalTrofeosGoty => trofeosGoty != null ? trofeosGoty.Count : 0;
         public IReadOnlyList<TrofeoGotyEstudio> TrofeosGoty => trofeosGoty;
+        public IReadOnlyList<RegistroGoty> RegistrosGoty => registrosGoty;
         public IReadOnlyList<int> AnosCelebrados => anosCelebrados;
+
+        public int TotalPodiosOro => ContarPorPosicion(1);
+        public int TotalPodiosPlata => ContarPorPosicion(2);
+        public int TotalPodiosBronce => ContarPorPosicion(3);
+
+        private int ContarPorPosicion(int pos)
+        {
+            if (registrosGoty == null) return 0;
+            int total = 0;
+            for (int i = 0; i < registrosGoty.Count; i++)
+            {
+                if (registrosGoty[i] != null && registrosGoty[i].posicionObtenida == pos) total++;
+            }
+            return total;
+        }
 
         public void ReiniciarParaNuevaPartida()
         {
@@ -125,6 +172,8 @@ namespace GameStudioDeals.UI.Gameplay
             else anosCelebrados.Clear();
             if (trofeosGoty == null) trofeosGoty = new List<TrofeoGotyEstudio>();
             else trofeosGoty.Clear();
+            if (registrosGoty == null) registrosGoty = new List<RegistroGoty>();
+            else registrosGoty.Clear();
         }
 
         public bool YaSeCelebroAno(int ano)
@@ -141,6 +190,48 @@ namespace GameStudioDeals.UI.Gameplay
         public void RegistrarNominaciones(int cantidad)
         {
             totalNominacionesJugador += Mathf.Max(0, cantidad);
+        }
+
+        /// <summary>
+        /// Guarda en el registro de partida la posición obtenida (1 a 5) por un juego del jugador que clasificó al Top 5.
+        /// </summary>
+        public RegistroGoty RegistrarClasificacionJugador(CandidatoGoty candidato, int posicionObtenida, FechaCalendario fecha)
+        {
+            if (candidato == null) return null;
+            if (registrosGoty == null) registrosGoty = new List<RegistroGoty>();
+
+            int posSegura = Mathf.Clamp(posicionObtenida, 1, GotyJuego.CantidadNominados);
+            MedallaGoty medalla = GotyJuego.ObtenerMedallaPorPosicion(posSegura);
+
+            // Evitar duplicar el mismo juego en el mismo año
+            for (int i = 0; i < registrosGoty.Count; i++)
+            {
+                RegistroGoty existente = registrosGoty[i];
+                if (existente != null &&
+                    existente.ano == candidato.anoLanzamiento &&
+                    string.Equals(existente.nombreJuego, candidato.nombreJuego, StringComparison.OrdinalIgnoreCase))
+                {
+                    existente.posicionObtenida = posSegura;
+                    existente.medalla = medalla;
+                    existente.notaGeneral = candidato.notaGeneral;
+                    existente.copiasVendidas = candidato.copiasVendidas;
+                    return existente;
+                }
+            }
+
+            RegistroGoty registro = new RegistroGoty
+            {
+                ano = candidato.anoLanzamiento,
+                nombreJuego = candidato.nombreJuego,
+                posicionObtenida = posSegura,
+                medalla = medalla,
+                notaGeneral = candidato.notaGeneral,
+                copiasVendidas = candidato.copiasVendidas,
+                plataformaPrincipal = candidato.plataformaPrincipal,
+                fechaObtencion = fecha.FormatearDDMMYYYY()
+            };
+            registrosGoty.Add(registro);
+            return registro;
         }
 
         public TrofeoGotyEstudio RegistrarTrofeo(CandidatoGoty ganador, FechaCalendario fecha)
@@ -177,7 +268,8 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 totalNominacionesJugador = totalNominacionesJugador,
                 anosCelebrados = anosCelebrados != null ? new List<int>(anosCelebrados) : new List<int>(),
-                trofeosGoty = trofeosGoty != null ? new List<TrofeoGotyEstudio>(trofeosGoty) : new List<TrofeoGotyEstudio>()
+                trofeosGoty = trofeosGoty != null ? new List<TrofeoGotyEstudio>(trofeosGoty) : new List<TrofeoGotyEstudio>(),
+                registrosGoty = registrosGoty != null ? new List<RegistroGoty>(registrosGoty) : new List<RegistroGoty>()
             };
         }
 
@@ -189,6 +281,7 @@ namespace GameStudioDeals.UI.Gameplay
             totalNominacionesJugador = Mathf.Max(0, datos.totalNominacionesJugador);
             if (datos.anosCelebrados != null) anosCelebrados.AddRange(datos.anosCelebrados);
             if (datos.trofeosGoty != null) trofeosGoty.AddRange(datos.trofeosGoty);
+            if (datos.registrosGoty != null) registrosGoty.AddRange(datos.registrosGoty);
         }
     }
 
@@ -197,6 +290,9 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public bool jugadorFueNominado;
         public bool jugadorGanoGoty;
+        public int mejorPosicionJugador; // 0 si no clasificó; 1..5 si entró al Top 5
+        public MedallaGoty medallaObtenida;
+        public string etiquetaPosicionTexto;
         public int cantidadNominacionesJugador;
         public string nombreJuegoJugadorDestacado;
         public long bonoFansEstudio;
@@ -214,9 +310,13 @@ namespace GameStudioDeals.UI.Gameplay
         public FechaCalendario fechaGala;
         public List<CandidatoGoty> nominadosTop5 = new List<CandidatoGoty>();
         public CandidatoGoty ganador;
+        public CandidatoGoty primerLugar;
+        public CandidatoGoty segundoLugar;
+        public CandidatoGoty tercerLugar;
         public bool huboEmpateResueltoPorVentas;
         public ResultadoRecompensasGoty recompensasJugador;
         public TrofeoGotyEstudio trofeoOtorgado;
+        public List<RegistroGoty> registrosJugadorGala = new List<RegistroGoty>();
     }
 
     // =========================================================================
@@ -224,13 +324,17 @@ namespace GameStudioDeals.UI.Gameplay
     // =========================================================================
 
     /// <summary>
-    /// Administra los Game Awards anuales (Juego del Año - GOTY):
+    /// Administra los Game Awards anuales (Juego del Año - GOTY) con Podio (1.º Oro, 2.º Plata, 3.º Bronce y Top 5):
     /// - Se celebra automáticamente cada 10 de diciembre (Mes 12, Día 10).
     /// - Reúne los juegos históricos de ese año + los juegos lanzados por el estudio del jugador ese mismo año,
     ///   ordena por Nota General (0–100) con desempate por copias vendidas / impacto comercial y selecciona el Top 5.
-    /// - Otorga recompensas reales en partida:
-    ///   * Solo Nominado: +5% fans del estudio (mín. +5,000) y pequeño repunte de ventas (+15%).
-    ///   * Ganador GOTY: Trofeo guardado en HistorialTrofeosGoty, +15% fans (mín. +25,000) e impulso "Edición GOTY" (+40% ventas).
+    /// - Asigna posiciones reales (1.º Oro/GOTY, 2.º Plata, 3.º Bronce, 4.º y 5.º) y persiste cada clasificación del
+    ///   jugador en RegistroGoty.
+    /// - Recompensas escalonadas (aplicadas al cerrar la gala según la mejor posición del jugador):
+    ///   * 1.º Lugar (Oro / GOTY): +15% Fans del estudio (mín. +25,000) + impulso alto de ventas ("Edición GOTY").
+    ///   * 2.º Lugar (Plata):      +10% Fans del estudio (mín. +15,000) + impulso moderado de ventas.
+    ///   * 3.º Lugar (Bronce):     +7%  Fans del estudio (mín. +10,000) + impulso leve de ventas.
+    ///   * 4.º / 5.º Lugar:        +4%  Fans del estudio (mín. +5,000).
     /// - Emite un DatosAnuncioJuego (puente para el futuro sistema de anuncios) y abre InterfazGalaGoty.
     /// </summary>
     public class GotyJuego : MonoBehaviour
@@ -239,17 +343,50 @@ namespace GameStudioDeals.UI.Gameplay
         public const int DiaGalaAnual = 10;
         public const int CantidadNominados = 5;
 
-        // Recompensas de Fans del Estudio
-        public const float PorcentajeFansNominado = 0.05f;
-        public const long MinimoFansNominado = 5_000L;
-        public const float PorcentajeFansGanador = 0.15f;
-        public const long MinimoFansGanador = 25_000L;
+        // Recompensas Escalonadas de Fans del Estudio
+        public const float PorcentajeFansOro = 0.15f;
+        public const long MinimoFansOro = 25_000L;
+        public const float PorcentajeFansPlata = 0.10f;
+        public const long MinimoFansPlata = 15_000L;
+        public const float PorcentajeFansBronce = 0.07f;
+        public const long MinimoFansBronce = 10_000L;
+        public const float PorcentajeFansTop5 = 0.04f;
+        public const long MinimoFansTop5 = 5_000L;
 
-        // Repunte de ventas e "Edición GOTY"
-        public const float FactorRepunteVentasNominado = 0.15f;
-        public const long MinimoCopiasRepunteNominado = 30_000L;
-        public const float FactorImpulsoEdicionGoty = 0.40f;
-        public const long MinimoCopiasEdicionGoty = 150_000L;
+        // Alias de compatibilidad
+        public const float PorcentajeFansGanador = PorcentajeFansOro;
+        public const long MinimoFansGanador = MinimoFansOro;
+        public const float PorcentajeFansNominado = PorcentajeFansTop5;
+        public const long MinimoFansNominado = MinimoFansTop5;
+
+        // Impulso Escalonado de Ventas (Oro: alto / "Edición GOTY", Plata: moderado, Bronce: leve, 4.º/5.º: ninguno)
+        public const float FactorImpulsoVentasOro = 0.40f;
+        public const long MinimoCopiasVentasOro = 150_000L;
+        public const float FactorImpulsoVentasPlata = 0.22f;
+        public const long MinimoCopiasVentasPlata = 75_000L;
+        public const float FactorImpulsoVentasBronce = 0.12f;
+        public const long MinimoCopiasVentasBronce = 35_000L;
+
+        public const float FactorImpulsoEdicionGoty = FactorImpulsoVentasOro;
+        public const long MinimoCopiasEdicionGoty = MinimoCopiasVentasOro;
+
+        public static MedallaGoty ObtenerMedallaPorPosicion(int posicion) => posicion switch
+        {
+            1 => MedallaGoty.Oro,
+            2 => MedallaGoty.Plata,
+            3 => MedallaGoty.Bronce,
+            _ => MedallaGoty.Ninguna
+        };
+
+        public static string FormatearEtiquetaPosicion(int posicion) => posicion switch
+        {
+            1 => "1.º LUGAR — GOTY",
+            2 => "2.º LUGAR",
+            3 => "3.º LUGAR",
+            4 => "4.º LUGAR",
+            5 => "5.º LUGAR",
+            _ => "NOMINADO"
+        };
 
         [Header("Referencias del Sistema")]
         [SerializeField] private TimeControlManager timeControlManager;
@@ -389,22 +526,41 @@ namespace GameStudioDeals.UI.Gameplay
             // 2. Ordenar por Nota General (0–100) descendente; empate exacto -> copias vendidas descendente
             todos.Sort(CompararCandidatosGoty);
 
-            // 3. Tomar Top 5 Nominados
+            // 3. Tomar Top 5 Clasificados / Nominados y asignar posiciones reales (1.º a 5.º)
             int limite = Mathf.Min(CantidadNominados, todos.Count);
             List<CandidatoGoty> top5 = new List<CandidatoGoty>(limite);
             for (int i = 0; i < limite; i++)
             {
-                top5.Add(todos[i]);
+                CandidatoGoty c = todos[i];
+                if (c != null)
+                {
+                    c.posicionFinal = i + 1;
+                }
+                top5.Add(c);
             }
 
-            CandidatoGoty ganador = top5.Count > 0 ? top5[0] : null;
+            CandidatoGoty primerLugar = top5.Count > 0 ? top5[0] : null;
+            CandidatoGoty segundoLugar = top5.Count > 1 ? top5[1] : null;
+            CandidatoGoty tercerLugar = top5.Count > 2 ? top5[2] : null;
+            CandidatoGoty ganador = primerLugar;
             bool empateCima = top5.Count >= 2 && top5[0].notaGeneral == top5[1].notaGeneral;
 
-            // 4. Evaluar si el jugador fue nominado o ganó y calcular recompensas
+            // 4. Evaluar clasificaciones del jugador, guardar RegistroGoty (posicionObtenida 1–5) y calcular recompensas escalonadas
             long fansActuales = studioHudController != null ? studioHudController.FansTotalesEstudio : 0L;
             ResultadoRecompensasGoty recompensas = CalcularRecompensasJugador(top5, ganador, fansActuales);
 
             HistorialTrofeos.MarcarAnoCelebrado(ano);
+            List<RegistroGoty> registrosGala = new List<RegistroGoty>();
+            for (int i = 0; i < top5.Count; i++)
+            {
+                CandidatoGoty c = top5[i];
+                if (c != null && c.esDelJugador)
+                {
+                    RegistroGoty reg = HistorialTrofeos.RegistrarClasificacionJugador(c, c.posicionFinal, fechaGala);
+                    if (reg != null) registrosGala.Add(reg);
+                }
+            }
+
             if (recompensas.jugadorFueNominado)
             {
                 HistorialTrofeos.RegistrarNominaciones(recompensas.cantidadNominacionesJugador);
@@ -422,9 +578,13 @@ namespace GameStudioDeals.UI.Gameplay
                 fechaGala = fechaGala,
                 nominadosTop5 = top5,
                 ganador = ganador,
+                primerLugar = primerLugar,
+                segundoLugar = segundoLugar,
+                tercerLugar = tercerLugar,
                 huboEmpateResueltoPorVentas = empateCima,
                 recompensasJugador = recompensas,
-                trofeoOtorgado = trofeo
+                trofeoOtorgado = trofeo,
+                registrosJugadorGala = registrosGala
             };
 
             _ultimaGala = resultado;
@@ -494,26 +654,38 @@ namespace GameStudioDeals.UI.Gameplay
             if (top5 == null || top5.Count == 0) return r;
 
             CandidatoGoty mejorJugador = null;
+            int mejorPosicion = 0;
             int countJugador = 0;
             for (int i = 0; i < top5.Count; i++)
             {
-                if (top5[i] != null && top5[i].esDelJugador)
+                CandidatoGoty c = top5[i];
+                if (c != null && c.esDelJugador)
                 {
                     countJugador++;
-                    if (mejorJugador == null) mejorJugador = top5[i];
+                    if (mejorJugador == null)
+                    {
+                        mejorJugador = c;
+                        mejorPosicion = c.posicionFinal > 0 ? c.posicionFinal : (i + 1);
+                    }
                 }
             }
 
             if (countJugador == 0 || mejorJugador == null)
             {
-                r.resumenTexto = "Tu estudio no obtuvo nominaciones este año.";
+                r.mejorPosicionJugador = 0;
+                r.medallaObtenida = MedallaGoty.Ninguna;
+                r.etiquetaPosicionTexto = "";
+                r.resumenTexto = "Tu estudio no obtuvo nominaciones en el Top 5 este año.";
                 return r;
             }
 
             r.jugadorFueNominado = true;
+            r.mejorPosicionJugador = Mathf.Clamp(mejorPosicion, 1, CantidadNominados);
+            r.medallaObtenida = ObtenerMedallaPorPosicion(r.mejorPosicionJugador);
+            r.etiquetaPosicionTexto = FormatearEtiquetaPosicion(r.mejorPosicionJugador);
             r.cantidadNominacionesJugador = countJugador;
             r.nombreJuegoJugadorDestacado = mejorJugador.nombreJuego;
-            r.jugadorGanoGoty = ganador != null && ganador.esDelJugador;
+            r.jugadorGanoGoty = r.mejorPosicionJugador == 1;
 
             long fansSeguros = Math.Max(0L, fansActualesEstudio);
             float precioMedio = mejorJugador.proyectoJugador?.lanzamiento != null &&
@@ -521,30 +693,52 @@ namespace GameStudioDeals.UI.Gameplay
                 ? Mathf.Max(15f, mejorJugador.proyectoJugador.lanzamiento.precioVentaUSD - 5f)
                 : 25f;
 
-            if (r.jugadorGanoGoty)
+            string sufijoMulti = countJugador > 1 ? $" ({countJugador} clasificados)" : "";
+
+            switch (r.mejorPosicionJugador)
             {
-                // Ganar el GOTY: +15% fans o mínimo +25,000 + impulso "Edición GOTY" (+40% ventas)
-                r.bonoFansEstudio = Math.Max(MinimoFansGanador, (long)Math.Round(fansSeguros * (double)PorcentajeFansGanador));
-                r.copiasRepunteVentas = Math.Max(MinimoCopiasEdicionGoty, (long)Math.Round(mejorJugador.copiasVendidas * (double)FactorImpulsoEdicionGoty));
-                r.ingresosRepunteUSD = r.copiasRepunteVentas * precioMedio;
-                r.edicionGotyActivada = true;
-                r.resumenTexto = $"¡GANASTE EL GOTY con '{mejorJugador.nombreJuego}'! Trofeo desbloqueado • +{r.bonoFansEstudio:N0} Fans • Edición GOTY (+{r.copiasRepunteVentas:N0} copias, +${r.ingresosRepunteUSD:N0} USD).";
-            }
-            else
-            {
-                // Solo Nominado: +5% fans o mínimo +5,000 + pequeño repunte de ventas (+15%)
-                r.bonoFansEstudio = Math.Max(MinimoFansNominado, (long)Math.Round(fansSeguros * (double)PorcentajeFansNominado));
-                r.copiasRepunteVentas = Math.Max(MinimoCopiasRepunteNominado, (long)Math.Round(mejorJugador.copiasVendidas * (double)FactorRepunteVentasNominado));
-                r.ingresosRepunteUSD = r.copiasRepunteVentas * precioMedio;
-                r.edicionGotyActivada = false;
-                r.resumenTexto = $"¡Nominado al GOTY ({countJugador} título{(countJugador > 1 ? "s" : "")})! +{r.bonoFansEstudio:N0} Fans • Repunte en ventas (+{r.copiasRepunteVentas:N0} copias, +${r.ingresosRepunteUSD:N0} USD).";
+                case 1:
+                    // 1.º Lugar (Oro / GOTY): +15% Fans (mín. +25,000) + impulso alto de ventas ("Edición GOTY")
+                    r.bonoFansEstudio = Math.Max(MinimoFansOro, (long)Math.Round(fansSeguros * (double)PorcentajeFansOro));
+                    r.copiasRepunteVentas = Math.Max(MinimoCopiasVentasOro, (long)Math.Round(mejorJugador.copiasVendidas * (double)FactorImpulsoVentasOro));
+                    r.ingresosRepunteUSD = r.copiasRepunteVentas * precioMedio;
+                    r.edicionGotyActivada = true;
+                    r.resumenTexto = $"1.º LUGAR (ORO — GOTY) con '{mejorJugador.nombreJuego}'{sufijoMulti}: +{r.bonoFansEstudio:N0} Fans  •  Edición GOTY (+{r.copiasRepunteVentas:N0} copias, +${r.ingresosRepunteUSD:N0} USD).";
+                    break;
+
+                case 2:
+                    // 2.º Lugar (Plata): +10% Fans (mín. +15,000) + impulso moderado de ventas
+                    r.bonoFansEstudio = Math.Max(MinimoFansPlata, (long)Math.Round(fansSeguros * (double)PorcentajeFansPlata));
+                    r.copiasRepunteVentas = Math.Max(MinimoCopiasVentasPlata, (long)Math.Round(mejorJugador.copiasVendidas * (double)FactorImpulsoVentasPlata));
+                    r.ingresosRepunteUSD = r.copiasRepunteVentas * precioMedio;
+                    r.edicionGotyActivada = false;
+                    r.resumenTexto = $"2.º LUGAR (PLATA) con '{mejorJugador.nombreJuego}'{sufijoMulti}: +{r.bonoFansEstudio:N0} Fans  •  Impulso moderado de ventas (+{r.copiasRepunteVentas:N0} copias, +${r.ingresosRepunteUSD:N0} USD).";
+                    break;
+
+                case 3:
+                    // 3.º Lugar (Bronce): +7% Fans (mín. +10,000) + impulso leve de ventas
+                    r.bonoFansEstudio = Math.Max(MinimoFansBronce, (long)Math.Round(fansSeguros * (double)PorcentajeFansBronce));
+                    r.copiasRepunteVentas = Math.Max(MinimoCopiasVentasBronce, (long)Math.Round(mejorJugador.copiasVendidas * (double)FactorImpulsoVentasBronce));
+                    r.ingresosRepunteUSD = r.copiasRepunteVentas * precioMedio;
+                    r.edicionGotyActivada = false;
+                    r.resumenTexto = $"3.º LUGAR (BRONCE) con '{mejorJugador.nombreJuego}'{sufijoMulti}: +{r.bonoFansEstudio:N0} Fans  •  Impulso leve de ventas (+{r.copiasRepunteVentas:N0} copias, +${r.ingresosRepunteUSD:N0} USD).";
+                    break;
+
+                default:
+                    // 4.º / 5.º Lugar: +4% Fans (mín. +5,000)
+                    r.bonoFansEstudio = Math.Max(MinimoFansTop5, (long)Math.Round(fansSeguros * (double)PorcentajeFansTop5));
+                    r.copiasRepunteVentas = 0L;
+                    r.ingresosRepunteUSD = 0f;
+                    r.edicionGotyActivada = false;
+                    r.resumenTexto = $"{r.mejorPosicionJugador}.º LUGAR con '{mejorJugador.nombreJuego}'{sufijoMulti}: +{r.bonoFansEstudio:N0} Fans del estudio.";
+                    break;
             }
 
             return r;
         }
 
         /// <summary>
-        /// Aplica las recompensas reales en la partida (Fans del Estudio, repunte/Edición GOTY en ventas e ingresos y notificación de trofeo).
+        /// Aplica las recompensas reales en la partida (Fans del Estudio, impulso de ventas escalonado / Edición GOTY y notificación de trofeo).
         /// Idempotente: garantiza que no se apliquen dos veces para la misma gala.
         /// </summary>
         public void AplicarRecompensasGalaEnPartida(ResultadoGalaGoty resultado)
@@ -571,8 +765,9 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // Actualizar ventas acumuladas del proyecto ganador/nominado del jugador
-            if (resultado.nominadosTop5 != null)
+            // Actualizar ventas acumuladas del proyecto mejor posicionado del jugador (si aplica impulso de ventas)
+            if (resultado.nominadosTop5 != null &&
+                (resultado.recompensasJugador.copiasRepunteVentas > 0L || resultado.recompensasJugador.ingresosRepunteUSD > 0f))
             {
                 for (int i = 0; i < resultado.nominadosTop5.Count; i++)
                 {
