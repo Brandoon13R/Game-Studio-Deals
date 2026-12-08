@@ -106,6 +106,7 @@ namespace GameStudioDeals.UI.Gameplay
     public struct ResumenLanzamientoProyecto
     {
         public int precioEfectivoUSD;
+        public int precioMinimoAnoUSD;
         public int precioMaximoAnoUSD;
         public float costoFabricacionPorCopiaUSD;
         public float bonoMargenDigitalPorcentaje;
@@ -124,7 +125,7 @@ namespace GameStudioDeals.UI.Gameplay
     {
         [Header("Pestaña 1: Modelo de Venta y Formato")]
         public ModeloPrecioJuego modeloPrecio = ModeloPrecioJuego.PagoPremium;
-        [Range(15, 70)] public int precioVentaUSD = 40;
+        [Range(20, 80)] public int precioVentaUSD = 30;
         public FormatoDistribucionJuego formatoDistribucion = FormatoDistribucionJuego.FisicoEstandar;
         public bool activarEdicionColeccionista = false;
         public bool extraArtbook = false;
@@ -286,7 +287,7 @@ namespace GameStudioDeals.UI.Gameplay
     /// </summary>
     public static class LanzamientosJuegos
     {
-        public const int PrecioMinimoUSD = 15;
+        public const int PrecioMinimoUSD = 20;
         public const int PasoPrecioUSD = 5;
         public const int AnoFormatoDigital = 2005;
         public const int MesesAvisoSalidaProxima = DatosConsola.MesesAvisoSalidaProxima;
@@ -361,12 +362,11 @@ namespace GameStudioDeals.UI.Gameplay
         // REGLAS HISTÓRICAS Y CONSULTAS (DELEGANDO CONSOLAS A DatosConsola)
         // =====================================================================
 
-        public static int ObtenerPrecioMaximoPorAno(int anoActual)
-        {
-            if (anoActual >= 2020) return 70;
-            if (anoActual >= 2005) return 60;
-            return 50;
-        }
+        public static int ObtenerPrecioMinimoPorAno(int anoActual) =>
+            PreciosPorEpoca.ObtenerPrecioMinimoPorAno(anoActual);
+
+        public static int ObtenerPrecioMaximoPorAno(int anoActual) =>
+            PreciosPorEpoca.ObtenerPrecioMaximoPorAno(anoActual);
 
         public static bool PermiteFreeToPlay(DatosJuegoComoServicioProyecto srv) =>
             srv != null && srv.activarJuegoComoServicio;
@@ -529,12 +529,12 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (datos == null) return;
 
-            // 1. Modelo de precio y tope histórico ($50 -> $60 -> $70)
+            // 1. Modelo de precio y rango histórico gestionado por PreciosPorEpoca
             if (datos.modeloPrecio == ModeloPrecioJuego.FreeToPlay && !PermiteFreeToPlay(srv))
             {
                 datos.modeloPrecio = ModeloPrecioJuego.PagoPremium;
             }
-            datos.precioVentaUSD = Mathf.Clamp(datos.precioVentaUSD, PrecioMinimoUSD, ObtenerPrecioMaximoPorAno(anoActual));
+            datos.precioVentaUSD = PreciosPorEpoca.LimitarPrecioPorAno(datos.precioVentaUSD, anoActual);
 
             // 2. Formato de distribución (Digital desde 2005)
             if (!EstaDisponibleFormato(datos.formatoDistribucion, anoActual))
@@ -718,12 +718,15 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResumenLanzamientoProyecto res = new ResumenLanzamientoProyecto
             {
+                precioMinimoAnoUSD = ObtenerPrecioMinimoPorAno(anoActual),
                 precioMaximoAnoUSD = ObtenerPrecioMaximoPorAno(anoActual)
             };
             if (datos == null) return res;
 
             string gen = (idGenero ?? string.Empty).Trim().ToLowerInvariant();
-            res.precioEfectivoUSD = datos.modeloPrecio == ModeloPrecioJuego.FreeToPlay ? 0 : datos.precioVentaUSD;
+            res.precioEfectivoUSD = datos.modeloPrecio == ModeloPrecioJuego.FreeToPlay
+                ? 0
+                : PreciosPorEpoca.LimitarPrecioPorAno(datos.precioVentaUSD, anoActual);
 
             switch (datos.formatoDistribucion)
             {

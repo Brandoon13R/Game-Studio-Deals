@@ -314,8 +314,10 @@ namespace GameStudioDeals.UI.Gameplay
             var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
             if (l == null || l.modeloPrecio == ModeloPrecioJuego.FreeToPlay) return;
             _mensajeFeedback = "";
-            int maxPrecio = LanzamientosJuegos.ObtenerPrecioMaximoPorAno(logicaVideoJuegos.AnoActualJuego);
-            l.precioVentaUSD = Mathf.Clamp(l.precioVentaUSD + (delta * LanzamientosJuegos.PasoPrecioUSD), LanzamientosJuegos.PrecioMinimoUSD, maxPrecio);
+            int ano = logicaVideoJuegos.AnoActualJuego;
+            int minPrecio = LanzamientosJuegos.ObtenerPrecioMinimoPorAno(ano);
+            int maxPrecio = LanzamientosJuegos.ObtenerPrecioMaximoPorAno(ano);
+            l.precioVentaUSD = Mathf.Clamp(l.precioVentaUSD + (delta * LanzamientosJuegos.PasoPrecioUSD), minPrecio, maxPrecio);
             RefrescarDatosYVisual();
         }
 
@@ -978,8 +980,9 @@ namespace GameStudioDeals.UI.Gameplay
             }
             else if (_tabActual == SubPestanaLanzamiento.ModeloVentaYFormato)
             {
+                EpocaPreciosMercado epoca = PreciosPorEpoca.ObtenerEpocaPorAno(ano);
                 string colTxt = l.activarEdicionColeccionista ? $" • Coleccionista: +{res.bonoGananciasFansPrimerMesPorcentaje:0}% fans 1er mes" : "";
-                _avisoSeccionText.text = $"Año {ano} • Tope precio: ${res.precioMaximoAnoUSD} USD • Fabricación: ${res.costoFabricacionPorCopiaUSD:0.#}/copia • Margen digital: +{res.bonoMargenDigitalPorcentaje:0}%{colTxt}.";
+                _avisoSeccionText.text = $"Año {ano} ({epoca.FormatearEtiquetaPeriodo()}) • {epoca.FormatearResumenBandas()} • Fabricación: ${res.costoFabricacionPorCopiaUSD:0.#}/copia{colTxt}.";
             }
             else if (_tabActual == SubPestanaLanzamiento.MarketingInicial)
             {
@@ -1007,11 +1010,17 @@ namespace GameStudioDeals.UI.Gameplay
                 : "Free-to-Play bloqueado (requiere activar Juego como Servicio en Pestaña 5).";
 
             bool esF2P = l.modeloPrecio == ModeloPrecioJuego.FreeToPlay;
+            int minPrecioAno = res.precioMinimoAnoUSD > 0 ? res.precioMinimoAnoUSD : LanzamientosJuegos.ObtenerPrecioMinimoPorAno(ano);
+            ResultadoEvaluacionPrecio evalPrecio = PreciosPorEpoca.EvaluarPrecio(l.precioVentaUSD, ano, datos.escalaProduccion, l.modeloPrecio);
             _selPrecioUSD.atenuado = esF2P;
-            _selPrecioUSD.valor.text = esF2P ? "$0 USD (Free-to-Play)" : $"${l.precioVentaUSD} USD";
-            _selPrecioUSD.btnPrev.interactable = !esF2P && l.precioVentaUSD > LanzamientosJuegos.PrecioMinimoUSD;
+            _selPrecioUSD.valor.text = esF2P
+                ? "$0 USD (Free-to-Play)"
+                : $"${l.precioVentaUSD} USD  •  {evalPrecio.etiquetaNivel}";
+            _selPrecioUSD.btnPrev.interactable = !esF2P && l.precioVentaUSD > minPrecioAno;
             _selPrecioUSD.btnNext.interactable = !esF2P && l.precioVentaUSD < res.precioMaximoAnoUSD;
-            _selPrecioUSD.subtexto.text = $"Rango permitido en {ano}: ${LanzamientosJuegos.PrecioMinimoUSD} a ${res.precioMaximoAnoUSD} USD.";
+            _selPrecioUSD.subtexto.text = esF2P
+                ? "Acceso gratuito: los ingresos provienen de tu modelo de Juego como Servicio."
+                : $"Rango {evalPrecio.periodoTexto}: ${minPrecioAno}–${res.precioMaximoAnoUSD} USD  •  {evalPrecio.etiquetaImpacto}.";
 
             _selFormato.valor.text = LanzamientosJuegos.FormatearFormatoDistribucion(l.formatoDistribucion);
             _selFormato.btnPrev.interactable = (int)l.formatoDistribucion > 0;

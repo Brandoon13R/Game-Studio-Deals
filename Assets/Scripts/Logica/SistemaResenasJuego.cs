@@ -455,14 +455,22 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 avisos.Add($"¡Nuevo récord del estudio en escala {proy.siglaEscalaProduccion}!");
             }
+            // Aviso si el precio elegido supera lo aceptado para la escala en esta época
+            ModeloPrecioJuego modeloVenta = proy.lanzamiento != null ? proy.lanzamiento.modeloPrecio : ModeloPrecioJuego.PagoPremium;
+            int precioElegido = proy.lanzamiento != null ? proy.lanzamiento.precioVentaUSD : PreciosPorEpoca.ObtenerPrecioRecomendado(ano, proy.escalaProduccion);
+            ResultadoEvaluacionPrecio evalPrecio = PreciosPorEpoca.EvaluarPrecio(precioElegido, ano, proy.escalaProduccion, modeloVenta);
+            if (evalPrecio.esPenalizado && !string.IsNullOrEmpty(evalPrecio.etiquetaImpacto))
+            {
+                avisos.Add($"Precio: {evalPrecio.etiquetaImpacto}");
+            }
             // Nota: Los avisos de consolas en fin de ciclo próximo o retiradas se muestran previamente
             // en el modal de alerta pre-lanzamiento (InterfazAlertaLanzamientoConsolas) para evitar
             // duplicados y cortes en la franja de avisos de reseñas.
 
             long copiasEst = EstimarCopiasVendidasLanzamiento(proy, notaFinal, p.fechaLanzamiento, p.consolasJuego);
-            int precioEfectivo = proy.lanzamiento != null && proy.lanzamiento.modeloPrecio == ModeloPrecioJuego.FreeToPlay
+            int precioEfectivo = modeloVenta == ModeloPrecioJuego.FreeToPlay
                 ? 8 // ARPU estimado inicial F2P
-                : (proy.lanzamiento != null ? Mathf.Max(15, proy.lanzamiento.precioVentaUSD) : 40);
+                : evalPrecio.precioUSD;
             float margenPorCopia = Mathf.Max(5f, precioEfectivo - proy.resumenLanzamiento.costoFabricacionPorCopiaUSD);
             float ingresosEst = copiasEst * margenPorCopia;
 
@@ -535,7 +543,14 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             float multCicloPromedio = conteoPlat > 0 ? (sumaMult / conteoPlat) : 1.0f;
-            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio));
+
+            // Multiplicador de ventas por relación Precio / Escala / Época (PreciosPorEpoca.cs)
+            int anoEval = fechaLanzamiento.EsValida ? fechaLanzamiento.ano : (proyecto.anoLanzamiento >= 2000 ? proyecto.anoLanzamiento : 2000);
+            ModeloPrecioJuego modeloVenta = proyecto.lanzamiento != null ? proyecto.lanzamiento.modeloPrecio : ModeloPrecioJuego.PagoPremium;
+            int precioEval = proyecto.lanzamiento != null ? proyecto.lanzamiento.precioVentaUSD : PreciosPorEpoca.ObtenerPrecioRecomendado(anoEval, proyecto.escalaProduccion);
+            float multPrecioEpoca = PreciosPorEpoca.EvaluarPrecio(precioEval, anoEval, proyecto.escalaProduccion, modeloVenta).multiplicadorVentas;
+
+            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio * (double)multPrecioEpoca));
         }
 
         // =====================================================================
@@ -869,14 +884,15 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 3. Relación Precio / Escala (un Indie cobrado al precio máximo AAA genera rechazo)
-            if (esPremium && proy.escalaProduccion == EscalaProduccion.Indie && precio >= precioMax)
+            // 3. Relación Precio / Escala / Época (evaluada de forma centralizada por PreciosPorEpoca)
+            ModeloPrecioJuego modeloPrecio = proy.lanzamiento != null ? proy.lanzamiento.modeloPrecio : ModeloPrecioJuego.PagoPremium;
+            ResultadoEvaluacionPrecio evalPrecio = PreciosPorEpoca.EvaluarPrecio(precio, anoActual, proy.escalaProduccion, modeloPrecio);
+            if (esPremium)
             {
-                puntaje -= 8f;
-            }
-            else if (esPremium && precio <= Mathf.Max(20, precioMax - 20) && calidadGeneral >= 70f)
-            {
-                puntaje += 4f; // Excelente relación calidad/precio
+                if (evalPrecio.ajusteNotaComunidad < 0f || calidadGeneral >= 65f)
+                {
+                    puntaje += evalPrecio.ajusteNotaComunidad;
+                }
             }
 
             return Mathf.Clamp(puntaje, 0f, 100f);
