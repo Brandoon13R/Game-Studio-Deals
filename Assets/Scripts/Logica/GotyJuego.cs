@@ -13,7 +13,9 @@ namespace GameStudioDeals.UI.Gameplay
     {
         GalaGoty = 0,
         PremiacionEspecial = 1,
-        LanzamientoJuego = 2
+        LanzamientoJuego = 2,
+        AnuncioNuevoJuego = 3,
+        HitoReservasJuego = 4
     }
 
     /// <summary>
@@ -260,7 +262,6 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private HistorialTrofeosGoty historialTrofeos = new HistorialTrofeosGoty();
 
         private ResultadoGalaGoty _ultimaGala;
-        private static Dictionary<int, List<CandidatoGoty>> _catalogoHistoricoCache;
 
         public HistorialTrofeosGoty HistorialTrofeos => historialTrofeos ?? (historialTrofeos = new HistorialTrofeosGoty());
         public ResultadoGalaGoty UltimaGala => _ultimaGala;
@@ -676,231 +677,40 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         // =====================================================================
-        // CATÁLOGO HISTÓRICO ANUAL (2000 – 2030) PARA COMPETENCIA EN LOS GOTY
+        // FUENTE ÚNICA DE CANDIDATOS HISTÓRICOS (DELEGADA A JuegosEmpresas.cs)
         // =====================================================================
 
+        /// <summary>
+        /// Obtiene los juegos históricos lanzados en el año consultado directamente desde JuegosEmpresas.cs
+        /// (usando notaGeneral y ventasAno como copiasVendidas para el desempate comercial de los GOTY).
+        /// Si el año aún está en expansión (ej. 2027 con Fable o 2028+), completa hasta 5 candidatos sin duplicar.
+        /// </summary>
         public static List<CandidatoGoty> ObtenerJuegosHistoricosDelAno(int ano)
         {
-            AsegurarCatalogoHistorico();
-            if (_catalogoHistoricoCache.TryGetValue(ano, out List<CandidatoGoty> encontrados))
+            List<CandidatoGoty> lista = JuegosEmpresas.ObtenerCandidatosGotyDelAno(ano);
+            if (lista.Count >= CantidadNominados)
             {
-                // Devolver copia para no mutar la caché
-                List<CandidatoGoty> copia = new List<CandidatoGoty>(encontrados.Count);
-                for (int i = 0; i < encontrados.Count; i++)
-                {
-                    var h = encontrados[i];
-                    copia.Add(new CandidatoGoty(h.nombreJuego, h.nombreEstudio, h.plataformaPrincipal, h.anoLanzamiento, h.notaGeneral, h.copiasVendidas, false, h.idGenero, h.idTematica));
-                }
-                return copia;
+                return lista;
             }
 
-            // Generación determinista para años futuros (> 2026) con nombres coherentes
-            return GenerarHistoricosFuturosDeterministas(ano);
-        }
-
-        private static void AsegurarCatalogoHistorico()
-        {
-            if (_catalogoHistoricoCache != null) return;
-            _catalogoHistoricoCache = new Dictionary<int, List<CandidatoGoty>>();
-
-            void Add(int ano, string juego, string estudio, string plat, int nota, long copias)
+            List<CandidatoGoty> relleno = GenerarHistoricosFuturosDeterministas(ano);
+            for (int i = 0; i < relleno.Count && lista.Count < CantidadNominados; i++)
             {
-                if (!_catalogoHistoricoCache.TryGetValue(ano, out var list))
+                bool duplicado = false;
+                for (int j = 0; j < lista.Count; j++)
                 {
-                    list = new List<CandidatoGoty>();
-                    _catalogoHistoricoCache[ano] = list;
+                    if (string.Equals(lista[j].nombreJuego, relleno[i].nombreJuego, StringComparison.OrdinalIgnoreCase))
+                    {
+                        duplicado = true;
+                        break;
+                    }
                 }
-                list.Add(new CandidatoGoty(juego, estudio, plat, ano, nota, copias, false));
+                if (!duplicado)
+                {
+                    lista.Add(relleno[i]);
+                }
             }
-
-            // 2000
-            Add(2000, "Chrono Mask: Majora",         "Ninvento EAD",     "Ninvento 64",  95, 3_360_000L);
-            Add(2000, "Final Odyssey IX",            "SquareNova",       "PlayMax 1",    94, 5_500_000L);
-            Add(2000, "Deus Protocol",               "IonForge",         "PC",           91, 1_400_000L);
-            Add(2000, "Jet Radio Future 2000",       "SmileBit",         "Segaia Dream", 90,   950_000L);
-            Add(2000, "Diablo II: Dark Realms",      "BlizzNorth",       "PC",           92, 4_200_000L);
-
-            // 2001
-            Add(2001, "Grand Liberty III",           "Rockstaris",       "PlayMax 2",    96, 14_500_000L);
-            Add(2001, "Halo: Combat Ring",           "BungieCore",       "Microbox Clásica", 95, 5_000_000L);
-            Add(2001, "Metal Tactical 2",            "KojimaWorks",      "PlayMax 2",    94, 7_000_000L);
-            Add(2001, "Silent Mist 2",               "Team Silence",     "PlayMax 2",    91, 1_600_000L);
-            Add(2001, "Super Smash Arena",           "HAL Studios",      "Ninvento Cube", 92, 7_090_000L);
-
-            // 2002
-            Add(2002, "Metroid Prime Echo",          "RetroForge",       "Ninvento Cube", 96, 2_840_000L);
-            Add(2002, "Vice Coast Stories",          "Rockstaris",       "PlayMax 2",    95, 17_500_000L);
-            Add(2002, "Elder Scrolls: Morrow",       "BethesSoft",       "PC / Microbox", 91, 4_000_000L);
-            Add(2002, "Warcraft III: Reign",         "BlizzCraft",       "PC",           93, 4_500_000L);
-            Add(2002, "Kingdom Hearts Gate",         "SquareNova",       "PlayMax 2",    89, 5_900_000L);
-
-            // 2003
-            Add(2003, "Star Knights: Old Republic",  "BioForge",         "Microbox Clásica", 94, 3_200_000L);
-            Add(2003, "Wind Waker Isles",            "Ninvento EAD",     "Ninvento Cube", 95, 4_430_000L);
-            Add(2003, "Prince of Sands",             "UbiMont",          "PlayMax 2",    92, 2_400_000L);
-            Add(2003, "Call of Frontline",           "InfinityWard",     "PC",           91, 4_500_000L);
-            Add(2003, "Need for Underground",        "BlackBox",         "Multiplataforma", 88, 7_000_000L);
-
-            // 2004
-            Add(2004, "Half-Life: City 17",          "ValveTech",        "PC",           96, 12_000_000L);
-            Add(2004, "San Andreas Horizon",         "Rockstaris",       "PlayMax 2",    95, 21_500_000L);
-            Add(2004, "Halo 2: Covenant",            "BungieCore",       "Microbox Clásica", 94, 8_460_000L);
-            Add(2004, "World of Azeroth",            "BlizzCraft",       "PC",           94, 10_500_000L);
-            Add(2004, "Snake Eater Ops",             "KojimaWorks",      "PlayMax 2",    93, 4_000_000L);
-
-            // 2005
-            Add(2005, "Resident Outbreak 4",         "CapStorm",         "Ninvento Cube", 96, 7_500_000L);
-            Add(2005, "Shadow of the Titans",        "Team IcoMax",      "PlayMax 2",    93, 2_700_000L);
-            Add(2005, "God of Sparta",               "Santa Monica",     "PlayMax 2",    93, 4_600_000L);
-            Add(2005, "Civilization IV",             "FiraxisLab",       "PC",           92, 3_000_000L);
-            Add(2005, "Splinter Chaos",              "UbiMont",          "Microbox Clásica", 91, 2_500_000L);
-
-            // 2006
-            Add(2006, "Oblivion Gates",              "BethesSoft",       "Microbox 360", 94, 9_500_000L);
-            Add(2006, "Twilight Kingdom",            "Ninvento EAD",     "Ninvento Vii", 95, 8_850_000L);
-            Add(2006, "Gears of Delta",              "EpicForge",        "Microbox 360", 93, 5_880_000L);
-            Add(2006, "Okami Brush",                 "CloverArts",       "PlayMax 2",    92, 1_400_000L);
-            Add(2006, "Company of Fronts",           "RelicWorks",       "PC",           91, 2_200_000L);
-
-            // 2007
-            Add(2007, "Super Galaxy Odyssey",        "Ninvento Tokyo",   "Ninvento Vii", 96, 12_800_000L);
-            Add(2007, "BioShock Rapture",            "IrrationalLab",    "Microbox 360", 95, 4_000_000L);
-            Add(2007, "Modern Warfare Ops",          "InfinityWard",     "Multiplataforma", 94, 15_700_000L);
-            Add(2007, "Portal & Orange",             "ValveTech",        "PC",           94, 6_000_000L);
-            Add(2007, "Mass Galaxy 1",               "BioForge",         "Microbox 360", 91, 3_000_000L);
-
-            // 2008
-            Add(2008, "Grand Liberty IV",            "Rockstaris",       "PlayMax 3",    95, 25_000_000L);
-            Add(2008, "Fallout Capital 3",           "BethesSoft",       "Multiplataforma", 93, 12_400_000L);
-            Add(2008, "Metal Patriots 4",            "KojimaWorks",      "PlayMax 3",    93, 6_000_000L);
-            Add(2008, "LittleBig Craft",             "MediaMolecule",    "PlayMax 3",    92, 4_500_000L);
-            Add(2008, "Dead Orbit Space",            "VisceralLab",      "Multiplataforma", 89, 2_800_000L);
-
-            // 2009
-            Add(2009, "Uncharted: Among Thieves",    "NaughtyPeak",      "PlayMax 3",    96, 6_600_000L);
-            Add(2009, "Arkham Asylum Night",         "Rocksteady",       "Multiplataforma", 92, 4_300_000L);
-            Add(2009, "Assassin's Venezia II",       "UbiMont",          "Multiplataforma", 91, 9_000_000L);
-            Add(2009, "Demon's Abyss",               "FromRealm",        "PlayMax 3",    90, 1_700_000L);
-            Add(2009, "Dragon Origins",              "BioForge",         "PC / Multi",   91, 3_200_000L);
-
-            // 2010
-            Add(2010, "Red Frontier Redemption",     "Rockstaris",       "Multiplataforma", 95, 15_000_000L);
-            Add(2010, "Mass Galaxy 2",               "BioForge",         "Microbox 360", 95, 4_500_000L);
-            Add(2010, "Super Galaxy 2",              "Ninvento Tokyo",   "Ninvento Vii", 96, 7_410_000L);
-            Add(2010, "StarCraft II: Wings",         "BlizzCraft",       "PC",           93, 6_000_000L);
-            Add(2010, "God of Olympus III",          "Santa Monica",     "PlayMax 3",    92, 5_200_000L);
-
-            // 2011
-            Add(2011, "Skyrim: Dragonborn",          "BethesSoft",       "Multiplataforma", 95, 30_000_000L);
-            Add(2011, "Portal 2: Aperture",          "ValveTech",        "PC / Multi",   95, 8_000_000L);
-            Add(2011, "Arkham City Shadows",         "Rocksteady",       "Multiplataforma", 94, 12_500_000L);
-            Add(2011, "Dark Abyss Souls",            "FromRealm",        "Multiplataforma", 91, 5_500_000L);
-            Add(2011, "Uncharted: Desert",           "NaughtyPeak",      "PlayMax 3",    92, 6_600_000L);
-
-            // 2012
-            Add(2012, "Walking Season One",          "TelltaleArc",      "Multiplataforma", 93, 8_500_000L);
-            Add(2012, "Journey of Dunes",            "ThatGameLab",      "PlayMax 3",    92, 3_200_000L);
-            Add(2012, "Dishonored Dunwall",          "ArkaneWorks",      "Multiplataforma", 91, 4_200_000L);
-            Add(2012, "Far Island 3",                "UbiMont",          "Multiplataforma", 90, 10_000_000L);
-            Add(2012, "XCOM: Unknown",               "FiraxisLab",       "PC / Multi",   89, 3_500_000L);
-
-            // 2013
-            Add(2013, "The Last Survivors",          "NaughtyPeak",      "PlayMax 3",    96, 17_000_000L);
-            Add(2013, "Grand Los Santos V",          "Rockstaris",       "Multiplataforma", 96, 45_000_000L);
-            Add(2013, "BioShock Skyfall",            "IrrationalLab",    "Multiplataforma", 93, 11_000_000L);
-            Add(2013, "Super 3D World",              "Ninvento Tokyo",   "Ninvento Vii U", 93, 5_880_000L);
-            Add(2013, "Tomb Survivor",               "CrystalPeak",      "Multiplataforma", 88, 8_500_000L);
-
-            // 2014
-            Add(2014, "Dragon Inquisition",          "BioForge",         "Multiplataforma", 90, 6_000_000L);
-            Add(2014, "Bayonetta Moon 2",            "PlatinumLab",      "Ninvento Vii U", 92, 1_200_000L);
-            Add(2014, "Shadow of Mordor",            "MonolithForge",    "Multiplataforma", 89, 5_000_000L);
-            Add(2014, "HearthCards Heroes",          "BlizzCraft",       "PC / Móvil",   89, 20_000_000L);
-            Add(2014, "Dark Souls II",               "FromRealm",        "Multiplataforma", 90, 4_000_000L);
-
-            // 2015
-            Add(2015, "The Witcher: Wild Hunt",      "CD RedForge",      "Multiplataforma", 95, 28_000_000L);
-            Add(2015, "Bloodborne Yarnham",          "FromRealm",        "PlayMax 4",    94, 7_400_000L);
-            Add(2015, "Phantom Pain V",              "KojimaWorks",      "Multiplataforma", 93, 6_500_000L);
-            Add(2015, "Fallout Commonwealth 4",      "BethesSoft",       "Multiplataforma", 89, 15_000_000L);
-            Add(2015, "Super Maker World",           "Ninvento EAD",     "Ninvento Vii U", 89, 4_020_000L);
-
-            // 2016
-            Add(2016, "Uncharted 4: Finale",         "NaughtyPeak",      "PlayMax 4",    94, 16_000_000L);
-            Add(2016, "Overwatch Arena",             "BlizzCraft",       "Multiplataforma", 92, 30_000_000L);
-            Add(2016, "DOOM Eternal Mars",           "idForge",          "Multiplataforma", 89, 5_500_000L);
-            Add(2016, "Titanfall 2",                 "RespawnLab",       "Multiplataforma", 90, 4_000_000L);
-            Add(2016, "Inside Shadows",              "PlaydeadIndie",    "Multiplataforma", 92, 3_500_000L);
-
-            // 2017
-            Add(2017, "Breath of the Wilds",         "Ninvento EPD",     "Ninvento Switch", 97, 31_000_000L);
-            Add(2017, "Super Odyssey Globe",         "Ninvento EPD",     "Ninvento Switch", 96, 27_000_000L);
-            Add(2017, "Persona Royal 5",             "AtlusWorks",       "PlayMax 4",    94, 5_000_000L);
-            Add(2017, "Horizon Zero Dawn",           "GuerrillaLab",     "PlayMax 4",    90, 10_000_000L);
-            Add(2017, "Divinity Sin II",             "LarianForge",      "PC",           93, 7_500_000L);
-
-            // 2018
-            Add(2018, "God of Midgard",              "Santa Monica",     "PlayMax 4",    95, 23_000_000L);
-            Add(2018, "Red Frontier II",             "Rockstaris",       "Multiplataforma", 96, 45_000_000L);
-            Add(2018, "Spider-Hero New York",        "InsomniacLab",     "PlayMax 4",    90, 20_000_000L);
-            Add(2018, "Celeste Peak",                "MaddyIndie",       "Multiplataforma", 92, 3_000_000L);
-            Add(2018, "Monster Hunter World",        "CapStorm",         "Multiplataforma", 90, 19_000_000L);
-
-            // 2019
-            Add(2019, "Sekiro: Shadows Twice",       "FromRealm",        "Multiplataforma", 93, 10_000_000L);
-            Add(2019, "Resident Outbreak 2 Remake",  "CapStorm",         "Multiplataforma", 92, 13_000_000L);
-            Add(2019, "Disco Elysium Mind",          "ZA/UM Indie",      "PC",           94, 3_500_000L);
-            Add(2019, "Control Oldest House",        "RemedyLab",        "Multiplataforma", 88, 4_000_000L);
-            Add(2019, "Death Stranding Bridges",     "KojimaWorks",      "PlayMax 4",    87, 5_000_000L);
-
-            // 2020
-            Add(2020, "The Last Survivors II",       "NaughtyPeak",      "PlayMax 4",    94, 10_000_000L);
-            Add(2020, "Hades Underworld",            "SupergiantIndie",  "Multiplataforma", 94, 7_500_000L);
-            Add(2020, "Ghost of Tsushima",           "SuckerForge",      "PlayMax 4",    90, 9_700_000L);
-            Add(2020, "Final Fantasy VII Reborn",    "SquareNova",       "PlayMax 4",    90, 7_000_000L);
-            Add(2020, "Animal Horizons",             "Ninvento EPD",     "Ninvento Switch", 91, 44_000_000L);
-
-            // 2021
-            Add(2021, "It Takes Two Hearts",         "HazelightLab",     "Multiplataforma", 91, 16_000_000L);
-            Add(2021, "Forza Horizon Mexico 5",      "PlaygroundLab",    "Microbox Series", 92, 14_000_000L);
-            Add(2021, "Metroid Dread",               "MercurySteam",     "Ninvento Switch", 89, 3_100_000L);
-            Add(2021, "Ratchet Rift Apart",          "InsomniacLab",     "PlayMax 5",    89, 4_000_000L);
-            Add(2021, "Psychonauts Mind 2",          "DoubleFine",       "Multiplataforma", 90, 2_500_000L);
-
-            // 2022
-            Add(2022, "Elden Ring: Lands",           "FromRealm",        "Multiplataforma", 96, 25_000_000L);
-            Add(2022, "God of Ragnarok",             "Santa Monica",     "PlayMax 5",    94, 15_000_000L);
-            Add(2022, "Horizon Forbidden West",      "GuerrillaLab",     "PlayMax 5",    89, 8_400_000L);
-            Add(2022, "Xenoblade Chronicles 3",      "MonolithSoft",     "Ninvento Switch", 90, 2_000_000L);
-            Add(2022, "Stray Neon Cat",              "BlueTwelve",       "PlayMax 5 / PC", 86, 4_500_000L);
-
-            // 2023
-            Add(2023, "Baldur's Gate III",           "LarianForge",      "PC / PlayMax 5", 96, 15_000_000L);
-            Add(2023, "Tears of the Sky",            "Ninvento EPD",     "Ninvento Switch", 96, 20_600_000L);
-            Add(2023, "Alan Wake Shadows 2",         "RemedyLab",        "Multiplataforma", 91, 2_200_000L);
-            Add(2023, "Resident Outbreak 4 Remake",  "CapStorm",         "Multiplataforma", 93, 7_000_000L);
-            Add(2023, "Super Wonder Kingdom",        "Ninvento EPD",     "Ninvento Switch", 92, 13_400_000L);
-
-            // 2024
-            Add(2024, "Astro Bot Galaxy",            "Team Asobi",       "PlayMax 5",    94, 3_500_000L);
-            Add(2024, "Metaphor: ReFantazio",        "AtlusWorks",       "Multiplataforma", 93, 2_500_000L);
-            Add(2024, "Black Myth: Wukong",          "GameScience",      "PC / PlayMax 5", 89, 20_000_000L);
-            Add(2024, "Final Fantasy VII Rebirth",   "SquareNova",       "PlayMax 5",    92, 4_000_000L);
-            Add(2024, "Balatro Cards",               "LocalThunk",       "Multiplataforma", 91, 5_000_000L);
-
-            // 2025
-            Add(2025, "Grand Vice VI",               "Rockstaris",       "PlayMax 5 / Series", 96, 38_000_000L);
-            Add(2025, "Monster Hunter Wilds",        "CapStorm",         "Multiplataforma", 91, 12_000_000L);
-            Add(2025, "Kingdom Come Deliverance II", "WarhorseLab",      "Multiplataforma", 90, 5_000_000L);
-            Add(2025, "Metroid Prime Beyond",        "RetroForge",       "Ninvento Switch 2", 92, 6_000_000L);
-            Add(2025, "Death Stranding 2",           "KojimaWorks",      "PlayMax 5",    91, 6_500_000L);
-
-            // 2026
-            Add(2026, "The Witcher: Polaris",        "CD RedForge",      "Multiplataforma", 94, 14_000_000L);
-            Add(2026, "Elder Scrolls: Hammerfell",   "BethesSoft",       "Microbox Series / PC", 92, 18_000_000L);
-            Add(2026, "Ninvento Odyssey Next",       "Ninvento EPD",     "Ninvento Switch 2", 95, 16_000_000L);
-            Add(2026, "Wolverine Claws",             "InsomniacLab",     "PlayMax 5",    90, 9_500_000L);
-            Add(2026, "Hollow Silksong",             "Team Cherry",      "Multiplataforma", 93, 8_000_000L);
+            return lista;
         }
 
         private static List<CandidatoGoty> GenerarHistoricosFuturosDeterministas(int ano)
@@ -908,15 +718,15 @@ namespace GameStudioDeals.UI.Gameplay
             System.Random rng = new System.Random(ano * 7919);
             string[] prefijos = { "Chronicles of", "Cyber", "Legends of", "Starlight", "Eclipse:", "Vanguard" };
             string[] sufijos = { "Eternity", "Horizon", "Odyssey", "Zero", "Ascension", "Protocol" };
-            string[] estudios = { "Ninvento EPD", "FromRealm", "Rockstaris", "LarianForge", "Santa Monica", "CD RedForge" };
-            string[] plats = { "PlayMax 5", "Ninvento Switch 2", "Microbox Series", "PC / Multi", "Multiplataforma" };
+            string[] estudios = { "Nintendo EPD", "FromSoftware", "Rockstar Games", "Larian Studios", "Santa Monica Studio", "CD Projekt Red" };
+            string[] plats = { "PlayMax 5", "Ninvento Switch 2", "Microbox Series", "PC / Multiplataforma", "Multiplataforma" };
 
             List<CandidatoGoty> res = new List<CandidatoGoty>(5);
             for (int i = 0; i < 5; i++)
             {
                 string titulo = $"{prefijos[(ano + i) % prefijos.Length]} {sufijos[(ano * 3 + i) % sufijos.Length]} {ano % 100}";
-                int nota = rng.Next(86, 96);
-                long copias = rng.Next(3, 22) * 1_000_000L;
+                int nota = rng.Next(84, 94);
+                long copias = rng.Next(3, 18) * 1_000_000L;
                 res.Add(new CandidatoGoty(titulo, estudios[i % estudios.Length], plats[i % plats.Length], ano, nota, copias, false));
             }
             return res;

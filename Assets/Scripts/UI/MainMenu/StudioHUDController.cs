@@ -117,6 +117,13 @@ namespace GameStudioDeals.UI.MainMenu
                 gestorGoty.ReiniciarParaNuevaPartida();
             }
 
+            JuegosEmpresas gestorJuegosEmp = FindAnyObjectByType<JuegosEmpresas>(FindObjectsInactive.Include);
+            if (gestorJuegosEmp != null)
+            {
+                gestorJuegosEmp.ReiniciarParaNuevaPartida();
+                gestorJuegosEmp.SincronizarFechaInicial(new FechaMercado(1, 1, 2000));
+            }
+
             _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
             _currentMoneyMxn = StartingMoneyMxn;
@@ -182,6 +189,13 @@ namespace GameStudioDeals.UI.MainMenu
                 int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
                 int month = Mathf.Clamp(slot.currentMonth, 1, 12);
                 timeControlManager.InitializeCalendar(1, month, year, TimeControlManager.TimeSpeedState.Speed1x);
+
+                JuegosEmpresas gestorJuegosEmp = FindAnyObjectByType<JuegosEmpresas>(FindObjectsInactive.Include);
+                if (gestorJuegosEmp != null)
+                {
+                    gestorJuegosEmp.ReiniciarParaNuevaPartida();
+                    gestorJuegosEmp.SincronizarFechaInicial(new FechaMercado(1, month, year));
+                }
             }
 
             EmpresasConsolas gestorEmpresas = FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
