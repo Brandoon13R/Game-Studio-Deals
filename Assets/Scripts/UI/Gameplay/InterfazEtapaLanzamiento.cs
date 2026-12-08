@@ -818,11 +818,23 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     DatosConsola c = e.consola;
                     bool proximaASalir = LanzamientosJuegos.EstaProximaASalirDelMercado(c, fecha);
+                    bool finDeCiclo = c.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.FinDeCicloProximo;
                     sw.titulo.text = c.nombreConsola;
                     sw.meta.text = $"{c.nombreEmpresa} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c.costoLicenciaUSD)} • +{c.semanasPorteo}s";
-                    sw.descripcion.text = proximaASalir
-                        ? $"Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}"
-                        : $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
+                    if (proximaASalir)
+                    {
+                        sw.descripcion.text = finDeCiclo
+                            ? $"Fin de ciclo (-30%) • Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}"
+                            : $"Cierre: {c.ObtenerTextoRetiro()} • {LanzamientosJuegos.MensajeSalidaProxima}";
+                    }
+                    else if (finDeCiclo)
+                    {
+                        sw.descripcion.text = $"{DatosConsola.EtiquetaFinDeCicloProximo} (-30% ventas) • Cierre: {c.ObtenerTextoRetiro()}";
+                    }
+                    else
+                    {
+                        sw.descripcion.text = $"Salida: {c.ObtenerTextoLanzamiento()} • Cierre: {c.ObtenerTextoRetiro()} • Mercado x{c.cuotaMercadoBase:0.00}";
+                    }
 
                     bool esDeExclusiva = tieneExcl && c.PerteneceAEmpresa(empExcl);
 

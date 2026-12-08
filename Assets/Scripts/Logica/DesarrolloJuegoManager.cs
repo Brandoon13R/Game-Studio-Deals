@@ -438,25 +438,25 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SetNoActiveProject();
             }
 
-            string detalleRetiradas = "";
-            if (lanzado.ultimoTituloConsola && evalConsolas != null)
+            string detalleCiclo = "";
+            if (evalConsolas != null)
             {
                 System.Collections.Generic.List<string> partes = new System.Collections.Generic.List<string>();
                 for (int i = 0; i < evalConsolas.Count; i++)
                 {
                     var r = evalConsolas[i];
-                    if (r.ultimoTituloConsola)
+                    if (r.ultimoTituloConsola || r.finDeCicloProximo)
                     {
                         partes.Add($"{r.nombreConsola} [{r.etiquetaEstado}, x{r.multiplicadorVentasPorCiclo:0.000}]");
                     }
                 }
                 if (partes.Count > 0)
                 {
-                    detalleRetiradas = " | Retiradas durante desarrollo: " + string.Join(", ", partes);
+                    detalleCiclo = " | Ciclo consolas: " + string.Join(", ", partes);
                 }
             }
 
-            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO ({fechaActual})! '{lanzado.nombreVideojuego}' — Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal} | Hype: {lanzado.porcentajeHypeProyecto:0}%.{detalleRetiradas}");
+            Debug.Log($"[DesarrolloJuegoManager] ¡JUEGO LANZADO ({fechaActual})! '{lanzado.nombreVideojuego}' — Diseño: {disenoFinal} | Tecnología: {techFinal} | Bugs: {bugsFinal} | Hype: {lanzado.porcentajeHypeProyecto:0}%.{detalleCiclo}");
             OnProgresoActualizado?.Invoke(0f, faseActual);
             OnJuegoLanzado?.Invoke(lanzado, disenoFinal, techFinal, bugsFinal);
             return true;

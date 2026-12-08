@@ -15,7 +15,9 @@ namespace GameStudioDeals.UI.Gameplay
     {
         public const int LongitudMinimaNombre = 2;
         public const int LongitudMaximaNombre = 45;
+        public const float MultiplicadorVentasFinDeCicloProximo = DatosConsola.MultiplicadorVentasFinDeCicloProximo;
         public const float MultiplicadorVentasConsolaRetirada = DatosConsola.MultiplicadorVentasRetirada;
+        public const string EtiquetaFinDeCicloProximo = DatosConsola.EtiquetaFinDeCicloProximo;
         public const string EtiquetaUltimoTituloConsola = DatosConsola.EtiquetaUltimoTitulo;
 
         [Serializable]
@@ -25,6 +27,7 @@ namespace GameStudioDeals.UI.Gameplay
             public string nombreConsola;
             public string nombreEmpresa;
             public EstadoCicloConsola estadoAlLanzar;
+            public bool finDeCicloProximo;
             public bool ultimoTituloConsola;
             public string etiquetaEstado;
             public float multiplicadorVentasPorCiclo = 1.0f;
@@ -872,7 +875,12 @@ namespace GameStudioDeals.UI.Gameplay
 
                     EstadoCicloConsola estado = consola.EvaluarEstadoEnFecha(fechaLanzamiento);
                     bool esRetirada = estado == EstadoCicloConsola.Retirada;
+                    bool esFinDeCiclo = estado == EstadoCicloConsola.FinDeCicloProximo;
                     float mult = consola.ObtenerMultiplicadorVentasPorCiclo(fechaLanzamiento);
+
+                    string etiqueta = esRetirada
+                        ? EtiquetaUltimoTituloConsola
+                        : (esFinDeCiclo ? EtiquetaFinDeCicloProximo : "Vigente");
 
                     resultados.Add(new ResultadoLanzamientoConsola
                     {
@@ -880,8 +888,9 @@ namespace GameStudioDeals.UI.Gameplay
                         nombreConsola = consola.nombreConsola,
                         nombreEmpresa = consola.nombreEmpresa,
                         estadoAlLanzar = estado,
+                        finDeCicloProximo = esFinDeCiclo,
                         ultimoTituloConsola = esRetirada,
-                        etiquetaEstado = esRetirada ? EtiquetaUltimoTituloConsola : "Vigente",
+                        etiquetaEstado = etiqueta,
                         multiplicadorVentasPorCiclo = mult
                     });
 

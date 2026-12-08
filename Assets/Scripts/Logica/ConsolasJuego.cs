@@ -28,15 +28,18 @@ namespace GameStudioDeals.UI.Gameplay
     {
         NoLanzada = 0,
         Activa = 1,
-        Retirada = 2
+        FinDeCicloProximo = 2,
+        Retirada = 3
     }
 
     [Serializable]
     public class DatosConsola
     {
+        public const float MultiplicadorVentasFinDeCicloProximo = 0.70f;
         public const float MultiplicadorVentasRetirada = 0.330f;
         public const int MesesAvisoSalidaProxima = 12;
         public const string MensajeSalidaProxima = "Saldrá del mercado próximamente";
+        public const string EtiquetaFinDeCicloProximo = "Fin de ciclo próximo";
         public const string EtiquetaUltimoTitulo = "Último título de la consola";
 
         [Header("Identidad")]
@@ -54,6 +57,8 @@ namespace GameStudioDeals.UI.Gameplay
         public FechaCalendario fechaSalidaMercado;
         public int anoLanzamiento;
         public int anoRetiro;
+        public string idConsolaSucesora = "";
+        public FechaCalendario fechaLanzamientoSucesora = FechaCalendario.SinFecha;
         public EstadoCicloConsola estadoActual = EstadoCicloConsola.NoLanzada;
 
         [Header("Parámetros de Mercado y Desarrollo")]
@@ -99,12 +104,13 @@ namespace GameStudioDeals.UI.Gameplay
 
         /// <summary>
         /// Evalúa si la consola está abierta para nuevos lanzamientos en una fecha exacta (DD/MM/AAAA).
-        /// En cuanto llega o pasa fechaSalidaMercado, queda cerrada y desaparece automáticamente del selector.
-        /// Tampoco aparece si la fecha actual es anterior a fechaLanzamiento.
+        /// Incluye tanto estado Activa como FinDeCicloProximo (sigue abierta, pero con -30% por transición generacional).
+        /// En cuanto llega o pasa fechaSalidaMercado pasa a Retirada y se cierra para nuevos lanzamientos.
         /// </summary>
         public bool EstaActivaEnFecha(FechaCalendario fecha)
         {
-            return EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.Activa;
+            EstadoCicloConsola est = EvaluarEstadoEnFecha(fecha);
+            return est == EstadoCicloConsola.Activa || est == EstadoCicloConsola.FinDeCicloProximo;
         }
 
         public bool EstaActivaEnFecha(int dia, int mes, int ano)
@@ -124,7 +130,27 @@ namespace GameStudioDeals.UI.Gameplay
                 return EstadoCicloConsola.Retirada;
             }
 
+            // Si ya salió una nueva generación de la MISMA marca, entra en FinDeCicloProximo (-30% => 0.70f)
+            if (TieneNuevaGeneracionLanzadaEnFecha(fecha))
+            {
+                return EstadoCicloConsola.FinDeCicloProximo;
+            }
+
             return EstadoCicloConsola.Activa;
+        }
+
+        /// <summary>
+        /// Devuelve true únicamente si ya pasó o llegó la fecha de lanzamiento de una consola sucesora
+        /// de la MISMA marca (ej. PlayMax 2 para PlayMax 1, Microbox 360 para Microbox Clásica).
+        /// </summary>
+        public bool TieneNuevaGeneracionLanzadaEnFecha(FechaCalendario fecha)
+        {
+            if (!fechaLanzamientoSucesora.EsValida)
+            {
+                ConsolasJuego.ResolverSucesoraParaConsola(this);
+            }
+
+            return fechaLanzamientoSucesora.EsValida && fecha >= fechaLanzamientoSucesora;
         }
 
         /// <summary>
@@ -132,13 +158,17 @@ namespace GameStudioDeals.UI.Gameplay
         /// </summary>
         public bool EstaActivaEnAno(int ano)
         {
-            return EvaluarEstadoEnAno(ano) == EstadoCicloConsola.Activa;
+            EstadoCicloConsola est = EvaluarEstadoEnAno(ano);
+            return est == EstadoCicloConsola.Activa || est == EstadoCicloConsola.FinDeCicloProximo;
         }
 
         public EstadoCicloConsola EvaluarEstadoEnAno(int ano)
         {
             if (ano < anoLanzamiento) return EstadoCicloConsola.NoLanzada;
             if (anoRetiro > 0 && ano >= anoRetiro) return EstadoCicloConsola.Retirada;
+            if (!fechaLanzamientoSucesora.EsValida) ConsolasJuego.ResolverSucesoraParaConsola(this);
+            if (fechaLanzamientoSucesora.EsValida && ano >= fechaLanzamientoSucesora.ano)
+                return EstadoCicloConsola.FinDeCicloProximo;
             return EstadoCicloConsola.Activa;
         }
 
@@ -212,19 +242,22 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Regla flexible de ciclo de vida al lanzar un juego:
-        /// - Consola retirada: 0.330f (penalización únicamente en esa consola).
-        /// - Consola activa: 1.0f (multiplicador normal).
+        /// Regla de ciclo de vida al lanzar un juego:
+        /// - Retirada: 0.330f ("Último título de la consola", penalización solo en esa consola).
+        /// - FinDeCicloProximo: 0.70f (-30% por transición generacional al haber salido la sucesora de la misma marca).
+        /// - Activa: 1.0f (multiplicador normal).
         /// </summary>
         public float ObtenerMultiplicadorVentasPorCiclo(FechaCalendario fechaLanzamientoJuego)
         {
             return ObtenerMultiplicadorVentasPorEstado(EvaluarEstadoEnFecha(fechaLanzamientoJuego));
         }
 
-        public static float ObtenerMultiplicadorVentasPorEstado(EstadoCicloConsola estado)
+        public static float ObtenerMultiplicadorVentasPorEstado(EstadoCicloConsola estado) => estado switch
         {
-            return estado == EstadoCicloConsola.Retirada ? MultiplicadorVentasRetirada : 1.0f;
-        }
+            EstadoCicloConsola.Retirada          => MultiplicadorVentasRetirada,
+            EstadoCicloConsola.FinDeCicloProximo => MultiplicadorVentasFinDeCicloProximo,
+            _                                    => 1.0f
+        };
 
         public static string ObtenerNombreEmpresaFabricante(FabricanteConsola fabricante) => fabricante switch
         {
@@ -400,12 +433,72 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void AsegurarCatalogoInicializado()
         {
-            if (catalogoConsolas != null && catalogoConsolas.Count >= 48)
+            if (catalogoConsolas == null || catalogoConsolas.Count < 48)
             {
-                return;
+                catalogoConsolas = CrearCatalogoHistoricoPorDefecto();
+            }
+            else
+            {
+                VincularSucesorasGeneracionales(catalogoConsolas);
+            }
+        }
+
+        /// <summary>
+        /// Enlaza automáticamente cada consola con la siguiente generación de su MISMA marca
+        /// (ej. PlayMax 1 -> PlayMax 2, Microbox Clásica -> Microbox 360, Ninvento Switch -> Switch 2).
+        /// </summary>
+        public static void VincularSucesorasGeneracionales(IList<DatosConsola> lista)
+        {
+            if (lista == null) return;
+
+            for (int i = 0; i < lista.Count; i++)
+            {
+                DatosConsola actual = lista[i];
+                if (actual == null) continue;
+
+                DatosConsola sucesora = null;
+                for (int j = 0; j < lista.Count; j++)
+                {
+                    DatosConsola candidata = lista[j];
+                    if (candidata == null || candidata == actual) continue;
+                    if (!candidata.PerteneceAEmpresa(actual.idEmpresa)) continue;
+                    if (candidata.fechaLanzamiento <= actual.fechaLanzamiento) continue;
+
+                    if (sucesora == null || candidata.fechaLanzamiento < sucesora.fechaLanzamiento)
+                    {
+                        sucesora = candidata;
+                    }
+                }
+
+                actual.idConsolaSucesora = sucesora != null ? sucesora.idConsola : "";
+                actual.fechaLanzamientoSucesora = sucesora != null ? sucesora.fechaLanzamiento : FechaCalendario.SinFecha;
+            }
+        }
+
+        public static void ResolverSucesoraParaConsola(DatosConsola consola)
+        {
+            if (consola == null) return;
+            if (_catalogoMaestroCache == null || _catalogoMaestroCache.Count < 48)
+            {
+                _catalogoMaestroCache = CrearCatalogoHistoricoPorDefecto();
             }
 
-            catalogoConsolas = CrearCatalogoHistoricoPorDefecto();
+            DatosConsola sucesora = null;
+            for (int i = 0; i < _catalogoMaestroCache.Count; i++)
+            {
+                DatosConsola c = _catalogoMaestroCache[i];
+                if (c == null || c.CoincideId(consola.idConsola)) continue;
+                if (!c.PerteneceAEmpresa(consola.idEmpresa)) continue;
+                if (c.fechaLanzamiento <= consola.fechaLanzamiento) continue;
+
+                if (sucesora == null || c.fechaLanzamiento < sucesora.fechaLanzamiento)
+                {
+                    sucesora = c;
+                }
+            }
+
+            consola.idConsolaSucesora = sucesora != null ? sucesora.idConsola : "";
+            consola.fechaLanzamientoSucesora = sucesora != null ? sucesora.fechaLanzamiento : FechaCalendario.SinFecha;
         }
 
         /// <summary>
@@ -417,7 +510,7 @@ namespace GameStudioDeals.UI.Gameplay
             static FechaCalendario F(int d, int m, int a) => new FechaCalendario(d, m, a);
             FechaCalendario Activa = FechaCalendario.SinFecha;
 
-            return new List<DatosConsola>
+            List<DatosConsola> lista = new List<DatosConsola>
             {
                 // =============================================================
                 // EMPRESAS PRIMORDIALES (16 CONSOLAS)
@@ -507,6 +600,9 @@ namespace GameStudioDeals.UI.Gameplay
                 // 16. Zenith Interactive (1)
                 new DatosConsola("zenith_one", "Zenith One", "Gigante Tech AAA", FabricanteConsola.ZenithInteractive, "zenith_interactive", TipoEmpresaConsola.Aleatoria, F(11, 11, 2021), Activa, 300_000f, 2, 1.50f)
             };
+
+            VincularSucesorasGeneracionales(lista);
+            return lista;
         }
 
         public void SincronizarEstadoInicial(int anoInicial)
@@ -564,7 +660,8 @@ namespace GameStudioDeals.UI.Gameplay
                 if (!dispararEventos || estadoPrevio == estadoNuevo) continue;
                 if (!PerteneceAEmpresaActivaEnPartida(consola)) continue;
 
-                if (estadoPrevio == EstadoCicloConsola.NoLanzada && estadoNuevo == EstadoCicloConsola.Activa)
+                if (estadoPrevio == EstadoCicloConsola.NoLanzada &&
+                    (estadoNuevo == EstadoCicloConsola.Activa || estadoNuevo == EstadoCicloConsola.FinDeCicloProximo))
                 {
                     if (lanzadas == null) lanzadas = new List<DatosConsola>();
                     lanzadas.Add(consola);
