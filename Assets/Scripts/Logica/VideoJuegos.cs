@@ -707,6 +707,82 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Devuelve una copia de los videojuegos ya finalizados/lanzados por el estudio para persistencia.
+        /// </summary>
+        public List<DatosProyectoVideojuego> ExportarJuegosDesarrollados()
+        {
+            var finalizados = new List<DatosProyectoVideojuego>();
+            if (historialVideojuegosCreados == null)
+            {
+                return finalizados;
+            }
+
+            for (int i = 0; i < historialVideojuegosCreados.Count; i++)
+            {
+                DatosProyectoVideojuego j = historialVideojuegosCreados[i];
+                if (j != null && j.finalizado)
+                {
+                    finalizados.Add(j);
+                }
+            }
+
+            return finalizados;
+        }
+
+        /// <summary>
+        /// Restaura el catálogo de juegos finalizados y reconecta (por referencia compartida)
+        /// el proyecto activo en desarrollo para que al lanzarse actualice automáticamente el historial.
+        /// </summary>
+        public void RestaurarHistorialYProyectoActivo(
+            List<DatosProyectoVideojuego> juegosDesarrollados,
+            DatosProyectoVideojuego proyectoActivo)
+        {
+            if (historialVideojuegosCreados == null)
+            {
+                historialVideojuegosCreados = new List<DatosProyectoVideojuego>();
+            }
+            else
+            {
+                historialVideojuegosCreados.Clear();
+            }
+
+            if (juegosDesarrollados != null)
+            {
+                for (int i = 0; i < juegosDesarrollados.Count; i++)
+                {
+                    DatosProyectoVideojuego juego = juegosDesarrollados[i];
+                    if (juego != null)
+                    {
+                        historialVideojuegosCreados.Add(juego);
+                    }
+                }
+            }
+
+            proyectoActivoEnDesarrollo = proyectoActivo;
+
+            if (proyectoActivo != null)
+            {
+                bool yaExiste = false;
+                for (int i = 0; i < historialVideojuegosCreados.Count; i++)
+                {
+                    DatosProyectoVideojuego existente = historialVideojuegosCreados[i];
+                    if (existente != null && !string.IsNullOrWhiteSpace(proyectoActivo.idProyecto) &&
+                        string.Equals(existente.idProyecto, proyectoActivo.idProyecto, StringComparison.Ordinal))
+                    {
+                        historialVideojuegosCreados[i] = proyectoActivo;
+                        yaExiste = true;
+                        break;
+                    }
+                }
+
+                if (!yaExiste)
+                {
+                    historialVideojuegosCreados.Add(proyectoActivo);
+                }
+            }
+        }
+
+        /// <summary>
         /// Reinicia los contadores temporales de Hype al iniciar un nuevo proyecto (Nueva IP, Secuela o Remake)
         /// y recalcula en vivo el Hype inicial.
         /// </summary>

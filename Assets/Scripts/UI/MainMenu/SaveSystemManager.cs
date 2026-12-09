@@ -13,6 +13,7 @@ namespace GameStudioDeals.UI.MainMenu
         public string studioName = "NovaByte Interactive";
         public int currentYear = 2000;
         public int currentMonth = 1;
+        public int currentDay = 1;
         public long money = 100_000_000L;
         public int researchPoints = 100;
         public long fans = 0;
@@ -26,6 +27,7 @@ namespace GameStudioDeals.UI.MainMenu
         public string datosResenasJson = "";
         public string datosGotyJson = "";
         public string datosAnunciosJson = "";
+        public string datosEmpresaJugadorJson = "";
     }
 
     /// <summary>

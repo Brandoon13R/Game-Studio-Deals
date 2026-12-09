@@ -105,6 +105,12 @@ namespace GameStudioDeals.UI.MainMenu
             LimpiarDesarrolloYSesionActiva(pausarReloj: false);
             GuardarPartida.ReiniciarTodosLosDesbloqueos();
 
+            VideoJuegos gestorVideoJuegos = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (gestorVideoJuegos != null)
+            {
+                gestorVideoJuegos.ReiniciarParaNuevaPartida();
+            }
+
             Exclusividad gestorExcl = FindAnyObjectByType<Exclusividad>(FindObjectsInactive.Include);
             if (gestorExcl != null)
             {
@@ -148,6 +154,19 @@ namespace GameStudioDeals.UI.MainMenu
 
             // Reiniciar sistema de anuncios anti-spam y emitir anuncio de inauguración del estudio en el Día 1 (01/01/2000)
             GameObject hostAnuncios = gameHudController != null ? gameHudController.gameObject : gameObject;
+            EmpresaJugador empresaJugador = FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include);
+            if (empresaJugador == null)
+            {
+                empresaJugador = hostAnuncios.AddComponent<EmpresaJugador>();
+            }
+            empresaJugador.IniciarNuevaEmpresa(
+                _ownerName,
+                _companyName,
+                new FechaCalendario(1, 1, 2000),
+                _currentMoneyMxn,
+                _currentResearchPoints,
+                _currentFans);
+
             Anuncios gestorAnuncios = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
             if (gestorAnuncios == null)
             {
@@ -193,27 +212,21 @@ namespace GameStudioDeals.UI.MainMenu
 
             SetOffice3DVisible(true);
             RefreshTopBarMetrics();
+            SetNoActiveProject();
 
-            if (!string.IsNullOrWhiteSpace(slot.activeProjectName))
-            {
-                SetActiveProject(slot.activeProjectName, slot.activeProjectProgress);
-            }
-            else
-            {
-                SetNoActiveProject();
-            }
+            int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
+            int month = Mathf.Clamp(slot.currentMonth, 1, 12);
+            int day = slot.currentDay >= 1 ? Mathf.Clamp(slot.currentDay, 1, 31) : 1;
 
             if (timeControlManager != null)
             {
-                int year = slot.currentYear >= 2000 ? slot.currentYear : 2000;
-                int month = Mathf.Clamp(slot.currentMonth, 1, 12);
-                timeControlManager.InitializeCalendar(1, month, year, TimeControlManager.TimeSpeedState.Speed1x);
+                timeControlManager.InitializeCalendar(day, month, year, TimeControlManager.TimeSpeedState.Speed1x);
 
                 JuegosEmpresas gestorJuegosEmp = FindAnyObjectByType<JuegosEmpresas>(FindObjectsInactive.Include);
                 if (gestorJuegosEmp != null)
                 {
                     gestorJuegosEmp.ReiniciarParaNuevaPartida();
-                    gestorJuegosEmp.SincronizarFechaInicial(new FechaMercado(1, month, year));
+                    gestorJuegosEmp.SincronizarFechaInicial(new FechaMercado(day, month, year));
                 }
             }
 
@@ -235,10 +248,11 @@ namespace GameStudioDeals.UI.MainMenu
                 gestorGuardado.CargarDesbloqueosGuardados(slot.slotId, slot.idsDesbloqueados);
             }
 
-            if (!string.IsNullOrWhiteSpace(slot.datosResenasJson))
+            VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+            if (vj != null)
             {
-                VideoJuegos vj = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
-                if (vj != null)
+                vj.ReiniciarParaNuevaPartida();
+                if (!string.IsNullOrWhiteSpace(slot.datosResenasJson))
                 {
                     try
                     {
@@ -251,6 +265,27 @@ namespace GameStudioDeals.UI.MainMenu
                     }
                 }
             }
+
+            // Restaurar estado completo de la empresa del jugador (juegos desarrollados + juego activo en desarrollo)
+            GameObject hostEmpresaCarga = gameHudController != null ? gameHudController.gameObject : gameObject;
+            EmpresaJugador empresaCargada = FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include);
+            if (empresaCargada == null)
+            {
+                empresaCargada = hostEmpresaCarga.AddComponent<EmpresaJugador>();
+            }
+            DatosEmpresaJugador datosEmpresaGuardados = null;
+            if (!string.IsNullOrWhiteSpace(slot.datosEmpresaJugadorJson))
+            {
+                try
+                {
+                    datosEmpresaGuardados = JsonUtility.FromJson<DatosEmpresaJugador>(slot.datosEmpresaJugadorJson);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[StudioHUDController] No se pudo deserializar datosEmpresaJugadorJson: {ex.Message}");
+                }
+            }
+            empresaCargada.ImportarYRestaurarDatos(datosEmpresaGuardados, slot);
 
             GotyJuego gotyCargado = FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
             if (gotyCargado != null)
@@ -282,9 +317,7 @@ namespace GameStudioDeals.UI.MainMenu
                 interfazAnunciosCarga = hostAnunciosCarga.AddComponent<InterfazAnuncios>();
             }
             interfazAnunciosCarga.ReiniciarYCerrar();
-            int anoAnuncio = slot.currentYear >= 2000 ? slot.currentYear : 2000;
-            int mesAnuncio = Mathf.Clamp(slot.currentMonth, 1, 12);
-            anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(1, mesAnuncio, anoAnuncio));
+            anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(day, month, year));
         }
 
         public void RefreshTopBarMetrics()

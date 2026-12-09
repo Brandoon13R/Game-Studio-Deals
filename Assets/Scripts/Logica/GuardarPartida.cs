@@ -929,6 +929,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             int year = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
             int month = timeControlManager != null ? timeControlManager.CurrentMonth : 1;
+            int day = timeControlManager != null ? Mathf.Clamp(timeControlManager.CurrentDay, 1, 31) : 1;
 
             EmpresasConsolas gestorEmpresas = FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include);
             List<string> empresasPartida = gestorEmpresas != null
@@ -950,6 +951,29 @@ namespace GameStudioDeals.UI.Gameplay
                 ? JsonUtility.ToJson(gestorAnuncios.ExportarDatos())
                 : "";
 
+            EmpresaJugador empresaJugador = FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include);
+            if (empresaJugador == null)
+            {
+                GameObject hostEmpresa = studioHudController != null ? studioHudController.gameObject : gameObject;
+                empresaJugador = hostEmpresa.AddComponent<EmpresaJugador>();
+            }
+            DatosEmpresaJugador datosEmpresa = empresaJugador.ExportarDatos();
+            string empresaJugadorJson = datosEmpresa != null ? JsonUtility.ToJson(datosEmpresa) : "";
+
+            // Mantener coherencia exacta entre el desarrollo en vivo y los metadatos rápidos del slot
+            if (datosEmpresa != null && datosEmpresa.juegoEnDesarrollo != null &&
+                datosEmpresa.juegoEnDesarrollo.tieneProyectoActivo &&
+                datosEmpresa.juegoEnDesarrollo.proyecto != null)
+            {
+                activeProj = datosEmpresa.juegoEnDesarrollo.proyecto.nombreVideojuego ?? "";
+                activeProg = Mathf.Clamp01(datosEmpresa.juegoEnDesarrollo.progresoPorcentaje / 100f);
+            }
+            else
+            {
+                activeProj = "";
+                activeProg = 0f;
+            }
+
             return new SaveSlotData
             {
                 slotId = slotId,
@@ -957,6 +981,7 @@ namespace GameStudioDeals.UI.Gameplay
                 studioName = company,
                 currentYear = year,
                 currentMonth = month,
+                currentDay = day,
                 money = money,
                 researchPoints = research,
                 fans = fansTotalesEstudio,
@@ -969,7 +994,8 @@ namespace GameStudioDeals.UI.Gameplay
                 idsDesbloqueados = RecopilarTodosLosDesbloqueosActuales(),
                 datosResenasJson = resenasJson,
                 datosGotyJson = gotyJson,
-                datosAnunciosJson = anunciosJson
+                datosAnunciosJson = anunciosJson,
+                datosEmpresaJugadorJson = empresaJugadorJson
             };
         }
 

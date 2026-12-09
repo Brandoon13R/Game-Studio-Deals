@@ -484,10 +484,11 @@ namespace GameStudioDeals.UI.MainMenu
                     string owner = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
                     int ano = data.currentYear >= 2000 ? data.currentYear : 2000;
                     int mes = Mathf.Clamp(data.currentMonth, 1, 12);
+                    int dia = data.currentDay >= 1 ? Mathf.Clamp(data.currentDay, 1, 31) : 1;
                     string fechaGuardado = !string.IsNullOrWhiteSpace(data.lastSavedTimestamp) ? $"  •  {data.lastSavedTimestamp}" : "";
 
                     row.studioNameText.text = empresa;
-                    row.ownerMetaText.text = $"Propietario: {owner}  •  {mes:00}/{ano}{fechaGuardado}";
+                    row.ownerMetaText.text = $"Propietario: {owner}  •  {dia:00}/{mes:00}/{ano}{fechaGuardado}";
                     row.moneyText.text = FormatCurrency(data.money);
 
                     long fansVal = data.fansTotalesEstudio > 0L ? data.fansTotalesEstudio : data.fans;

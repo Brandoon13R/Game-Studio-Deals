@@ -172,6 +172,16 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<InterfazAnuncios>();
             }
+            if (FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<EmpresaJugador>();
+            }
+            if (FindAnyObjectByType<DesarrolloJuegoManager>(FindObjectsInactive.Include) == null)
+            {
+                VideoJuegos vjExistente = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
+                GameObject hostDesarrollo = vjExistente != null ? vjExistente.gameObject : gameObject;
+                hostDesarrollo.AddComponent<DesarrolloJuegoManager>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

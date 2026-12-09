@@ -104,6 +104,7 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
             if (timeControlManager != null)
             {
+                timeControlManager.OnDateChanged -= HandleDateChanged;
                 timeControlManager.OnDateChanged += HandleDateChanged;
             }
         }
@@ -700,6 +701,133 @@ namespace GameStudioDeals.UI.Gameplay
 
             OnProgresoActualizado?.Invoke(0f, faseActual);
             OnDesarrolloCancelado?.Invoke();
+        }
+
+        /// <summary>
+        /// Exporta una fotografía serializable del proyecto en desarrollo activo (o vacío si no hay ninguno).
+        /// </summary>
+        public DatosDesarrolloGuardado ExportarEstadoDesarrollo()
+        {
+            if ((!enDesarrollo && !listoParaLanzar) || _proyectoActual == null)
+            {
+                return new DatosDesarrolloGuardado
+                {
+                    tieneProyectoActivo = false
+                };
+            }
+
+            _proyectoActual.enDesarrollo = true;
+            _proyectoActual.finalizado = false;
+            _proyectoActual.progresoDesarrollo01 = Mathf.Clamp01(progresoPorcentaje / 100f);
+
+            return new DatosDesarrolloGuardado
+            {
+                tieneProyectoActivo = true,
+                proyecto = _proyectoActual,
+                enDesarrollo = enDesarrollo,
+                listoParaLanzar = listoParaLanzar,
+                faseActual = faseActual,
+                puntosDiseno = puntosDiseno,
+                puntosTecnologia = puntosTecnologia,
+                bugsActuales = bugsActuales,
+                progresoPorcentaje = progresoPorcentaje,
+                semanasTotales = semanasTotales,
+                diasTotales = _diasTotales,
+                diasTranscurridos = _diasTranscurridos,
+                contadorDiasBurbuja = _contadorDiasBurbuja
+            };
+        }
+
+        /// <summary>
+        /// Restaura un proyecto en desarrollo previamente guardado, reconectando el calendario,
+        /// las burbujas, el HUD superior y la tarjeta lateral PanelDesarrolloHUD sin cobrar de nuevo.
+        /// </summary>
+        public bool RestaurarDesarrolloDesdeGuardado(DatosDesarrolloGuardado datos)
+        {
+            ResolverReferencias();
+
+            if (datos == null || !datos.tieneProyectoActivo || datos.proyecto == null)
+            {
+                return false;
+            }
+
+            AsegurarComponentesVisualesDesarrollo();
+
+            if (timeControlManager != null)
+            {
+                timeControlManager.OnDateChanged -= HandleDateChanged;
+                timeControlManager.OnDateChanged += HandleDateChanged;
+            }
+
+            _proyectoActual = datos.proyecto;
+
+            if (_proyectoActual.consolasConservadasAlIniciar == null || _proyectoActual.consolasConservadasAlIniciar.Count == 0)
+            {
+                _proyectoActual.consolasConservadasAlIniciar = _proyectoActual.lanzamiento?.idsConsolasSeleccionadas != null
+                    ? new System.Collections.Generic.List<string>(_proyectoActual.lanzamiento.idsConsolasSeleccionadas)
+                    : new System.Collections.Generic.List<string>();
+            }
+
+            semanasTotales = Mathf.Max(1, datos.semanasTotales > 0 ? datos.semanasTotales : _proyectoActual.semanasTotalesEstimadas);
+            _diasTotales = Mathf.Max(7, datos.diasTotales > 0 ? datos.diasTotales : semanasTotales * 7);
+            _diasTranscurridos = Mathf.Clamp(datos.diasTranscurridos, 0, _diasTotales);
+            _contadorDiasBurbuja = Mathf.Max(0, datos.contadorDiasBurbuja);
+
+            puntosDiseno = Mathf.Max(0, datos.puntosDiseno);
+            puntosTecnologia = Mathf.Max(0, datos.puntosTecnologia);
+            bugsActuales = Mathf.Max(0, datos.bugsActuales);
+            progresoPorcentaje = Mathf.Clamp(datos.progresoPorcentaje, 0f, 100f);
+
+            listoParaLanzar = datos.listoParaLanzar || progresoPorcentaje >= 100f;
+            enDesarrollo = datos.enDesarrollo || listoParaLanzar;
+
+            if (listoParaLanzar)
+            {
+                progresoPorcentaje = 100f;
+                faseActual = FaseDesarrolloJuego.ListoParaLanzar;
+            }
+            else if (datos.faseActual != FaseDesarrolloJuego.Inactivo)
+            {
+                faseActual = datos.faseActual;
+            }
+            else if (progresoPorcentaje < 35f)
+            {
+                faseActual = FaseDesarrolloJuego.Fase1PreProduccion;
+            }
+            else if (progresoPorcentaje < 75f)
+            {
+                faseActual = FaseDesarrolloJuego.Fase2Produccion;
+            }
+            else
+            {
+                faseActual = FaseDesarrolloJuego.Fase3PulidoYQA;
+            }
+
+            _proyectoActual.enDesarrollo = true;
+            _proyectoActual.finalizado = false;
+            _proyectoActual.progresoDesarrollo01 = Mathf.Clamp01(progresoPorcentaje / 100f);
+
+            if (studioHudController != null)
+            {
+                studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
+            }
+
+            Debug.Log($"[DesarrolloJuegoManager] Desarrollo restaurado desde guardado: '{_proyectoActual.nombreVideojuego}' ({progresoPorcentaje:0.#}%, {NombreFaseActual}, Diseño: {puntosDiseno}, Tecnología: {puntosTecnologia}, Bugs: {bugsActuales}).");
+
+            OnDesarrolloIniciado?.Invoke(_proyectoActual);
+            OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
+            if (listoParaLanzar)
+            {
+                OnDesarrolloListoParaLanzar?.Invoke(_proyectoActual);
+            }
+
+            PanelDesarrolloHUD panelHud = FindAnyObjectByType<PanelDesarrolloHUD>(FindObjectsInactive.Include);
+            if (panelHud != null)
+            {
+                panelHud.ActualizarVisibilidadYDatos();
+            }
+
+            return true;
         }
     }
 }
