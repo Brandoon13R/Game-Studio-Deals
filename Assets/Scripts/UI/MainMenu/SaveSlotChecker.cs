@@ -10,7 +10,7 @@ namespace GameStudioDeals.UI.MainMenu
     public class SaveSlotEntryBinding
     {
         public GameObject rowRoot;
-        public Button selectSlotButton;
+        public UnityEngine.UI.Button selectSlotButton;
 
         [Header("Left Side (Top: Company Name, Bottom: Owner Name)")]
         public TextMeshProUGUI studioNameText;
@@ -27,14 +27,28 @@ namespace GameStudioDeals.UI.MainMenu
 
     /// <summary>
     /// Detects local JSON save files via SaveSystemManager and populates the dedicated
-    /// Continue Game interface (ContinueSavedGamesPanel) in descending vertical order (top to bottom):
-    /// - Left side: Company Name (top) and Owner Name (bottom).
-    /// - Right side: Current Money (top) and Current Research Points (bottom).
+    /// Continue Game interface (ContinueSavedGamesPanel) inside a properly masked ScrollRect
+    /// with a vertical lateral Scrollbar so saved games never overflow the panel frame:
+    /// - Left side: Company Name (top) and Owner Name + Year/Date (bottom).
+    /// - Right side: Current Money (top) and Research Points + Fans (bottom).
     /// </summary>
     public class SaveSlotChecker : MonoBehaviour
     {
+        private class DynamicSlotRowUI
+        {
+            public GameObject root;
+            public UnityEngine.UI.Button button;
+            public UnityEngine.UI.Image bgImage;
+            public UnityEngine.UI.Outline outline;
+            public UnityEngine.UI.Image leftAccentStrip;
+            public TextMeshProUGUI studioNameText;
+            public TextMeshProUGUI ownerMetaText;
+            public TextMeshProUGUI moneyText;
+            public TextMeshProUGUI researchFansText;
+        }
+
         [Header("Continue Button References (PlayOptionsPanel)")]
-        [SerializeField] private Button continueButton;
+        [SerializeField] private UnityEngine.UI.Button continueButton;
         [SerializeField] private CanvasGroup continueButtonCanvasGroup;
         [SerializeField] private TextMeshProUGUI continueSubtitleText;
 
@@ -50,19 +64,73 @@ namespace GameStudioDeals.UI.MainMenu
         [SerializeField] private float disabledAlpha = 0.45f;
 
         private readonly List<SaveSlotData> _cachedSlots = new List<SaveSlotData>();
+        private readonly List<DynamicSlotRowUI> _dynamicRows = new List<DynamicSlotRowUI>();
         private Action<SaveSlotData> _onSlotSelectedCallback;
+
+        // Referencias de ScrollRect + RectMask2D + Scrollbar lateral construidos dinámicamente
+        private bool _scrollUIConstruida;
+        private MenuThemeController _themeController;
+        private TMP_FontAsset _uiFont;
+        private ScrollRect _scrollRect;
+        private RectTransform _viewportRect;
+        private RectTransform _contentRect;
+        private UnityEngine.UI.Scrollbar _verticalScrollbar;
+        private UnityEngine.UI.Image _scrollbarTrackBg;
+        private UnityEngine.UI.Image _scrollbarHandleImg;
 
         public bool HasSaves => _cachedSlots.Count > 0;
         public IReadOnlyList<SaveSlotData> CachedSlots => _cachedSlots;
 
         private void Awake()
         {
+            ResolverReferenciasVisuales();
+            AsegurarContenedorScroll();
             WireSlotButtons();
         }
 
         private void OnEnable()
         {
+            ResolverReferenciasVisuales();
+            AsegurarContenedorScroll();
+            if (_themeController != null)
+            {
+                _themeController.OnThemeApplied -= HandleThemeApplied;
+                _themeController.OnThemeApplied += HandleThemeApplied;
+            }
             RefreshSaveSlots();
+            AplicarTemaScrollYTarjetas();
+        }
+
+        private void OnDisable()
+        {
+            if (_themeController != null)
+            {
+                _themeController.OnThemeApplied -= HandleThemeApplied;
+            }
+        }
+
+        private void HandleThemeApplied(MenuColorTheme theme, int index)
+        {
+            AplicarTemaScrollYTarjetas();
+        }
+
+        private void ResolverReferenciasVisuales()
+        {
+            if (_themeController == null)
+            {
+                _themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
+            }
+            if (_uiFont == null)
+            {
+                if (drawerHeaderText != null) _uiFont = drawerHeaderText.font;
+                else if (slotEntries != null && slotEntries.Length > 0 && slotEntries[0]?.studioNameText != null)
+                    _uiFont = slotEntries[0].studioNameText.font;
+                else
+                {
+                    TextMeshProUGUI tmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+                    if (tmp != null) _uiFont = tmp.font;
+                }
+            }
         }
 
         public void SetSlotSelectedCallback(Action<SaveSlotData> callback)
@@ -72,10 +140,13 @@ namespace GameStudioDeals.UI.MainMenu
 
         /// <summary>
         /// Queries SaveSystemManager for .json save files in Application.persistentDataPath
-        /// (sorted descending from top to bottom) and populates the vertical saved game cards.
+        /// (sorted descending from top to bottom) and populates the scrollable saved game list.
         /// </summary>
         public bool RefreshSaveSlots()
         {
+            ResolverReferenciasVisuales();
+            AsegurarContenedorScroll();
+
             _cachedSlots.Clear();
             List<SaveSlotData> loaded = SaveSystemManager.LoadAllSaveSlots();
             _cachedSlots.AddRange(loaded);
@@ -126,16 +197,18 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (visible)
             {
+                AsegurarContenedorScroll();
                 PopulateSlotRows();
+                if (_scrollRect != null)
+                {
+                    _scrollRect.verticalNormalizedPosition = 1f;
+                }
             }
         }
 
         private void WireSlotButtons()
         {
-            if (slotEntries == null)
-            {
-                return;
-            }
+            if (slotEntries == null) return;
 
             for (int i = 0; i < slotEntries.Length; i++)
             {
@@ -147,6 +220,229 @@ namespace GameStudioDeals.UI.MainMenu
                     entry.selectSlotButton.onClick.AddListener(() => OnSlotEntryClicked(slotIndex));
                 }
             }
+        }
+
+        // =====================================================================
+        // CONSTRUCCIÓN DE SCROLLRECT + RECTMASK2D + SCROLLBAR LATERAL
+        // =====================================================================
+
+        private void AsegurarContenedorScroll()
+        {
+            if (_scrollUIConstruida || saveSlotsDrawerRoot == null) return;
+
+            // Mantener la altura y posición exacta del marco padre (para respetar la animación de MainMenuController
+            // y jamás tocar el subtítulo superior), ampliando solo ligeramente el ancho para mayor legibilidad
+            RectTransform panelPadreRt = saveSlotsDrawerRoot.transform.parent as RectTransform;
+            if (panelPadreRt != null)
+            {
+                Vector2 sz = panelPadreRt.sizeDelta;
+                panelPadreRt.sizeDelta = new Vector2(Mathf.Max(sz.x, 760f), sz.y);
+            }
+
+            // Anclar saveSlotsDrawerRoot estrictamente entre la cabecera (top: 108px) y el botón Volver (bottom: 66px)
+            // para que ninguna tarjeta pueda tocar el botón inferior ni salirse del marco
+            RectTransform drawerRt = saveSlotsDrawerRoot.GetComponent<RectTransform>();
+            if (drawerRt != null)
+            {
+                drawerRt.anchorMin = Vector2.zero;
+                drawerRt.anchorMax = Vector2.one;
+                drawerRt.pivot = new Vector2(0.5f, 0.5f);
+                drawerRt.offsetMin = new Vector2(20f, 66f);
+                drawerRt.offsetMax = new Vector2(-20f, -108f);
+            }
+
+            // Desactivar el VerticalLayoutGroup antiguo en la raíz (era el causante del desbordamiento)
+            VerticalLayoutGroup oldVlg = saveSlotsDrawerRoot.GetComponent<VerticalLayoutGroup>();
+            if (oldVlg != null) oldVlg.enabled = false;
+
+            // Ocultar las filas estáticas legadas (mantenemos sus GameObjects intactos por compatibilidad de escena)
+            if (slotEntries != null)
+            {
+                for (int i = 0; i < slotEntries.Length; i++)
+                {
+                    if (slotEntries[i] != null && slotEntries[i].rowRoot != null)
+                    {
+                        slotEntries[i].rowRoot.SetActive(false);
+                    }
+                }
+            }
+
+            // Configurar ScrollRect en saveSlotsDrawerRoot
+            _scrollRect = saveSlotsDrawerRoot.GetComponent<ScrollRect>();
+            if (_scrollRect == null)
+            {
+                _scrollRect = saveSlotsDrawerRoot.AddComponent<ScrollRect>();
+            }
+            _scrollRect.horizontal = false;
+            _scrollRect.vertical = true;
+            _scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            _scrollRect.inertia = true;
+            _scrollRect.decelerationRate = 0.12f;
+            _scrollRect.scrollSensitivity = 36f;
+
+            // 1. Viewport con RectMask2D estricto (recorta todo dentro del marco) dejando margen derecho para el Scrollbar
+            GameObject vpObj = new GameObject("SavedGamesScrollViewport", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(RectMask2D));
+            vpObj.transform.SetParent(saveSlotsDrawerRoot.transform, false);
+            _viewportRect = vpObj.GetComponent<RectTransform>();
+            _viewportRect.anchorMin = Vector2.zero;
+            _viewportRect.anchorMax = Vector2.one;
+            _viewportRect.offsetMin = Vector2.zero;
+            _viewportRect.offsetMax = new Vector2(-18f, 0f); // 18px reservados para la barra lateral
+
+            UnityEngine.UI.Image vpImg = vpObj.GetComponent<UnityEngine.UI.Image>();
+            vpImg.color = new Color(0f, 0f, 0f, 0.001f); // Transparente pero captura la rueda del mouse en toda el área
+            vpImg.raycastTarget = true;
+
+            // 2. Content vertical autoajustable (ContentSizeFitter)
+            GameObject contentObj = new GameObject("SavedGamesScrollContent", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObj.transform.SetParent(vpObj.transform, false);
+            _contentRect = contentObj.GetComponent<RectTransform>();
+            _contentRect.anchorMin = new Vector2(0f, 1f);
+            _contentRect.anchorMax = new Vector2(1f, 1f);
+            _contentRect.pivot = new Vector2(0.5f, 1f);
+            _contentRect.anchoredPosition = Vector2.zero;
+            _contentRect.sizeDelta = new Vector2(0f, 0f);
+
+            VerticalLayoutGroup contentVlg = contentObj.GetComponent<VerticalLayoutGroup>();
+            contentVlg.padding = new RectOffset(2, 4, 2, 6);
+            contentVlg.spacing = 8f;
+            contentVlg.childAlignment = TextAnchor.UpperCenter;
+            contentVlg.childControlWidth = true;
+            contentVlg.childControlHeight = true;
+            contentVlg.childForceExpandWidth = true;
+            contentVlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = contentObj.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            // Mover emptySavesStateCard dentro del Content si existe
+            if (emptySavesStateCard != null)
+            {
+                emptySavesStateCard.transform.SetParent(_contentRect, false);
+            }
+
+            // 3. Scrollbar lateral derecha (estilizada y arrastrable)
+            GameObject sbObj = new GameObject("SavedGamesLateralScrollbar", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Scrollbar));
+            sbObj.transform.SetParent(saveSlotsDrawerRoot.transform, false);
+            RectTransform sbRt = sbObj.GetComponent<RectTransform>();
+            sbRt.anchorMin = new Vector2(1f, 0f);
+            sbRt.anchorMax = new Vector2(1f, 1f);
+            sbRt.pivot = new Vector2(1f, 0.5f);
+            sbRt.anchoredPosition = new Vector2(-2f, 0f);
+            sbRt.sizeDelta = new Vector2(10f, 0f);
+
+            _scrollbarTrackBg = sbObj.GetComponent<UnityEngine.UI.Image>();
+            _verticalScrollbar = sbObj.GetComponent<UnityEngine.UI.Scrollbar>();
+            _verticalScrollbar.direction = UnityEngine.UI.Scrollbar.Direction.BottomToTop;
+
+            GameObject slidingArea = new GameObject("SlidingArea", typeof(RectTransform));
+            slidingArea.transform.SetParent(sbObj.transform, false);
+            RectTransform saRt = slidingArea.GetComponent<RectTransform>();
+            saRt.anchorMin = Vector2.zero;
+            saRt.anchorMax = Vector2.one;
+            saRt.offsetMin = new Vector2(1f, 2f);
+            saRt.offsetMax = new Vector2(-1f, -2f);
+
+            GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            handleObj.transform.SetParent(slidingArea.transform, false);
+            RectTransform hRt = handleObj.GetComponent<RectTransform>();
+            hRt.anchorMin = Vector2.zero;
+            hRt.anchorMax = Vector2.one;
+            hRt.offsetMin = Vector2.zero;
+            hRt.offsetMax = Vector2.zero;
+            _scrollbarHandleImg = handleObj.GetComponent<UnityEngine.UI.Image>();
+
+            _verticalScrollbar.handleRect = hRt;
+            _verticalScrollbar.targetGraphic = _scrollbarHandleImg;
+
+            _scrollRect.viewport = _viewportRect;
+            _scrollRect.content = _contentRect;
+            _scrollRect.verticalScrollbar = _verticalScrollbar;
+            _scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            _scrollRect.verticalScrollbarSpacing = 6f;
+
+            _scrollUIConstruida = true;
+            AplicarTemaScrollYTarjetas();
+        }
+
+        private DynamicSlotRowUI CrearTarjetaPartidaDinamica(int index)
+        {
+            GameObject row = new GameObject($"PartidaGuardadaRow_{index + 1}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Outline), typeof(UnityEngine.UI.Button), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(_contentRect, false);
+
+            LayoutElement rLe = row.GetComponent<LayoutElement>();
+            rLe.minHeight = 76f;
+            rLe.preferredHeight = 76f;
+
+            UnityEngine.UI.Image bg = row.GetComponent<UnityEngine.UI.Image>();
+            UnityEngine.UI.Outline outline = row.GetComponent<UnityEngine.UI.Outline>();
+            outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+            UnityEngine.UI.Button btn = row.GetComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = bg;
+            int capturedIndex = index;
+            btn.onClick.AddListener(() => OnSlotEntryClicked(capturedIndex));
+
+            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 16, 0, 0);
+            hlg.spacing = 14f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            // Franja izquierda de acento
+            GameObject stripObj = new GameObject("FranjaAcento", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(LayoutElement));
+            stripObj.transform.SetParent(row.transform, false);
+            stripObj.GetComponent<LayoutElement>().preferredWidth = 5f;
+            UnityEngine.UI.Image stripImg = stripObj.GetComponent<UnityEngine.UI.Image>();
+            stripImg.raycastTarget = false;
+
+            // Columna izquierda: Nombre de Empresa + Propietario / Fecha
+            GameObject leftCol = new GameObject("ColumnaIzquierda", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            leftCol.transform.SetParent(row.transform, false);
+            leftCol.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            VerticalLayoutGroup lVlg = leftCol.GetComponent<VerticalLayoutGroup>();
+            lVlg.padding = new RectOffset(2, 4, 10, 10);
+            lVlg.spacing = 4f;
+            lVlg.childAlignment = TextAnchor.MiddleLeft;
+            lVlg.childControlWidth = true;
+            lVlg.childControlHeight = true;
+
+            TextMeshProUGUI studioTxt = CrearTexto(leftCol.transform, "StudioName", "Mi Estudio", 16.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            studioTxt.overflowMode = TextOverflowModes.Ellipsis;
+
+            TextMeshProUGUI ownerTxt = CrearTexto(leftCol.transform, "OwnerMeta", "Propietario: Fundador", 11.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            ownerTxt.overflowMode = TextOverflowModes.Ellipsis;
+
+            // Columna derecha: Dinero + Investigación / Fans
+            GameObject rightCol = new GameObject("ColumnaDerecha", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            rightCol.transform.SetParent(row.transform, false);
+            rightCol.GetComponent<LayoutElement>().preferredWidth = 250f;
+            VerticalLayoutGroup rVlg = rightCol.GetComponent<VerticalLayoutGroup>();
+            rVlg.padding = new RectOffset(4, 2, 10, 10);
+            rVlg.spacing = 4f;
+            rVlg.childAlignment = TextAnchor.MiddleRight;
+            rVlg.childControlWidth = true;
+            rVlg.childControlHeight = true;
+
+            TextMeshProUGUI moneyTxt = CrearTexto(rightCol.transform, "Money", "$100,000,000 USD", 15.5f, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
+            TextMeshProUGUI rpTxt = CrearTexto(rightCol.transform, "ResearchAndFans", "Investigación: 100 PTS", 11.5f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+
+            return new DynamicSlotRowUI
+            {
+                root = row,
+                button = btn,
+                bgImage = bg,
+                outline = outline,
+                leftAccentStrip = stripImg,
+                studioNameText = studioTxt,
+                ownerMetaText = ownerTxt,
+                moneyText = moneyTxt,
+                researchFansText = rpTxt
+            };
         }
 
         private void PopulateSlotRows()
@@ -163,60 +459,119 @@ namespace GameStudioDeals.UI.MainMenu
                 emptySavesStateCard.SetActive(!HasSaves);
             }
 
-            if (slotEntries == null)
+            if (!_scrollUIConstruida || _contentRect == null)
             {
                 return;
             }
 
-            for (int i = 0; i < slotEntries.Length; i++)
+            // Garantizar que existan suficientes tarjetas dinámicas para TODAS las partidas guardadas (sin límite de 5)
+            while (_dynamicRows.Count < _cachedSlots.Count)
             {
-                SaveSlotEntryBinding binding = slotEntries[i];
-                if (binding == null || binding.rowRoot == null)
-                {
-                    continue;
-                }
+                _dynamicRows.Add(CrearTarjetaPartidaDinamica(_dynamicRows.Count));
+            }
+
+            for (int i = 0; i < _dynamicRows.Count; i++)
+            {
+                DynamicSlotRowUI row = _dynamicRows[i];
+                if (row == null || row.root == null) continue;
 
                 if (i < _cachedSlots.Count)
                 {
                     SaveSlotData data = _cachedSlots[i];
-                    binding.rowRoot.SetActive(true);
+                    row.root.SetActive(true);
 
-                    // Left Top: Company Name (Nombre de la empresa)
-                    if (binding.studioNameText != null)
-                    {
-                        binding.studioNameText.text = string.IsNullOrWhiteSpace(data.studioName)
-                            ? "Mi Empresa"
-                            : data.studioName;
-                    }
+                    string empresa = string.IsNullOrWhiteSpace(data.studioName) ? "Mi Empresa" : data.studioName;
+                    string owner = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
+                    int ano = data.currentYear >= 2000 ? data.currentYear : 2000;
+                    int mes = Mathf.Clamp(data.currentMonth, 1, 12);
+                    string fechaGuardado = !string.IsNullOrWhiteSpace(data.lastSavedTimestamp) ? $"  •  {data.lastSavedTimestamp}" : "";
 
-                    // Left Bottom: Owner Name (Nombre del propietario / dueño)
-                    TextMeshProUGUI ownerLabel = binding.ownerNameText != null ? binding.ownerNameText : binding.yearAndDealText;
-                    if (ownerLabel != null)
-                    {
-                        string owner = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
-                        ownerLabel.text = $"Propietario: {owner}";
-                    }
+                    row.studioNameText.text = empresa;
+                    row.ownerMetaText.text = $"Propietario: {owner}  •  {mes:00}/{ano}{fechaGuardado}";
+                    row.moneyText.text = FormatCurrency(data.money);
 
-                    // Right Top: Current Money (Dinero al momento)
-                    if (binding.moneyText != null)
-                    {
-                        long moneyVal = data.money;
-                        binding.moneyText.text = FormatCurrency(moneyVal);
-                    }
-
-                    // Right Bottom: Current Research Points (Puntos de investigación hasta el momento)
-                    TextMeshProUGUI researchLabel = binding.researchPointsText != null ? binding.researchPointsText : binding.fansText;
-                    if (researchLabel != null)
-                    {
-                        int rpVal = Mathf.Max(0, data.researchPoints);
-                        researchLabel.text = $"Investigación: {rpVal:N0} PTS";
-                    }
+                    long fansVal = data.fansTotalesEstudio > 0L ? data.fansTotalesEstudio : data.fans;
+                    int rpVal = Mathf.Max(0, data.researchPoints);
+                    row.researchFansText.text = fansVal > 0L
+                        ? $"Investigación: {rpVal:N0} PTS  •  Fans: {FormatCompactNumber(fansVal)}"
+                        : $"Investigación: {rpVal:N0} PTS";
                 }
                 else
                 {
-                    binding.rowRoot.SetActive(false);
+                    row.root.SetActive(false);
                 }
             }
+
+            AplicarTemaScrollYTarjetas();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_contentRect);
+            if (_scrollRect != null)
+            {
+                _scrollRect.verticalNormalizedPosition = 1f;
+            }
+        }
+
+        private void AplicarTemaScrollYTarjetas()
+        {
+            if (!_scrollUIConstruida) return;
+
+            MenuColorTheme theme = _themeController != null ? _themeController.ActiveTheme : null;
+            GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
+
+            if (_scrollbarTrackBg != null)
+            {
+                Color track = p.cardLockedBg;
+                track.a = 0.65f;
+                _scrollbarTrackBg.color = track;
+            }
+
+            if (_scrollbarHandleImg != null && _verticalScrollbar != null)
+            {
+                _scrollbarHandleImg.color = Color.white;
+                ColorBlock scb = _verticalScrollbar.colors;
+                scb.normalColor = p.topAccentStripColor;
+                scb.highlightedColor = p.footerNextBtnHover;
+                scb.pressedColor = p.footerNextBtnPressed;
+                scb.selectedColor = p.topAccentStripColor;
+                scb.colorMultiplier = 1f;
+                _verticalScrollbar.colors = scb;
+            }
+
+            for (int i = 0; i < _dynamicRows.Count; i++)
+            {
+                DynamicSlotRowUI row = _dynamicRows[i];
+                if (row == null) continue;
+
+                row.bgImage.color = Color.white;
+                ColorBlock cb = row.button.colors;
+                cb.normalColor = p.cardUnlockedBg;
+                cb.highlightedColor = p.cardUnlockedHoverBg;
+                cb.pressedColor = p.cardUnlockedPressedBg;
+                cb.selectedColor = p.cardUnlockedHoverBg;
+                cb.colorMultiplier = 1f;
+                cb.fadeDuration = 0.08f;
+                row.button.colors = cb;
+
+                row.outline.effectColor = p.headerDividerColor;
+                row.leftAccentStrip.color = p.topAccentStripColor;
+                row.studioNameText.color = p.cardUnlockedTitleText;
+                row.ownerMetaText.color = p.cardUnlockedDescText;
+                row.moneyText.color = p.topAccentStripColor;
+                row.researchFansText.color = p.cardUnlockedDescText;
+            }
+        }
+
+        private TextMeshProUGUI CrearTexto(Transform parent, string nombre, string texto, float size, FontStyles style, TextAlignmentOptions align)
+        {
+            GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            if (_uiFont != null) tmp.font = _uiFont;
+            tmp.text = texto;
+            tmp.fontSize = size;
+            tmp.fontStyle = style;
+            tmp.alignment = align;
+            tmp.raycastTarget = false;
+            return tmp;
         }
 
         private void OnSlotEntryClicked(int index)
