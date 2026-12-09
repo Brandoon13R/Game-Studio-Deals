@@ -135,6 +135,7 @@ namespace GameStudioDeals.UI.Gameplay
         private Image _bgBtnAceptarDetalle;
         private TextMeshProUGUI _txtBtnAceptarDetalle;
         private int _indiceOfertaDetalle = -1;
+        private bool _detalleEsFirmada;
         private bool _modalDetalleAbierto;
 
         private PestanaExclusividad _pestanaActiva = PestanaExclusividad.Ofrecidas;
@@ -283,35 +284,49 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
-        private void AbrirModalDetalleOferta(int indiceOferta)
+        private void AbrirModalDetalleOferta(int indiceOferta, bool esFirmada = false)
         {
             ResolverReferencias();
             if (!_uiConstruida || logicaExclusividad == null) return;
 
-            IReadOnlyList<Empresas> ofertas = logicaExclusividad.ExclusividadDisponibles;
-            if (indiceOferta < 0 || indiceOferta >= ofertas.Count) return;
+            IReadOnlyList<Empresas> lista = esFirmada
+                ? logicaExclusividad.ExclusividadFirmadas
+                : logicaExclusividad.ExclusividadDisponibles;
+            if (indiceOferta < 0 || indiceOferta >= lista.Count) return;
 
-            Empresas oferta = ofertas[indiceOferta];
-            if (oferta == null) return;
+            Empresas contrato = lista[indiceOferta];
+            if (contrato == null) return;
 
             _indiceOfertaDetalle = indiceOferta;
+            _detalleEsFirmada = esFirmada;
             _modalDetalleAbierto = true;
 
-            int bonoExpoPct = Mathf.RoundToInt(oferta.bonoExposicionMarketingPorcentaje * 100f);
-            _detalleEtiquetaText.text = oferta.esProximaConsolaDevKit
-                ? "EXCLUSIVIDAD DE LANZAMIENTO  •  DEVKIT PRÓXIMA GENERACIÓN"
-                : $"PROPUESTA DE EXCLUSIVIDAD  •  +{bonoExpoPct}% EXPOSICIÓN GRATUITA";
+            int bonoExpoPct = Mathf.RoundToInt(contrato.bonoExposicionMarketingPorcentaje * 100f);
+            if (esFirmada)
+            {
+                _detalleEtiquetaText.text = contrato.esProximaConsolaDevKit
+                    ? "CONTRATO ACTIVO  •  DEVKIT PRÓXIMA GENERACIÓN"
+                    : $"CONTRATO ACTIVO  •  +{bonoExpoPct}% EXPOSICIÓN GRATUITA";
+            }
+            else
+            {
+                _detalleEtiquetaText.text = contrato.esProximaConsolaDevKit
+                    ? "EXCLUSIVIDAD DE LANZAMIENTO  •  DEVKIT PRÓXIMA GENERACIÓN"
+                    : $"PROPUESTA DE EXCLUSIVIDAD  •  +{bonoExpoPct}% EXPOSICIÓN GRATUITA";
+            }
 
-            _detalleEmpresaText.text = oferta.nombreEmpresa;
-            string consolaNom = !string.IsNullOrWhiteSpace(oferta.nombreConsolaObjetivo)
-                ? oferta.nombreConsolaObjetivo
-                : oferta.nombreEmpresa;
-            _detalleConsolaText.text = $"Consola exclusiva: <b>{consolaNom}</b>  •  Plazo: {oferta.ObtenerTextoDuracion()}";
+            _detalleEmpresaText.text = contrato.nombreEmpresa;
+            string consolaNom = !string.IsNullOrWhiteSpace(contrato.nombreConsolaObjetivo)
+                ? contrato.nombreConsolaObjetivo
+                : contrato.nombreEmpresa;
+            _detalleConsolaText.text = $"Consola exclusiva: <b>{consolaNom}</b>  •  Plazo: {contrato.ObtenerTextoDuracion()}";
 
-            _detallePagoText.text = $"<size=11>PAGO EN USD</size>\n<b>${oferta.pagoExclusividadUSD:N0} USD</b>";
-            _detallePuntosText.text = $"<size=11>PUNTOS DE INVESTIGACIÓN</size>\n<b>+{oferta.pntInvestigacion} PTS</b>";
+            string tituloPago = esFirmada ? "PAGO RECIBIDO" : "PAGO EN USD";
+            _detallePagoText.text = $"<size=11>{tituloPago}</size>\n<b>${contrato.pagoExclusividadUSD:N0} USD</b>";
+            _detallePuntosText.text = $"<size=11>PUNTOS DE INVESTIGACIÓN</size>\n<b>+{contrato.pntInvestigacion} PTS</b>";
 
-            _detalleIndicacionesText.text = oferta.ConstruirTextoIndicacionesDetalladas();
+            _detalleIndicacionesText.text = contrato.ConstruirTextoIndicacionesDetalladas();
+            _txtBtnAceptarDetalle.text = esFirmada ? "CANCELAR EXCLUSIVIDAD" : "ACEPTAR EXCLUSIVIDAD";
 
             _modalDetalleRoot.SetActive(true);
             _modalDetalleRoot.transform.SetAsLastSibling();
@@ -329,6 +344,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             _modalDetalleAbierto = false;
             _indiceOfertaDetalle = -1;
+            _detalleEsFirmada = false;
             if (_modalDetalleRoot != null)
             {
                 _modalDetalleRoot.SetActive(false);
@@ -339,8 +355,16 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (_indiceOfertaDetalle < 0) return;
             int idx = _indiceOfertaDetalle;
+            bool esFirmada = _detalleEsFirmada;
             CerrarModalDetalleOferta();
-            OnAceptarOfertaClicked(idx);
+            if (esFirmada)
+            {
+                OnCancelarContratoClicked(idx);
+            }
+            else
+            {
+                OnAceptarOfertaClicked(idx);
+            }
         }
 
         public void SeleccionarPestanaOfrecidas() => CambiarPestana(PestanaExclusividad.Ofrecidas);
@@ -865,22 +889,17 @@ namespace GameStudioDeals.UI.Gameplay
         private TarjetaExclusividadUI CrearTarjetaExclusividad(Transform parent, int indice, bool esOferta)
         {
             string prefijo = esOferta ? "OfertaCard" : "FirmadaCard";
-            GameObject card = esOferta
-                ? new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image), typeof(Button))
-                : new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image));
+            GameObject card = new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image), typeof(Button));
             card.transform.SetParent(parent, false);
 
             Image bg = card.GetComponent<Image>();
             ConfigurarSpriteRedondeado(bg);
 
-            Button botonTarjeta = null;
             int idxCapturado = indice;
-            if (esOferta)
-            {
-                botonTarjeta = card.GetComponent<Button>();
-                botonTarjeta.targetGraphic = bg;
-                botonTarjeta.onClick.AddListener(() => AbrirModalDetalleOferta(idxCapturado));
-            }
+            bool esFirmadaCapturada = !esOferta;
+            Button botonTarjeta = card.GetComponent<Button>();
+            botonTarjeta.targetGraphic = bg;
+            botonTarjeta.onClick.AddListener(() => AbrirModalDetalleOferta(idxCapturado, esFirmadaCapturada));
 
             GameObject strip = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
             strip.transform.SetParent(card.transform, false);
@@ -968,29 +987,13 @@ namespace GameStudioDeals.UI.Gameplay
             spacer.transform.SetParent(inner.transform, false);
             spacer.GetComponent<LayoutElement>().flexibleHeight = 1f;
 
-            TextMeshProUGUI pieSeleccion = null;
-            Button btnAccion = null;
-            Image btnBg = null;
-            TextMeshProUGUI btnTxt = null;
-
-            if (esOferta)
-            {
-                // En OFRECIDAS no hay botón de aceptar en la tarjeta: al seleccionarla se abre el modal de detalle
-                pieSeleccion = CrearTexto(inner.transform, "PieSeleccion", "Seleccionar para ver indicaciones y requisitos  ›", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
-                LayoutElement pieLe = pieSeleccion.gameObject.AddComponent<LayoutElement>();
-                pieLe.preferredHeight = 26f;
-                pieLe.minHeight = 26f;
-            }
-            else
-            {
-                // En FIRMADAS se mantiene el botón de CANCELAR EXCLUSIVIDAD
-                CrearBoton(inner.transform, "BtnCancelar", "CANCELAR EXCLUSIVIDAD", 12.5f, FontStyles.Bold,
-                    out btnAccion, out btnBg, out btnTxt);
-                LayoutElement btnLe = btnAccion.gameObject.AddComponent<LayoutElement>();
-                btnLe.preferredHeight = 34f;
-                btnLe.minHeight = 34f;
-                btnAccion.onClick.AddListener(() => OnCancelarContratoClicked(idxCapturado));
-            }
+            string textoPie = esOferta
+                ? "Seleccionar para ver indicaciones y requisitos  ›"
+                : "Seleccionar para ver especificaciones y gestionar  ›";
+            TextMeshProUGUI pieSeleccion = CrearTexto(inner.transform, "PieSeleccion", textoPie, 11.5f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+            LayoutElement pieLe = pieSeleccion.gameObject.AddComponent<LayoutElement>();
+            pieLe.preferredHeight = 26f;
+            pieLe.minHeight = 26f;
 
             return new TarjetaExclusividadUI
             {
@@ -1006,9 +1009,9 @@ namespace GameStudioDeals.UI.Gameplay
                 puntosBg = puntosBg,
                 puntosText = puntosTxt,
                 textoPieSeleccion = pieSeleccion,
-                botonAccion = btnAccion,
-                botonAccionBg = btnBg,
-                botonAccionText = btnTxt
+                botonAccion = null,
+                botonAccionBg = null,
+                botonAccionText = null
             };
         }
 
@@ -1243,9 +1246,13 @@ namespace GameStudioDeals.UI.Gameplay
             IReadOnlyList<Empresas> ofrecidas = logicaExclusividad.ExclusividadDisponibles;
             IReadOnlyList<Empresas> firmadas = logicaExclusividad.ExclusividadFirmadas;
 
-            if (_modalDetalleAbierto && (_indiceOfertaDetalle < 0 || _indiceOfertaDetalle >= ofrecidas.Count))
+            if (_modalDetalleAbierto)
             {
-                CerrarModalDetalleOferta();
+                int totalListaDetalle = _detalleEsFirmada ? firmadas.Count : ofrecidas.Count;
+                if (_indiceOfertaDetalle < 0 || _indiceOfertaDetalle >= totalListaDetalle)
+                {
+                    CerrarModalDetalleOferta();
+                }
             }
             int confianzaPct = Mathf.RoundToInt(logicaExclusividad.FactorConfianza * 100f);
             int conflictos = logicaExclusividad.ConflictosAcumulados;
@@ -1472,8 +1479,21 @@ namespace GameStudioDeals.UI.Gameplay
                 EstiloBoton(_btnCerrarDetalleX, _bgBtnCerrarDetalleX, _txtBtnCerrarDetalleX,
                     p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
 
-                EstiloBoton(_btnAceptarDetalle, _bgBtnAceptarDetalle, _txtBtnAceptarDetalle,
-                    p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+                if (_detalleEsFirmada)
+                {
+                    Color dangerBg = p.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
+                    Color dangerHover = p.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
+                    Color dangerPressed = p.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
+                    Color dangerText = new Color32(252, 248, 248, 255);
+
+                    EstiloBoton(_btnAceptarDetalle, _bgBtnAceptarDetalle, _txtBtnAceptarDetalle,
+                        dangerBg, dangerHover, dangerPressed, dangerText);
+                }
+                else
+                {
+                    EstiloBoton(_btnAceptarDetalle, _bgBtnAceptarDetalle, _txtBtnAceptarDetalle,
+                        p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+                }
             }
         }
 
@@ -1492,40 +1512,26 @@ namespace GameStudioDeals.UI.Gameplay
             card.puntosBg.color = p.cardUnlockedBadgeBg;
             card.puntosText.color = p.cardUnlockedTitleText;
 
-            if (esOferta)
+            if (card.botonTarjeta != null)
             {
-                if (card.botonTarjeta != null)
-                {
-                    card.fondo.color = Color.white;
-                    ColorBlock cb = card.botonTarjeta.colors;
-                    cb.normalColor = p.cardUnlockedBg;
-                    cb.highlightedColor = p.cardUnlockedHoverBg;
-                    cb.pressedColor = p.cardUnlockedPressedBg;
-                    cb.selectedColor = p.cardUnlockedBg;
-                    cb.colorMultiplier = 1f;
-                    cb.fadeDuration = 0.08f;
-                    card.botonTarjeta.colors = cb;
-                }
-                else
-                {
-                    card.fondo.color = p.cardUnlockedBg;
-                }
-
-                if (card.textoPieSeleccion != null)
-                {
-                    card.textoPieSeleccion.color = p.topAccentStripColor;
-                }
+                card.fondo.color = Color.white;
+                ColorBlock cb = card.botonTarjeta.colors;
+                cb.normalColor = p.cardUnlockedBg;
+                cb.highlightedColor = p.cardUnlockedHoverBg;
+                cb.pressedColor = p.cardUnlockedPressedBg;
+                cb.selectedColor = p.cardUnlockedBg;
+                cb.colorMultiplier = 1f;
+                cb.fadeDuration = 0.08f;
+                card.botonTarjeta.colors = cb;
             }
             else
             {
                 card.fondo.color = p.cardUnlockedBg;
-                Color dangerBg = p.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
-                Color dangerHover = p.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
-                Color dangerPressed = p.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
-                Color dangerText = new Color32(252, 248, 248, 255);
+            }
 
-                EstiloBoton(card.botonAccion, card.botonAccionBg, card.botonAccionText,
-                    dangerBg, dangerHover, dangerPressed, dangerText);
+            if (card.textoPieSeleccion != null)
+            {
+                card.textoPieSeleccion.color = p.topAccentStripColor;
             }
         }
 
