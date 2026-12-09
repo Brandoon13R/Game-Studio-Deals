@@ -123,6 +123,12 @@ namespace GameStudioDeals.UI.MainMenu
                 gestorGoty.ReiniciarParaNuevaPartida();
             }
 
+            VentasMensualesJuego gestorVentas = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+            if (gestorVentas != null)
+            {
+                gestorVentas.ReiniciarParaNuevaPartida();
+            }
+
             JuegosEmpresas gestorJuegosEmp = FindAnyObjectByType<JuegosEmpresas>(FindObjectsInactive.Include);
             if (gestorJuegosEmp != null)
             {
@@ -318,6 +324,31 @@ namespace GameStudioDeals.UI.MainMenu
             }
             interfazAnunciosCarga.ReiniciarYCerrar();
             anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(day, month, year));
+
+            // Restaurar ciclos activos de ventas mensuales (6 meses) y panel de gráfica en esquina superior derecha
+            VentasMensualesJuego ventasCargadas = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+            if (ventasCargadas == null)
+            {
+                ventasCargadas = hostAnunciosCarga.AddComponent<VentasMensualesJuego>();
+            }
+            DatosPersistenciaVentasMensuales datosVentas = null;
+            if (!string.IsNullOrWhiteSpace(slot.datosVentasMensualesJson))
+            {
+                try
+                {
+                    datosVentas = JsonUtility.FromJson<DatosPersistenciaVentasMensuales>(slot.datosVentasMensualesJson);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[StudioHUDController] No se pudo restaurar ventas mensuales activas: {ex.Message}");
+                }
+            }
+            ventasCargadas.ImportarDatos(datosVentas);
+            InterfazGraficaVentas interfazGraficaCargada = FindAnyObjectByType<InterfazGraficaVentas>(FindObjectsInactive.Include);
+            if (interfazGraficaCargada != null)
+            {
+                interfazGraficaCargada.ActualizarVisibilidadYDatos();
+            }
         }
 
         public void RefreshTopBarMetrics()
@@ -571,6 +602,18 @@ namespace GameStudioDeals.UI.MainMenu
             if (panelDesarrollo != null)
             {
                 panelDesarrollo.ActualizarVisibilidadYDatos();
+            }
+
+            VentasMensualesJuego gestorVentasActivas = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+            if (gestorVentasActivas != null)
+            {
+                gestorVentasActivas.ReiniciarParaNuevaPartida();
+            }
+
+            InterfazGraficaVentas panelGraficaVentas = FindAnyObjectByType<InterfazGraficaVentas>(FindObjectsInactive.Include);
+            if (panelGraficaVentas != null)
+            {
+                panelGraficaVentas.OcultarPanel();
             }
 
             InterfazMenuProyectos menuProyectos = FindAnyObjectByType<InterfazMenuProyectos>(FindObjectsInactive.Include);

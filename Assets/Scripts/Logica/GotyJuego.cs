@@ -753,31 +753,66 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
-            if (studioHudController != null)
+            if (studioHudController != null && resultado.recompensasJugador.bonoFansEstudio > 0L)
             {
-                if (resultado.recompensasJugador.bonoFansEstudio > 0L)
-                {
-                    studioHudController.SumarFansEstudio(resultado.recompensasJugador.bonoFansEstudio);
-                }
-                if (resultado.recompensasJugador.ingresosRepunteUSD > 0f)
-                {
-                    studioHudController.SumarDinero((long)Math.Round(resultado.recompensasJugador.ingresosRepunteUSD));
-                }
+                studioHudController.SumarFansEstudio(resultado.recompensasJugador.bonoFansEstudio);
             }
 
-            // Actualizar ventas acumuladas del proyecto mejor posicionado del jugador (si aplica impulso de ventas)
-            if (resultado.nominadosTop5 != null &&
-                (resultado.recompensasJugador.copiasRepunteVentas > 0L || resultado.recompensasJugador.ingresosRepunteUSD > 0f))
+            // Buscar el proyecto mejor posicionado del jugador en el Top 5
+            CandidatoGoty mejorJugador = null;
+            if (resultado.nominadosTop5 != null)
             {
                 for (int i = 0; i < resultado.nominadosTop5.Count; i++)
                 {
                     CandidatoGoty c = resultado.nominadosTop5[i];
-                    if (c != null && c.esDelJugador && c.proyectoJugador != null)
+                    if (c != null && c.esDelJugador)
                     {
-                        c.proyectoJugador.unidadesVendidas += resultado.recompensasJugador.copiasRepunteVentas;
-                        c.proyectoJugador.ingresosAcumuladosUSD += resultado.recompensasJugador.ingresosRepunteUSD;
+                        mejorJugador = c;
                         break;
                     }
+                }
+            }
+
+            // Hook de impulso GOTY: si el juego sigue en su ciclo activo de 6 meses, aplica impulso directo a la curva
+            bool impulsoAplicadoEnCicloActivo = false;
+            if (mejorJugador != null && resultado.recompensasJugador.mejorPosicionJugador >= 1 && resultado.recompensasJugador.mejorPosicionJugador <= 3)
+            {
+                VentasMensualesJuego gestorVentas = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+                if (gestorVentas != null)
+                {
+                    string claveJuego = mejorJugador.proyectoJugador != null && !string.IsNullOrWhiteSpace(mejorJugador.proyectoJugador.idProyecto)
+                        ? mejorJugador.proyectoJugador.idProyecto
+                        : mejorJugador.nombreJuego;
+
+                    float multImpulsoGoty = resultado.recompensasJugador.mejorPosicionJugador switch
+                    {
+                        1 => 0.50f, // 1.º GOTY: fuerte impulso "Edición GOTY"
+                        2 => 0.28f, // 2.º Plata: impulso moderado
+                        3 => 0.15f, // 3.º Bronce: impulso leve
+                        _ => 0f
+                    };
+
+                    if (multImpulsoGoty > 0f)
+                    {
+                        impulsoAplicadoEnCicloActivo = gestorVentas.AplicarImpulsoVentas(claveJuego, multImpulsoGoty);
+                    }
+                }
+            }
+
+            // Si el ciclo de 6 meses ya terminó, aplicar el repunte directo (descontando 30% comisión)
+            if (!impulsoAplicadoEnCicloActivo &&
+                (resultado.recompensasJugador.copiasRepunteVentas > 0L || resultado.recompensasJugador.ingresosRepunteUSD > 0f))
+            {
+                long netoGoty = (long)Math.Round(resultado.recompensasJugador.ingresosRepunteUSD * VentasMensualesJuego.FactorIngresoNeto);
+                if (studioHudController != null && netoGoty > 0L)
+                {
+                    studioHudController.SumarDinero(netoGoty);
+                }
+
+                if (mejorJugador != null && mejorJugador.proyectoJugador != null)
+                {
+                    mejorJugador.proyectoJugador.unidadesVendidas += resultado.recompensasJugador.copiasRepunteVentas;
+                    mejorJugador.proyectoJugador.ingresosAcumuladosUSD += netoGoty;
                 }
             }
 

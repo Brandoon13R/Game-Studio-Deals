@@ -182,6 +182,14 @@ namespace GameStudioDeals.UI.Gameplay
                 GameObject hostDesarrollo = vjExistente != null ? vjExistente.gameObject : gameObject;
                 hostDesarrollo.AddComponent<DesarrolloJuegoManager>();
             }
+            if (FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<VentasMensualesJuego>();
+            }
+            if (FindAnyObjectByType<InterfazGraficaVentas>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<InterfazGraficaVentas>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

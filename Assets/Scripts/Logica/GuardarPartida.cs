@@ -951,6 +951,11 @@ namespace GameStudioDeals.UI.Gameplay
                 ? JsonUtility.ToJson(gestorAnuncios.ExportarDatos())
                 : "";
 
+            VentasMensualesJuego ventasMensuales = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+            string ventasMensualesJson = ventasMensuales != null
+                ? JsonUtility.ToJson(ventasMensuales.ExportarDatos())
+                : "";
+
             EmpresaJugador empresaJugador = FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include);
             if (empresaJugador == null)
             {
@@ -995,7 +1000,8 @@ namespace GameStudioDeals.UI.Gameplay
                 datosResenasJson = resenasJson,
                 datosGotyJson = gotyJson,
                 datosAnunciosJson = anunciosJson,
-                datosEmpresaJugadorJson = empresaJugadorJson
+                datosEmpresaJugadorJson = empresaJugadorJson,
+                datosVentasMensualesJson = ventasMensualesJson
             };
         }
 

@@ -615,15 +615,21 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
 
             proyectoLanzado.calificacionFinal = informe.notaFinal;
-            proyectoLanzado.unidadesVendidas = informe.copiasVendidasEstimadas;
-            proyectoLanzado.ingresosAcumuladosUSD = informe.ingresosEstimadosUSD;
 
-            if (studioHudController != null && informe.ingresosEstimadosUSD > 0f)
+            FechaCalendario fechaActual = timeControlManager != null
+                ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+                : (logicaVideoJuegos != null ? logicaVideoJuegos.FechaActualJuego : new FechaCalendario(1, 1, 2000));
+
+            // 1. Registrar el juego en el ciclo de Ventas Mensuales (6 meses, -30% comisión).
+            //    NO deposita todo el dinero de golpe: liquida el Mes 1 ahora y los Meses 2..6 al avanzar el calendario.
+            VentasMensualesJuego ventasMensuales = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+            if (ventasMensuales == null)
             {
-                studioHudController.SumarDinero((long)Math.Round(informe.ingresosEstimadosUSD));
+                ventasMensuales = gameObject.AddComponent<VentasMensualesJuego>();
             }
+            ventasMensuales.RegistrarJuegoLanzado(proyectoLanzado, informe, fechaActual);
 
-            // 1. Conversión de ventas a Fans Permanentes del Estudio
+            // 2. Conversión de ventas proyectadas a Fans Permanentes del Estudio
             if (logicaVideoJuegos != null)
             {
                 logicaVideoJuegos.RegistrarResultadoVentasEnFansEstudio(
@@ -640,7 +646,7 @@ namespace GameStudioDeals.UI.Gameplay
                     proyectoLanzado.tipoProyecto);
             }
 
-            // 2. Validación del contrato de exclusividad activo (si existe)
+            // 3. Validación del contrato de exclusividad activo (si existe)
             if (exclusividadManager != null)
             {
                 Empresas contratoActivo = exclusividadManager.ObtenerContratoActivoEnCartera();

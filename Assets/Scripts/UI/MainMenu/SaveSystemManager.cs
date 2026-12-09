@@ -28,6 +28,7 @@ namespace GameStudioDeals.UI.MainMenu
         public string datosGotyJson = "";
         public string datosAnunciosJson = "";
         public string datosEmpresaJugadorJson = "";
+        public string datosVentasMensualesJson = "";
     }
 
     /// <summary>

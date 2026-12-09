@@ -314,8 +314,9 @@ namespace GameStudioDeals.UI.Gameplay
             _notaFinalNumeroText.text = inf.notaFinal.ToString();
             _notaFinalNumeroText.color = Color.white;
             _notaFinalCategoriaText.text = $"{SistemaFansEstudio.FormatearCategoria(inf.categoriaRecepcion).ToUpperInvariant()}  •  NOTA FINAL";
+            long ingresosNetosProy = (long)Math.Round(inf.ingresosEstimadosUSD * VentasMensualesJuego.FactorIngresoNeto);
             _resumenVentasText.text =
-                $"Ventas iniciales proyectadas: ~{SistemaHype.FormatearFansCorto(inf.copiasVendidasEstimadas)} copias  •  Ingresos est.: +${inf.ingresosEstimadosUSD:N0} USD";
+                $"Proyección 6 meses: ~{SistemaHype.FormatearFansCorto(inf.copiasVendidasEstimadas)} copias  •  Neto est. (−30%): +${ingresosNetosProy:N0} USD";
 
             // Avisos especiales
             bool hayAvisos = inf.etiquetasAvisoEspeciales != null && inf.etiquetasAvisoEspeciales.Count > 0;
