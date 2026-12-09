@@ -814,6 +814,18 @@ namespace GameStudioDeals.UI.Gameplay
                 SistemaHype.BonoExposicionExclusividadMin,
                 SistemaHype.BonoExposicionExclusividadMax) * 100f) / 100f;
 
+            int anoActualOferta = ObtenerAnoActualJuego();
+            if (consolaObjetivo != null && esProximaDevKit && consolaObjetivo.fechaLanzamiento.ano > anoActualOferta)
+            {
+                // En DevKit de próxima consola, aún limitamos audio a tecnologías activas hasta el año actual del jugador
+            }
+
+            // Selección de Dimensión / Estilo Visual (2D, 2.5D, 3D) acorde al perfil de la compañía
+            TipoDimension dimElegida = ElegirDimensionParaOferta(perfil, esProximaDevKit);
+            // Selección de Tecnología de Audio entre las ACTIVAS hasta el año actual (pueden variar entre ofertas)
+            TecnologiaAudio audioElegido = ElegirTecnologiaAudioActiva(anoActualOferta);
+            string notaExtra = ElegirNotaIndicacionExtra(perfil, consolaObjetivo, esProximaDevKit);
+
             Empresas nuevaOferta = new Empresas(perfil.nombreEmpresa, puntosFinales, dineroFinal, duracion)
             {
                 idConsolaObjetivo = consolaObjetivo != null ? consolaObjetivo.idConsola : "",
@@ -826,22 +838,27 @@ namespace GameStudioDeals.UI.Gameplay
                 notaMetaBono = CalcularNotaMetaBono(perfil.umbralMinimoNota),
                 incluyeMarketingGratis = true,
                 exigeGraficosAltosO60FPS = perfil.exigeGraficosAltosO60FPS,
+                requiereDimensionEspecifica = true,
+                dimensionRequerida = dimElegida,
+                requiereTecnologiaAudioEspecifica = true,
+                tecnologiaAudioRequerida = audioElegido,
+                detalleIndicacionesExtra = notaExtra,
                 estado = EstadoContratoExclusividad.OfertaPendiente,
                 nombreJuegoVinculado = ""
             };
 
-            // 60% de probabilidad de encargo específico (o 80% en DevKit de lanzamiento, donde piden el juego que quieren)
-            float probEncargo = esProximaDevKit ? 0.80f : ProbabilidadEncargoEspecifico;
-            if (UnityEngine.Random.value < probEncargo)
+            // Encargo creativo: en DevKit o 80% de ofertas piden género y temática; en el resto al menos uno para dar variedad
+            float probEncargoCompleto = esProximaDevKit ? 1.0f : 0.80f;
+            bool pideGenero = UnityEngine.Random.value < probEncargoCompleto || UnityEngine.Random.value < 0.65f;
+            bool pideTematica = UnityEngine.Random.value < probEncargoCompleto || !pideGenero;
+
+            if (pideGenero && perfil.generosPreferidos != null && perfil.generosPreferidos.Count > 0)
             {
-                if (perfil.generosPreferidos != null && perfil.generosPreferidos.Count > 0)
-                {
-                    nuevaOferta.idGeneroRequerido = perfil.generosPreferidos[UnityEngine.Random.Range(0, perfil.generosPreferidos.Count)];
-                }
-                if (perfil.tematicasPreferidas != null && perfil.tematicasPreferidas.Count > 0)
-                {
-                    nuevaOferta.idTematicaRequerida = perfil.tematicasPreferidas[UnityEngine.Random.Range(0, perfil.tematicasPreferidas.Count)];
-                }
+                nuevaOferta.idGeneroRequerido = perfil.generosPreferidos[UnityEngine.Random.Range(0, perfil.generosPreferidos.Count)];
+            }
+            if (pideTematica && perfil.tematicasPreferidas != null && perfil.tematicasPreferidas.Count > 0)
+            {
+                nuevaOferta.idTematicaRequerida = perfil.tematicasPreferidas[UnityEngine.Random.Range(0, perfil.tematicasPreferidas.Count)];
             }
 
             float factorBono = UnityEngine.Random.Range(0.30f, 0.50f);
@@ -849,6 +866,72 @@ namespace GameStudioDeals.UI.Gameplay
             nuevaOferta.bonoExitoPTS = UnityEngine.Random.Range(10, 31);
 
             return nuevaOferta;
+        }
+
+        private static TipoDimension ElegirDimensionParaOferta(PerfilEmpresaExclusividad perfil, bool esProximaDevKit)
+        {
+            float r = UnityEngine.Random.value;
+            if (perfil != null && (perfil.exigeGraficosAltosO60FPS || esProximaDevKit))
+            {
+                // Consolas de alto rendimiento o estrenos de nueva generación priorizan 3D y ocasionalmente 2.5D
+                if (r < 0.72f) return TipoDimension.Dimension3D;
+                if (r < 0.92f) return TipoDimension.Dimension2_5D;
+                return TipoDimension.Dimension2D;
+            }
+
+            // Compañías variadas (familiares, portátiles, arcade) pueden pedir 2D, 2.5D o 3D
+            if (r < 0.30f) return TipoDimension.Dimension2D;
+            if (r < 0.58f) return TipoDimension.Dimension2_5D;
+            return TipoDimension.Dimension3D;
+        }
+
+        private static TecnologiaAudio ElegirTecnologiaAudioActiva(int anoActual)
+        {
+            TecnologiaAudio maximaActiva = MusicaAudioJuego.ObtenerMaximaTecnologiaDisponible(anoActual);
+            int maxIdx = Mathf.Clamp((int)maximaActiva, 0, 3);
+            if (maxIdx == 0)
+            {
+                return TecnologiaAudio.Estereo20;
+            }
+            return (TecnologiaAudio)UnityEngine.Random.Range(0, maxIdx + 1);
+        }
+
+        private static string ElegirNotaIndicacionExtra(PerfilEmpresaExclusividad perfil, DatosConsola consola, bool esProximaDevKit)
+        {
+            string nombreConsola = consola != null && !string.IsNullOrWhiteSpace(consola.nombreConsola)
+                ? consola.nombreConsola
+                : (perfil != null ? perfil.nombreEmpresa : "nuestra consola");
+
+            if (esProximaDevKit)
+            {
+                string[] frasesDevKit =
+                {
+                    $"Buscamos un título insignia para el catálogo de estreno de {nombreConsola} que demuestre el salto de generación.",
+                    $"Queremos un lanzamiento exclusivo memorable que impulse las primeras ventas de {nombreConsola}.",
+                    $"Priorizamos pulido técnico, gran impacto visual y una experiencia sólida desde el día uno en {nombreConsola}."
+                };
+                return frasesDevKit[UnityEngine.Random.Range(0, frasesDevKit.Length)];
+            }
+
+            if (perfil != null && perfil.exigeGraficosAltosO60FPS)
+            {
+                string[] frasesTech =
+                {
+                    $"Nuestro público en {nombreConsola} valora gráficos de alto nivel, fluidez estable y apartado sonoro inmersivo.",
+                    $"Queremos lucir la potencia de {nombreConsola}: cuida el pulido técnico y evita bugs en el lanzamiento.",
+                    $"Esperamos una producción ambiciosa con gran acabado visual y excelente optimización para {nombreConsola}."
+                };
+                return frasesTech[UnityEngine.Random.Range(0, frasesTech.Length)];
+            }
+
+            string[] frasesGenerales =
+            {
+                $"Buscamos un título con personalidad propia, mecánicas adictivas y buen acabado sonoro para {nombreConsola}.",
+                $"Queremos reforzar el catálogo exclusivo de {nombreConsola} con una propuesta muy cuidada y entretenida.",
+                $"Valoramos especialmente la coherencia entre temática, género y presentación audiovisual en {nombreConsola}.",
+                $"Apuntamos a conquistar tanto a la crítica como a la comunidad de {nombreConsola} con una experiencia memorable."
+            };
+            return frasesGenerales[UnityEngine.Random.Range(0, frasesGenerales.Length)];
         }
 
         /// <summary>
@@ -1520,6 +1603,11 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Encargo y Metas de Contrato")]
         public string idGeneroRequerido = "";
         public string idTematicaRequerida = "";
+        public bool requiereDimensionEspecifica = false;
+        public TipoDimension dimensionRequerida = TipoDimension.Dimension3D;
+        public bool requiereTecnologiaAudioEspecifica = false;
+        public TecnologiaAudio tecnologiaAudioRequerida = TecnologiaAudio.Estereo20;
+        public string detalleIndicacionesExtra = "";
         public int mesesVigenciaRestantes = Exclusividad.MesesVigenciaOferta;
         public int notaMetaBono = 75;
         public float bonoExitoUSD = 0f;
@@ -1562,6 +1650,95 @@ namespace GameStudioDeals.UI.Gameplay
             string res = CalidadTecnicaJuegos.FormatearResolucion(resolucionMinimaRequerida);
             string fps = CalidadTecnicaJuegos.FormatearFPS(fpsMinimosRequeridos);
             return $"{res} • {fps}";
+        }
+
+        public string ObtenerNombreDimensionRequerida() => dimensionRequerida switch
+        {
+            TipoDimension.Dimension2D => "2D",
+            TipoDimension.Dimension2_5D => "2.5D",
+            _ => "3D"
+        };
+
+        public string ObtenerNombreTecnologiaAudioRequerida() =>
+            MusicaAudioJuego.FormatearTecnologiaAudio(tecnologiaAudioRequerida);
+
+        public static string FormatearEtiquetaCatalogo(string slug)
+        {
+            if (string.IsNullOrWhiteSpace(slug)) return "Libre (a elección del estudio)";
+            string clave = slug.Trim().ToLowerInvariant();
+            return clave switch
+            {
+                "rpg" => "RPG",
+                "fps" => "FPS (Disparos en 1.ª Persona)",
+                "accion" => "Acción",
+                "aventura" => "Aventura",
+                "plataformas" => "Plataformas",
+                "carreras" => "Carreras",
+                "deportes" => "Deportes",
+                "estrategia" => "Estrategia",
+                "simulacion" => "Simulación",
+                "terror" => "Terror / Survival Horror",
+                "lucha" => "Lucha",
+                "sigilo" => "Sigilo",
+                "soulslike" => "Soulslike",
+                "battle_royale" => "Battle Royale",
+                "scifi" => "Ciencia Ficción",
+                "fantasia" => "Fantasía",
+                "fantasia_oscura" => "Fantasía Oscura",
+                "medieval" => "Medieval",
+                "cyberpunk" => "Cyberpunk",
+                "postapocaliptico" => "Postapocalíptico",
+                "guerra" => "Guerra / Bélico",
+                "misterio" => "Misterio",
+                "familiar" => "Familiar",
+                "urbano" => "Urbano",
+                "espacio" => "Espacio",
+                "superheroes" => "Superhéroes",
+                "terror_psicologico" => "Terror Psicológico",
+                _ => char.ToUpperInvariant(slug.Trim()[0]) + slug.Trim().Substring(1).Replace('_', ' ')
+            };
+        }
+
+        /// <summary>
+        /// Construye el texto completo de indicaciones creativas y técnicas solicitadas por la compañía
+        /// para mostrar dentro del modal de detalle de la propuesta de exclusividad.
+        /// </summary>
+        public string ConstruirTextoIndicacionesDetalladas()
+        {
+            string consola = !string.IsNullOrWhiteSpace(nombreConsolaObjetivo) ? nombreConsolaObjetivo : nombreEmpresa;
+            string generoTxt = FormatearEtiquetaCatalogo(idGeneroRequerido);
+            string tematicaTxt = FormatearEtiquetaCatalogo(idTematicaRequerida);
+            string dimensionTxt = requiereDimensionEspecifica ? ObtenerNombreDimensionRequerida() : "Libre (2D / 2.5D / 3D)";
+            string audioTxt = requiereTecnologiaAudioEspecifica
+                ? ObtenerNombreTecnologiaAudioRequerida()
+                : MusicaAudioJuego.FormatearTecnologiaAudio(TecnologiaAudio.Estereo20);
+            int bonoExpoPct = Mathf.RoundToInt(bonoExposicionMarketingPorcentaje * 100f);
+
+            string notaCreativa = !string.IsNullOrWhiteSpace(detalleIndicacionesExtra)
+                ? detalleIndicacionesExtra
+                : $"Buscamos un videojuego exclusivo de alta calidad para reforzar el catálogo de {consola}.";
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            sb.AppendLine(notaCreativa);
+            sb.AppendLine();
+            sb.AppendLine($"• <b>Temática solicitada:</b> {tematicaTxt}");
+            sb.AppendLine($"• <b>Género solicitado:</b> {generoTxt}");
+            sb.AppendLine($"• <b>Estilo visual / Dimensión:</b> {dimensionTxt}");
+            sb.AppendLine($"• <b>Tecnología de audio:</b> {audioTxt}");
+            sb.AppendLine($"• <b>Estándar técnico mínimo:</b> {ObtenerResumenRequisitosTecnicos()}{(exigeGraficosAltosO60FPS ? " (Alta exigencia visual)" : "")}");
+            sb.AppendLine($"• <b>Duración del contrato:</b> {ObtenerTextoDuracion()}  •  <b>Vigencia de oferta:</b> {Mathf.Max(1, mesesVigenciaRestantes)} mes(es)");
+
+            if (incluyeMarketingGratis)
+            {
+                sb.AppendLine($"• <b>Beneficio comercial:</b> Marketing gratuito de la compañía (+{bonoExpoPct}% exposición de Hype)");
+            }
+
+            if (bonoExitoUSD > 0f || bonoExitoPTS > 0)
+            {
+                sb.Append($"• <b>Bono por éxito (Nota ≥ {notaMetaBono}):</b> +${bonoExitoUSD:N0} USD y +{bonoExitoPTS} PTS");
+            }
+
+            return sb.ToString().TrimEnd();
         }
     }
 }

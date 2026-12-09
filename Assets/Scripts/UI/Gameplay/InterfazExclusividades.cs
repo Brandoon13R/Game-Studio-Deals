@@ -31,6 +31,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             public GameObject root;
             public Image fondo;
+            public Button botonTarjeta;
             public Image franjaSuperior;
             public TextMeshProUGUI etiquetaEstado;
             public TextMeshProUGUI nombreEmpresaText;
@@ -39,6 +40,7 @@ namespace GameStudioDeals.UI.Gameplay
             public TextMeshProUGUI dineroText;
             public Image puntosBg;
             public TextMeshProUGUI puntosText;
+            public TextMeshProUGUI textoPieSeleccion;
             public Button botonAccion;
             public Image botonAccionBg;
             public TextMeshProUGUI botonAccionText;
@@ -109,6 +111,32 @@ namespace GameStudioDeals.UI.Gameplay
         private Image _bgBtnCerrar;
         private TextMeshProUGUI _txtBtnCerrar;
 
+        // Modal de detalle al seleccionar una exclusividad ofrecida
+        private GameObject _modalDetalleRoot;
+        private Image _detalleVeloBg;
+        private Image _detallePanelBg;
+        private Image _detalleFranjaTop;
+        private Image _detalleLineaDiv;
+        private Button _btnCerrarDetalleX;
+        private Image _bgBtnCerrarDetalleX;
+        private TextMeshProUGUI _txtBtnCerrarDetalleX;
+        private TextMeshProUGUI _detalleEtiquetaText;
+        private TextMeshProUGUI _detalleEmpresaText;
+        private TextMeshProUGUI _detalleConsolaText;
+        private Image _detallePagoBoxBg;
+        private TextMeshProUGUI _detallePagoText;
+        private Image _detallePuntosBoxBg;
+        private TextMeshProUGUI _detallePuntosText;
+        private Image _detalleIndicacionesBoxBg;
+        private TextMeshProUGUI _detalleTituloIndicacionesText;
+        private TextMeshProUGUI _detalleIndicacionesText;
+        private ScrollRect _detalleIndicacionesScroll;
+        private Button _btnAceptarDetalle;
+        private Image _bgBtnAceptarDetalle;
+        private TextMeshProUGUI _txtBtnAceptarDetalle;
+        private int _indiceOfertaDetalle = -1;
+        private bool _modalDetalleAbierto;
+
         private PestanaExclusividad _pestanaActiva = PestanaExclusividad.Ofrecidas;
         private bool _uiConstruida;
         private bool _estaAbierto;
@@ -166,7 +194,14 @@ namespace GameStudioDeals.UI.Gameplay
 #endif
             if (escapePressed)
             {
-                CerrarInterfazExclusividades();
+                if (_modalDetalleAbierto)
+                {
+                    CerrarModalDetalleOferta();
+                }
+                else
+                {
+                    CerrarInterfazExclusividades();
+                }
             }
         }
 
@@ -234,6 +269,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public void CerrarInterfazExclusividades()
         {
+            CerrarModalDetalleOferta();
             _estaAbierto = false;
             if (_modalCanvasGroup != null)
             {
@@ -245,6 +281,66 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 _modalRoot.SetActive(false);
             }
+        }
+
+        private void AbrirModalDetalleOferta(int indiceOferta)
+        {
+            ResolverReferencias();
+            if (!_uiConstruida || logicaExclusividad == null) return;
+
+            IReadOnlyList<Empresas> ofertas = logicaExclusividad.ExclusividadDisponibles;
+            if (indiceOferta < 0 || indiceOferta >= ofertas.Count) return;
+
+            Empresas oferta = ofertas[indiceOferta];
+            if (oferta == null) return;
+
+            _indiceOfertaDetalle = indiceOferta;
+            _modalDetalleAbierto = true;
+
+            int bonoExpoPct = Mathf.RoundToInt(oferta.bonoExposicionMarketingPorcentaje * 100f);
+            _detalleEtiquetaText.text = oferta.esProximaConsolaDevKit
+                ? "EXCLUSIVIDAD DE LANZAMIENTO  •  DEVKIT PRÓXIMA GENERACIÓN"
+                : $"PROPUESTA DE EXCLUSIVIDAD  •  +{bonoExpoPct}% EXPOSICIÓN GRATUITA";
+
+            _detalleEmpresaText.text = oferta.nombreEmpresa;
+            string consolaNom = !string.IsNullOrWhiteSpace(oferta.nombreConsolaObjetivo)
+                ? oferta.nombreConsolaObjetivo
+                : oferta.nombreEmpresa;
+            _detalleConsolaText.text = $"Consola exclusiva: <b>{consolaNom}</b>  •  Plazo: {oferta.ObtenerTextoDuracion()}";
+
+            _detallePagoText.text = $"<size=11>PAGO EN USD</size>\n<b>${oferta.pagoExclusividadUSD:N0} USD</b>";
+            _detallePuntosText.text = $"<size=11>PUNTOS DE INVESTIGACIÓN</size>\n<b>+{oferta.pntInvestigacion} PTS</b>";
+
+            _detalleIndicacionesText.text = oferta.ConstruirTextoIndicacionesDetalladas();
+
+            _modalDetalleRoot.SetActive(true);
+            _modalDetalleRoot.transform.SetAsLastSibling();
+
+            AplicarTemaVisual();
+
+            if (_detalleIndicacionesScroll != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_detalleIndicacionesScroll.content);
+                _detalleIndicacionesScroll.verticalNormalizedPosition = 1f;
+            }
+        }
+
+        private void CerrarModalDetalleOferta()
+        {
+            _modalDetalleAbierto = false;
+            _indiceOfertaDetalle = -1;
+            if (_modalDetalleRoot != null)
+            {
+                _modalDetalleRoot.SetActive(false);
+            }
+        }
+
+        private void OnConfirmarAceptarDesdeDetalle()
+        {
+            if (_indiceOfertaDetalle < 0) return;
+            int idx = _indiceOfertaDetalle;
+            CerrarModalDetalleOferta();
+            OnAceptarOfertaClicked(idx);
         }
 
         public void SeleccionarPestanaOfrecidas() => CambiarPestana(PestanaExclusividad.Ofrecidas);
@@ -416,6 +512,9 @@ namespace GameStudioDeals.UI.Gameplay
 
             // 5. Pie de página
             ConstruirBarraInferior(layoutRoot.transform);
+
+            // 6. Modal secundario de detalle de oferta (al hacer clic en una exclusividad ofrecida)
+            ConstruirModalDetalleOferta(_modalRoot.transform);
         }
 
         private void ConstruirEncabezado(Transform parent)
@@ -766,11 +865,22 @@ namespace GameStudioDeals.UI.Gameplay
         private TarjetaExclusividadUI CrearTarjetaExclusividad(Transform parent, int indice, bool esOferta)
         {
             string prefijo = esOferta ? "OfertaCard" : "FirmadaCard";
-            GameObject card = new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image));
+            GameObject card = esOferta
+                ? new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image), typeof(Button))
+                : new GameObject($"{prefijo}_{indice + 1}", typeof(RectTransform), typeof(Image));
             card.transform.SetParent(parent, false);
 
             Image bg = card.GetComponent<Image>();
             ConfigurarSpriteRedondeado(bg);
+
+            Button botonTarjeta = null;
+            int idxCapturado = indice;
+            if (esOferta)
+            {
+                botonTarjeta = card.GetComponent<Button>();
+                botonTarjeta.targetGraphic = bg;
+                botonTarjeta.onClick.AddListener(() => AbrirModalDetalleOferta(idxCapturado));
+            }
 
             GameObject strip = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
             strip.transform.SetParent(card.transform, false);
@@ -858,21 +968,27 @@ namespace GameStudioDeals.UI.Gameplay
             spacer.transform.SetParent(inner.transform, false);
             spacer.GetComponent<LayoutElement>().flexibleHeight = 1f;
 
-            // Botón de acción (ACEPTAR CONTRATO o CANCELAR CONTRATO)
-            string textoBoton = esOferta ? "ACEPTAR EXCLUSIVIDAD" : "CANCELAR EXCLUSIVIDAD";
-            CrearBoton(inner.transform, esOferta ? "BtnAceptar" : "BtnCancelar", textoBoton, 12.5f, FontStyles.Bold,
-                out Button btnAccion, out Image btnBg, out TextMeshProUGUI btnTxt);
-            LayoutElement btnLe = btnAccion.gameObject.AddComponent<LayoutElement>();
-            btnLe.preferredHeight = 34f;
-            btnLe.minHeight = 34f;
+            TextMeshProUGUI pieSeleccion = null;
+            Button btnAccion = null;
+            Image btnBg = null;
+            TextMeshProUGUI btnTxt = null;
 
-            int idxCapturado = indice;
             if (esOferta)
             {
-                btnAccion.onClick.AddListener(() => OnAceptarOfertaClicked(idxCapturado));
+                // En OFRECIDAS no hay botón de aceptar en la tarjeta: al seleccionarla se abre el modal de detalle
+                pieSeleccion = CrearTexto(inner.transform, "PieSeleccion", "Seleccionar para ver indicaciones y requisitos  ›", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+                LayoutElement pieLe = pieSeleccion.gameObject.AddComponent<LayoutElement>();
+                pieLe.preferredHeight = 26f;
+                pieLe.minHeight = 26f;
             }
             else
             {
+                // En FIRMADAS se mantiene el botón de CANCELAR EXCLUSIVIDAD
+                CrearBoton(inner.transform, "BtnCancelar", "CANCELAR EXCLUSIVIDAD", 12.5f, FontStyles.Bold,
+                    out btnAccion, out btnBg, out btnTxt);
+                LayoutElement btnLe = btnAccion.gameObject.AddComponent<LayoutElement>();
+                btnLe.preferredHeight = 34f;
+                btnLe.minHeight = 34f;
                 btnAccion.onClick.AddListener(() => OnCancelarContratoClicked(idxCapturado));
             }
 
@@ -880,6 +996,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 root = card,
                 fondo = bg,
+                botonTarjeta = botonTarjeta,
                 franjaSuperior = stripImg,
                 etiquetaEstado = estadoTxt,
                 nombreEmpresaText = nombreTxt,
@@ -888,10 +1005,202 @@ namespace GameStudioDeals.UI.Gameplay
                 dineroText = dineroTxt,
                 puntosBg = puntosBg,
                 puntosText = puntosTxt,
+                textoPieSeleccion = pieSeleccion,
                 botonAccion = btnAccion,
                 botonAccionBg = btnBg,
                 botonAccionText = btnTxt
             };
+        }
+
+        private void ConstruirModalDetalleOferta(Transform parent)
+        {
+            _modalDetalleRoot = new GameObject("ModalDetalleExclusividad", typeof(RectTransform), typeof(Image));
+            _modalDetalleRoot.transform.SetParent(parent, false);
+            EstirarRect(_modalDetalleRoot.GetComponent<RectTransform>());
+            _detalleVeloBg = _modalDetalleRoot.GetComponent<Image>();
+            _detalleVeloBg.raycastTarget = true;
+
+            GameObject ventana = new GameObject("VentanaDetalleOferta", typeof(RectTransform), typeof(Image), typeof(Outline));
+            ventana.transform.SetParent(_modalDetalleRoot.transform, false);
+            RectTransform vRt = ventana.GetComponent<RectTransform>();
+            vRt.anchorMin = new Vector2(0.5f, 0.5f);
+            vRt.anchorMax = new Vector2(0.5f, 0.5f);
+            vRt.pivot = new Vector2(0.5f, 0.5f);
+            vRt.sizeDelta = new Vector2(640f, 520f);
+            vRt.anchoredPosition = Vector2.zero;
+            _detallePanelBg = ventana.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_detallePanelBg);
+            Outline outline = ventana.GetComponent<Outline>();
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            outline.effectColor = new Color(1f, 1f, 1f, 0.14f);
+
+            // Franja superior de acento
+            GameObject franja = new GameObject("FranjaTopDetalle", typeof(RectTransform), typeof(Image));
+            franja.transform.SetParent(ventana.transform, false);
+            RectTransform fRt = franja.GetComponent<RectTransform>();
+            fRt.anchorMin = new Vector2(0f, 1f);
+            fRt.anchorMax = new Vector2(1f, 1f);
+            fRt.pivot = new Vector2(0.5f, 1f);
+            fRt.sizeDelta = new Vector2(0f, 4f);
+            fRt.anchoredPosition = Vector2.zero;
+            _detalleFranjaTop = franja.GetComponent<Image>();
+            _detalleFranjaTop.raycastTarget = false;
+
+            // Botón "X" en la esquina superior derecha
+            CrearBoton(ventana.transform, "BtnCerrarDetalleX", "X", 15f, FontStyles.Bold,
+                out _btnCerrarDetalleX, out _bgBtnCerrarDetalleX, out _txtBtnCerrarDetalleX);
+            RectTransform xRt = _btnCerrarDetalleX.GetComponent<RectTransform>();
+            xRt.anchorMin = new Vector2(1f, 1f);
+            xRt.anchorMax = new Vector2(1f, 1f);
+            xRt.pivot = new Vector2(1f, 1f);
+            xRt.sizeDelta = new Vector2(34f, 34f);
+            xRt.anchoredPosition = new Vector2(-14f, -14f);
+            _btnCerrarDetalleX.onClick.AddListener(CerrarModalDetalleOferta);
+
+            // Contenido vertical interior
+            GameObject contenido = new GameObject("ContenidoDetalle", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            contenido.transform.SetParent(ventana.transform, false);
+            RectTransform cRt = contenido.GetComponent<RectTransform>();
+            cRt.anchorMin = Vector2.zero;
+            cRt.anchorMax = Vector2.one;
+            cRt.offsetMin = new Vector2(24f, 20f);
+            cRt.offsetMax = new Vector2(-24f, -18f);
+
+            VerticalLayoutGroup vlg = contenido.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            // Cabecera (dejando margen derecho libre para la "X")
+            GameObject headerBox = new GameObject("CabeceraDetalle", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            headerBox.transform.SetParent(contenido.transform, false);
+            headerBox.GetComponent<LayoutElement>().preferredHeight = 76f;
+            VerticalLayoutGroup hVlg = headerBox.GetComponent<VerticalLayoutGroup>();
+            hVlg.padding = new RectOffset(0, 44, 0, 0);
+            hVlg.spacing = 3f;
+            hVlg.childControlWidth = true;
+            hVlg.childControlHeight = true;
+            hVlg.childForceExpandWidth = true;
+            hVlg.childForceExpandHeight = false;
+
+            _detalleEtiquetaText = CrearTexto(headerBox.transform, "Etiqueta", "PROPUESTA DE EXCLUSIVIDAD", 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _detalleEtiquetaText.characterSpacing = 1.8f;
+            _detalleEtiquetaText.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
+
+            _detalleEmpresaText = CrearTexto(headerBox.transform, "Empresa", "Empresa", 23f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _detalleEmpresaText.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+
+            _detalleConsolaText = CrearTexto(headerBox.transform, "Consola", "Consola exclusiva:", 13.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, usarBold: false);
+            _detalleConsolaText.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
+
+            // Divisor
+            GameObject div = new GameObject("DivisorDetalle", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            div.transform.SetParent(contenido.transform, false);
+            div.GetComponent<LayoutElement>().preferredHeight = 1.5f;
+            _detalleLineaDiv = div.GetComponent<Image>();
+            _detalleLineaDiv.raycastTarget = false;
+
+            // Fila de Pago USD + Puntos de Investigación
+            GameObject metricas = new GameObject("MetricasDetalle", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            metricas.transform.SetParent(contenido.transform, false);
+            metricas.GetComponent<LayoutElement>().preferredHeight = 58f;
+            HorizontalLayoutGroup mHlg = metricas.GetComponent<HorizontalLayoutGroup>();
+            mHlg.spacing = 12f;
+            mHlg.childControlWidth = true;
+            mHlg.childControlHeight = true;
+            mHlg.childForceExpandWidth = true;
+            mHlg.childForceExpandHeight = true;
+
+            GameObject pagoBox = new GameObject("PagoDetalleBox", typeof(RectTransform), typeof(Image));
+            pagoBox.transform.SetParent(metricas.transform, false);
+            _detallePagoBoxBg = pagoBox.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_detallePagoBoxBg);
+            _detallePagoBoxBg.raycastTarget = false;
+            _detallePagoText = CrearTexto(pagoBox.transform, "PagoDetalleText", "$0 USD", 15f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+            _detallePagoText.textWrappingMode = TextWrappingModes.Normal;
+            EstirarRect(_detallePagoText.rectTransform);
+
+            GameObject ptsBox = new GameObject("PuntosDetalleBox", typeof(RectTransform), typeof(Image));
+            ptsBox.transform.SetParent(metricas.transform, false);
+            _detallePuntosBoxBg = ptsBox.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_detallePuntosBoxBg);
+            _detallePuntosBoxBg.raycastTarget = false;
+            _detallePuntosText = CrearTexto(ptsBox.transform, "PuntosDetalleText", "+0 PTS", 15f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+            _detallePuntosText.textWrappingMode = TextWrappingModes.Normal;
+            EstirarRect(_detallePuntosText.rectTransform);
+
+            // Caja de Indicaciones del Videojuego (con scroll por seguridad si crece el texto)
+            GameObject indicacionesBox = new GameObject("IndicacionesBox", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            indicacionesBox.transform.SetParent(contenido.transform, false);
+            LayoutElement indLe = indicacionesBox.GetComponent<LayoutElement>();
+            indLe.flexibleHeight = 1f;
+            indLe.minHeight = 200f;
+            _detalleIndicacionesBoxBg = indicacionesBox.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_detalleIndicacionesBoxBg);
+
+            VerticalLayoutGroup indVlg = indicacionesBox.GetComponent<VerticalLayoutGroup>();
+            indVlg.padding = new RectOffset(16, 16, 12, 12);
+            indVlg.spacing = 8f;
+            indVlg.childControlWidth = true;
+            indVlg.childControlHeight = true;
+            indVlg.childForceExpandWidth = true;
+            indVlg.childForceExpandHeight = false;
+
+            _detalleTituloIndicacionesText = CrearTexto(indicacionesBox.transform, "TituloIndicaciones", "INDICACIONES Y REQUISITOS DEL VIDEOJUEGO", 11f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _detalleTituloIndicacionesText.characterSpacing = 1.6f;
+            _detalleTituloIndicacionesText.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+
+            GameObject scrollObj = new GameObject("ScrollIndicaciones", typeof(RectTransform), typeof(ScrollRect), typeof(LayoutElement));
+            scrollObj.transform.SetParent(indicacionesBox.transform, false);
+            scrollObj.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            _detalleIndicacionesScroll = scrollObj.GetComponent<ScrollRect>();
+            _detalleIndicacionesScroll.horizontal = false;
+            _detalleIndicacionesScroll.vertical = true;
+            _detalleIndicacionesScroll.movementType = ScrollRect.MovementType.Clamped;
+            _detalleIndicacionesScroll.scrollSensitivity = 24f;
+
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(scrollObj.transform, false);
+            EstirarRect(viewport.GetComponent<RectTransform>());
+
+            GameObject contentTxtObj = new GameObject("ContentIndicaciones", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentTxtObj.transform.SetParent(viewport.transform, false);
+            RectTransform ctRt = contentTxtObj.GetComponent<RectTransform>();
+            ctRt.anchorMin = new Vector2(0f, 1f);
+            ctRt.anchorMax = new Vector2(1f, 1f);
+            ctRt.pivot = new Vector2(0.5f, 1f);
+            ctRt.anchoredPosition = Vector2.zero;
+            ctRt.sizeDelta = Vector2.zero;
+
+            VerticalLayoutGroup ctVlg = contentTxtObj.GetComponent<VerticalLayoutGroup>();
+            ctVlg.childControlWidth = true;
+            ctVlg.childControlHeight = true;
+            ctVlg.childForceExpandWidth = true;
+            ctVlg.childForceExpandHeight = false;
+            contentTxtObj.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            _detalleIndicacionesText = CrearTexto(contentTxtObj.transform, "TextoIndicaciones", "", 13f, FontStyles.Normal, TextAlignmentOptions.TopLeft, usarBold: false);
+            _detalleIndicacionesText.textWrappingMode = TextWrappingModes.Normal;
+            _detalleIndicacionesText.overflowMode = TextOverflowModes.Overflow;
+            _detalleIndicacionesText.lineSpacing = 4f;
+
+            _detalleIndicacionesScroll.viewport = viewport.GetComponent<RectTransform>();
+            _detalleIndicacionesScroll.content = ctRt;
+
+            // Botón inferior ACEPTAR EXCLUSIVIDAD
+            CrearBoton(contenido.transform, "BtnAceptarDesdeDetalle", "ACEPTAR EXCLUSIVIDAD", 14f, FontStyles.Bold,
+                out _btnAceptarDetalle, out _bgBtnAceptarDetalle, out _txtBtnAceptarDetalle);
+            LayoutElement acLe = _btnAceptarDetalle.gameObject.AddComponent<LayoutElement>();
+            acLe.preferredHeight = 44f;
+            acLe.minHeight = 44f;
+            _btnAceptarDetalle.onClick.AddListener(OnConfirmarAceptarDesdeDetalle);
+
+            // Asegurar que la "X" siempre quede al frente sobre el contenido
+            _btnCerrarDetalleX.transform.SetAsLastSibling();
+
+            _modalDetalleRoot.SetActive(false);
         }
 
         private void ConstruirBarraInferior(Transform parent)
@@ -933,6 +1242,11 @@ namespace GameStudioDeals.UI.Gameplay
 
             IReadOnlyList<Empresas> ofrecidas = logicaExclusividad.ExclusividadDisponibles;
             IReadOnlyList<Empresas> firmadas = logicaExclusividad.ExclusividadFirmadas;
+
+            if (_modalDetalleAbierto && (_indiceOfertaDetalle < 0 || _indiceOfertaDetalle >= ofrecidas.Count))
+            {
+                CerrarModalDetalleOferta();
+            }
             int confianzaPct = Mathf.RoundToInt(logicaExclusividad.FactorConfianza * 100f);
             int conflictos = logicaExclusividad.ConflictosAcumulados;
 
@@ -1131,13 +1445,42 @@ namespace GameStudioDeals.UI.Gameplay
             _mensajeEstadoFooterText.color = p.headerSubtitleColor;
             EstiloBoton(_btnCerrar, _bgBtnCerrar, _txtBtnCerrar,
                 p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+            // Modal de detalle de oferta
+            if (_modalDetalleRoot != null)
+            {
+                Color veloDet = p.backdropVeilColor;
+                veloDet.a = Mathf.Max(veloDet.a, 0.74f);
+                _detalleVeloBg.color = veloDet;
+                _detallePanelBg.color = p.modalPanelBackground;
+                _detalleFranjaTop.color = p.topAccentStripColor;
+                _detalleLineaDiv.color = p.headerDividerColor;
+
+                _detalleEtiquetaText.color = p.topAccentStripColor;
+                _detalleEmpresaText.color = p.headerTitleColor;
+                _detalleConsolaText.color = p.headerSubtitleColor;
+
+                _detallePagoBoxBg.color = p.cardUnlockedBadgeBg;
+                _detallePagoText.color = p.topAccentStripColor;
+                _detallePuntosBoxBg.color = p.cardUnlockedBadgeBg;
+                _detallePuntosText.color = p.cardUnlockedTitleText;
+
+                _detalleIndicacionesBoxBg.color = panelContenedorSutil;
+                _detalleTituloIndicacionesText.color = p.topAccentStripColor;
+                _detalleIndicacionesText.color = p.cardUnlockedTitleText;
+
+                EstiloBoton(_btnCerrarDetalleX, _bgBtnCerrarDetalleX, _txtBtnCerrarDetalleX,
+                    p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+                EstiloBoton(_btnAceptarDetalle, _bgBtnAceptarDetalle, _txtBtnAceptarDetalle,
+                    p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+            }
         }
 
         private static void AplicarEstiloTarjeta(TarjetaExclusividadUI card, bool esOferta, in GameCreationModalPalette p)
         {
             if (card == null) return;
 
-            card.fondo.color = p.cardUnlockedBg;
             card.franjaSuperior.color = p.topAccentStripColor;
             card.etiquetaEstado.color = p.topAccentStripColor;
             card.nombreEmpresaText.color = p.cardUnlockedTitleText;
@@ -1151,11 +1494,31 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (esOferta)
             {
-                EstiloBoton(card.botonAccion, card.botonAccionBg, card.botonAccionText,
-                    p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+                if (card.botonTarjeta != null)
+                {
+                    card.fondo.color = Color.white;
+                    ColorBlock cb = card.botonTarjeta.colors;
+                    cb.normalColor = p.cardUnlockedBg;
+                    cb.highlightedColor = p.cardUnlockedHoverBg;
+                    cb.pressedColor = p.cardUnlockedPressedBg;
+                    cb.selectedColor = p.cardUnlockedBg;
+                    cb.colorMultiplier = 1f;
+                    cb.fadeDuration = 0.08f;
+                    card.botonTarjeta.colors = cb;
+                }
+                else
+                {
+                    card.fondo.color = p.cardUnlockedBg;
+                }
+
+                if (card.textoPieSeleccion != null)
+                {
+                    card.textoPieSeleccion.color = p.topAccentStripColor;
+                }
             }
             else
             {
+                card.fondo.color = p.cardUnlockedBg;
                 Color dangerBg = p.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
                 Color dangerHover = p.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
                 Color dangerPressed = p.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
