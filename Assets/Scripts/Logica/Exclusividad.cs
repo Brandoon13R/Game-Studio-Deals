@@ -14,6 +14,23 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     [Serializable]
+    public class RelacionEmpresaExclusividadGuardada
+    {
+        public string nombreEmpresa = "";
+        public int relacionActual = 0;
+        public int mesesCooldown = 0;
+    }
+
+    [Serializable]
+    public class DatosPersistenciaExclusividades
+    {
+        public List<Empresas> ofertasDisponibles = new List<Empresas>();
+        public List<Empresas> contratosFirmados = new List<Empresas>();
+        public int conflictosAcumulados = 0;
+        public List<RelacionEmpresaExclusividadGuardada> relacionesEmpresas = new List<RelacionEmpresaExclusividadGuardada>();
+    }
+
+    [Serializable]
     public class PerfilEmpresaExclusividad
     {
         public string nombreEmpresa;
@@ -430,6 +447,99 @@ namespace GameStudioDeals.UI.Gameplay
                 if (perfilesEmpresas[i] == null) continue;
                 perfilesEmpresas[i].relacionActual = 0;
                 perfilesEmpresas[i].mesesCooldown = 0;
+            }
+
+            OnExclusividadesActualizadas?.Invoke();
+        }
+
+        /// <summary>
+        /// Exporta ofertas pendientes, contratos firmados (en cartera, cumplidos y fallidos),
+        /// conflictos acumulados y relaciones/cooldowns por compañía para persistencia en EmpresaJugador.
+        /// </summary>
+        public DatosPersistenciaExclusividades ExportarDatos()
+        {
+            AsegurarPerfilesInicializados();
+            var datos = new DatosPersistenciaExclusividades
+            {
+                ofertasDisponibles = exclusividadDisponibles != null ? new List<Empresas>(exclusividadDisponibles) : new List<Empresas>(),
+                contratosFirmados = exclusividadFirmadas != null ? new List<Empresas>(exclusividadFirmadas) : new List<Empresas>(),
+                conflictosAcumulados = Math.Max(0, conflictosAcumulados),
+                relacionesEmpresas = new List<RelacionEmpresaExclusividadGuardada>()
+            };
+
+            for (int i = 0; i < perfilesEmpresas.Count; i++)
+            {
+                PerfilEmpresaExclusividad p = perfilesEmpresas[i];
+                if (p == null || string.IsNullOrWhiteSpace(p.nombreEmpresa)) continue;
+                if (p.relacionActual == 0 && p.mesesCooldown == 0) continue;
+
+                datos.relacionesEmpresas.Add(new RelacionEmpresaExclusividadGuardada
+                {
+                    nombreEmpresa = p.nombreEmpresa,
+                    relacionActual = Mathf.Clamp(p.relacionActual, 0, 100),
+                    mesesCooldown = Math.Max(0, p.mesesCooldown)
+                });
+            }
+
+            return datos;
+        }
+
+        /// <summary>
+        /// Restaura ofertas, contratos de exclusividad, conflictos y relaciones desde EmpresaJugador.
+        /// </summary>
+        public void ImportarDatos(DatosPersistenciaExclusividades datos, FechaCalendario fechaActual)
+        {
+            ResolverReferencias();
+            ReiniciarParaNuevaPartida();
+
+            if (datos != null)
+            {
+                if (datos.ofertasDisponibles != null)
+                {
+                    for (int i = 0; i < datos.ofertasDisponibles.Count; i++)
+                    {
+                        if (datos.ofertasDisponibles[i] != null)
+                        {
+                            exclusividadDisponibles.Add(datos.ofertasDisponibles[i]);
+                        }
+                    }
+                }
+
+                if (datos.contratosFirmados != null)
+                {
+                    for (int i = 0; i < datos.contratosFirmados.Count; i++)
+                    {
+                        if (datos.contratosFirmados[i] != null)
+                        {
+                            exclusividadFirmadas.Add(datos.contratosFirmados[i]);
+                        }
+                    }
+                }
+
+                conflictosAcumulados = Math.Max(0, datos.conflictosAcumulados);
+
+                if (datos.relacionesEmpresas != null)
+                {
+                    for (int i = 0; i < datos.relacionesEmpresas.Count; i++)
+                    {
+                        RelacionEmpresaExclusividadGuardada rel = datos.relacionesEmpresas[i];
+                        if (rel == null || string.IsNullOrWhiteSpace(rel.nombreEmpresa)) continue;
+                        PerfilEmpresaExclusividad perfil = ObtenerPerfilEmpresa(rel.nombreEmpresa);
+                        if (perfil != null)
+                        {
+                            perfil.relacionActual = Mathf.Clamp(rel.relacionActual, 0, 100);
+                            perfil.mesesCooldown = Math.Max(0, rel.mesesCooldown);
+                        }
+                    }
+                }
+            }
+
+            if (fechaActual.EsValida)
+            {
+                _ultimaFechaRevisada = fechaActual;
+                _ultimoMesEvaluado = fechaActual.mes;
+                _ultimoAnoEvaluado = fechaActual.ano;
+                LimpiarOfertasDeEmpresasInactivas(fechaActual);
             }
 
             OnExclusividadesActualizadas?.Invoke();

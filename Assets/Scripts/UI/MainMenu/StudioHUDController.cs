@@ -272,7 +272,9 @@ namespace GameStudioDeals.UI.MainMenu
                 }
             }
 
-            // Restaurar estado completo de la empresa del jugador (juegos desarrollados + juego activo en desarrollo)
+            // Restaurar estado completo de la empresa del jugador conectado a:
+            // juegos desarrollados, juego en desarrollo, ciclosVentasActivos (6 meses),
+            // contratosExclusividad e historialPremiosGoty.
             GameObject hostEmpresaCarga = gameHudController != null ? gameHudController.gameObject : gameObject;
             EmpresaJugador empresaCargada = FindAnyObjectByType<EmpresaJugador>(FindObjectsInactive.Include);
             if (empresaCargada == null)
@@ -293,24 +295,6 @@ namespace GameStudioDeals.UI.MainMenu
             }
             empresaCargada.ImportarYRestaurarDatos(datosEmpresaGuardados, slot);
 
-            GotyJuego gotyCargado = FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
-            if (gotyCargado != null)
-            {
-                gotyCargado.ReiniciarParaNuevaPartida();
-                if (!string.IsNullOrWhiteSpace(slot.datosGotyJson))
-                {
-                    try
-                    {
-                        DatosPersistenciaGoty datosGoty = JsonUtility.FromJson<DatosPersistenciaGoty>(slot.datosGotyJson);
-                        gotyCargado.HistorialTrofeos.ImportarDatos(datosGoty);
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.LogWarning($"[StudioHUDController] No se pudo restaurar trofeos GOTY: {ex.Message}");
-                    }
-                }
-            }
-
             GameObject hostAnunciosCarga = gameHudController != null ? gameHudController.gameObject : gameObject;
             Anuncios anunciosCargados = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
             if (anunciosCargados == null)
@@ -324,31 +308,6 @@ namespace GameStudioDeals.UI.MainMenu
             }
             interfazAnunciosCarga.ReiniciarYCerrar();
             anunciosCargados.CargarDesdePartida(slot.datosAnunciosJson, new FechaCalendario(day, month, year));
-
-            // Restaurar ciclos activos de ventas mensuales (6 meses) y panel de gráfica en esquina superior derecha
-            VentasMensualesJuego ventasCargadas = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
-            if (ventasCargadas == null)
-            {
-                ventasCargadas = hostAnunciosCarga.AddComponent<VentasMensualesJuego>();
-            }
-            DatosPersistenciaVentasMensuales datosVentas = null;
-            if (!string.IsNullOrWhiteSpace(slot.datosVentasMensualesJson))
-            {
-                try
-                {
-                    datosVentas = JsonUtility.FromJson<DatosPersistenciaVentasMensuales>(slot.datosVentasMensualesJson);
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[StudioHUDController] No se pudo restaurar ventas mensuales activas: {ex.Message}");
-                }
-            }
-            ventasCargadas.ImportarDatos(datosVentas);
-            InterfazGraficaVentas interfazGraficaCargada = FindAnyObjectByType<InterfazGraficaVentas>(FindObjectsInactive.Include);
-            if (interfazGraficaCargada != null)
-            {
-                interfazGraficaCargada.ActualizarVisibilidadYDatos();
-            }
         }
 
         public void RefreshTopBarMetrics()
