@@ -288,38 +288,38 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 total += datos.estructuraMapa switch
                 {
-                    EstructuraMapa.SemiAbierto => 120_000f,
-                    EstructuraMapa.MundoAbiertoEstandar => 350_000f,
-                    EstructuraMapa.MundoAbiertoMasivo => 850_000f,
+                    EstructuraMapa.SemiAbierto => 180_000f,
+                    EstructuraMapa.MundoAbiertoEstandar => 525_000f,
+                    EstructuraMapa.MundoAbiertoMasivo => 1_300_000f,
                     _ => 0f
                 };
             }
 
             total += datos.variedadBiomas switch
             {
-                VariedadBiomas.VariadoTresACinco => 140_000f,
-                VariedadBiomas.EcosistemaCompleto => 380_000f,
+                VariedadBiomas.VariadoTresACinco => 210_000f,
+                VariedadBiomas.EcosistemaCompleto => 570_000f,
                 _ => 0f
             };
 
             total += datos.interioresExplorables switch
             {
-                InterioresExplorables.EdificiosClave => 110_000f,
-                InterioresExplorables.AltaDensidadInteriores => 320_000f,
+                InterioresExplorables.EdificiosClave => 165_000f,
+                InterioresExplorables.AltaDensidadInteriores => 480_000f,
                 _ => 0f
             };
 
             total += datos.disenoNiveles switch
             {
-                DisenoNiveles.RutasAlternasAtajos => 120_000f,
-                DisenoNiveles.VerticalidadPuzlesAmbientales => 260_000f,
+                DisenoNiveles.RutasAlternasAtajos => 180_000f,
+                DisenoNiveles.VerticalidadPuzlesAmbientales => 390_000f,
                 _ => 0f
             };
 
             total += datos.secretosColeccionables switch
             {
-                SecretosColeccionables.BasicosTrofeosObjetos => 65_000f,
-                SecretosColeccionables.SecretosConLoreRecompensas => 175_000f,
+                SecretosColeccionables.BasicosTrofeosObjetos => 95_000f,
+                SecretosColeccionables.SecretosConLoreRecompensas => 260_000f,
                 _ => 0f
             };
 
@@ -327,22 +327,22 @@ namespace GameStudioDeals.UI.Gameplay
 
             total += datos.esquemaDificultad switch
             {
-                EsquemaDificultad.ClasicaFacilNormalDificil => 40_000f,
-                EsquemaDificultad.DesafianteSoulslike => 90_000f,
-                EsquemaDificultad.PersonalizableSliders => 120_000f,
+                EsquemaDificultad.ClasicaFacilNormalDificil => 60_000f,
+                EsquemaDificultad.DesafianteSoulslike => 135_000f,
+                EsquemaDificultad.PersonalizableSliders => 180_000f,
                 _ => 0f
             };
 
             if (datos.activarNuevaPartidaPlus && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.NuevaPartidaPlus, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
-                total += 70_000f;
+                total += 105_000f;
             if (datos.activarLogrosTrofeos && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.SistemaLogrosTrofeos, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
-                total += 55_000f;
+                total += 85_000f;
             if (datos.activarModoFoto && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.ModoFoto, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
-                total += 65_000f;
+                total += 95_000f;
             if (datos.activarContenidoPostGame && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.ContenidoPostGame, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
-                total += 210_000f;
+                total += 315_000f;
             if (datos.activarSoporteMods && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.SoporteMods, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
-                total += 180_000f;
+                total += 270_000f;
 
             return Mathf.Round(total);
         }

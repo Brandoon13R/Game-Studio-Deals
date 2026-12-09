@@ -81,16 +81,16 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static readonly DatosEmpresaDoblaje[] EmpresasDoblaje =
         {
-            new DatosEmpresaDoblaje("GarageMic Audio", 20, 15, 15_000f),
-            new DatosEmpresaDoblaje("Voces Express Indie", 32, 28, 45_000f),
-            new DatosEmpresaDoblaje("Eco Urbano Studios", 44, 40, 110_000f),
-            new DatosEmpresaDoblaje("Tono Claro Producciones", 55, 52, 240_000f),
-            new DatosEmpresaDoblaje("Cabina Central Dubbing", 65, 62, 450_000f),
-            new DatosEmpresaDoblaje("VozViva Entertainment", 74, 72, 800_000f),
-            new DatosEmpresaDoblaje("Sonora Global Voices", 82, 80, 1_350_000f),
-            new DatosEmpresaDoblaje("Apex Voiceworks", 88, 87, 2_100_000f),
-            new DatosEmpresaDoblaje("Aurelia Dubbing Group", 94, 93, 3_200_000f),
-            new DatosEmpresaDoblaje("Titan Starlight Casting", 99, 98, 4_800_000f)
+            new DatosEmpresaDoblaje("GarageMic Audio", 20, 15, 22_000f),
+            new DatosEmpresaDoblaje("Voces Express Indie", 32, 28, 68_000f),
+            new DatosEmpresaDoblaje("Eco Urbano Studios", 44, 40, 165_000f),
+            new DatosEmpresaDoblaje("Tono Claro Producciones", 55, 52, 360_000f),
+            new DatosEmpresaDoblaje("Cabina Central Dubbing", 65, 62, 680_000f),
+            new DatosEmpresaDoblaje("VozViva Entertainment", 74, 72, 1_200_000f),
+            new DatosEmpresaDoblaje("Sonora Global Voices", 82, 80, 2_100_000f),
+            new DatosEmpresaDoblaje("Apex Voiceworks", 88, 87, 3_200_000f),
+            new DatosEmpresaDoblaje("Aurelia Dubbing Group", 94, 93, 4_800_000f),
+            new DatosEmpresaDoblaje("Titan Starlight Casting", 99, 98, 7_200_000f)
         };
 
         public static DatosEmpresaDoblaje ObtenerEmpresaDoblaje(int indice)

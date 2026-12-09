@@ -613,7 +613,7 @@ namespace GameStudioDeals.UI.Gameplay
             _selFormato = CrearTarjetaSelector(r2, "Formato de Distribución",
                 "Físico desde 2000 (costo por copia). Digital desde 2005 (Steam / XBLA, mejor margen).",
                 96f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
-            _swColeccionista = CrearTarjetaSwitch(r2, "Edición Coleccionista", "+$150K base",
+            _swColeccionista = CrearTarjetaSwitch(r2, "Edición Coleccionista", "+$225K base",
                 "Suma producción inicial pero eleva mucho las ganancias de tus fans el primer mes.",
                 96f, ToggleColeccionista);
 
@@ -628,12 +628,12 @@ namespace GameStudioDeals.UI.Gameplay
             exVlg.childForceExpandHeight = false;
 
             Transform ex1 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_1");
-            _swArtbook = CrearTarjetaSwitchCompacta(ex1, "Extra: Artbook Impreso", "+$45K • +1s", () => ToggleExtraColeccionista(d => d.extraArtbook = !d.extraArtbook));
-            _swBandaSonoraCD = CrearTarjetaSwitchCompacta(ex1, "Extra: Banda Sonora Física (CD)", "+$35K", () => ToggleExtraColeccionista(d => d.extraBandaSonoraCD = !d.extraBandaSonoraCD));
+            _swArtbook = CrearTarjetaSwitchCompacta(ex1, "Extra: Artbook Impreso", "+$68K • +1s", () => ToggleExtraColeccionista(d => d.extraArtbook = !d.extraArtbook));
+            _swBandaSonoraCD = CrearTarjetaSwitchCompacta(ex1, "Extra: Banda Sonora Física (CD)", "+$52K", () => ToggleExtraColeccionista(d => d.extraBandaSonoraCD = !d.extraBandaSonoraCD));
 
             Transform ex2 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_2");
-            _swSteelbook = CrearTarjetaSwitchCompacta(ex2, "Extra: Caja Steelbook", "+$60K", () => ToggleExtraColeccionista(d => d.extraSteelbook = !d.extraSteelbook));
-            _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura de Colección", "+$140K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
+            _swSteelbook = CrearTarjetaSwitchCompacta(ex2, "Extra: Caja Steelbook", "+$90K", () => ToggleExtraColeccionista(d => d.extraSteelbook = !d.extraSteelbook));
+            _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura de Colección", "+$210K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
         }
 
         private void ConstruirPestana2Marketing(Transform parent)
@@ -1031,7 +1031,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             _swColeccionista.activo = l.activarEdicionColeccionista;
             _swColeccionista.bloqueado = false;
-            _swColeccionista.txtBoton.text = l.activarEdicionColeccionista ? "ACTIVADO (+$150K)" : "DESACTIVADO";
+            _swColeccionista.txtBoton.text = l.activarEdicionColeccionista ? "ACTIVADO (+$225K)" : "DESACTIVADO";
 
             if (_panelExtrasColeccionista != null)
             {

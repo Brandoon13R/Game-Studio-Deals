@@ -124,9 +124,9 @@ namespace GameStudioDeals.UI.Gameplay
     /// </summary>
     public static class JuegosDeServicio
     {
-        public const float CostoBaseInfraestructuraServicioUSD = 250_000f;
+        public const float CostoBaseInfraestructuraServicioUSD = 375_000f;
         public const int SemanasBaseInfraestructuraServicio = 1; // Antes 2 -> ahora 1
-        public const float MantenimientoBaseMensualUSD = 35_000f;
+        public const float MantenimientoBaseMensualUSD = 52_000f;
 
         public const string DescripcionPrincipalLiveService =
             "Genera ingresos mensuales recurrentes, pero exigirá lanzar actualizaciones periódicas desde el Paso 0 para evitar que caiga la base de jugadores.";
@@ -138,54 +138,54 @@ namespace GameStudioDeals.UI.Gameplay
                 "Suscripción Mensual",
                 "Ingreso mensual muy estable y predecible. Con contenido constante mantiene buena aceptación.",
                 anoDesbloqueo: 2000,
-                costoImplementacionUSD: 180_000f,
+                costoImplementacionUSD: 270_000f,
                 semanasExtra: 1,
-                costoMantenimientoMensualUSD: 25_000f),
+                costoMantenimientoMensualUSD: 38_000f),
 
             new DefinicionOpcionServicio(
                 TipoOpcionServicio.TiendaSkinsPersonajes,
                 "Tienda de Skins de Personajes",
                 "Ingreso mensual medio puramente cosmético. No afecta la reputación y tiene alta aceptación.",
                 anoDesbloqueo: 2006,
-                costoImplementacionUSD: 160_000f,
+                costoImplementacionUSD: 240_000f,
                 semanasExtra: 1,
-                costoMantenimientoMensualUSD: 20_000f),
+                costoMantenimientoMensualUSD: 30_000f),
 
             new DefinicionOpcionServicio(
                 TipoOpcionServicio.TiendaSkinsArmasVehiculos,
                 "Tienda de Skins de Armas y Vehículos",
                 "Muy rentable en Shooters, Battle Royale y Carreras. Alta aceptación y gran complemento del Pase.",
                 anoDesbloqueo: 2008,
-                costoImplementacionUSD: 190_000f,
+                costoImplementacionUSD: 285_000f,
                 semanasExtra: 1,
-                costoMantenimientoMensualUSD: 22_000f),
+                costoMantenimientoMensualUSD: 33_000f),
 
             new DefinicionOpcionServicio(
                 TipoOpcionServicio.SistemaGacha,
                 "Sistema Gacha de Personajes y Armas",
                 "Ingreso mensual masivo si triunfa. Exige nuevos personajes cada parche; riesgo de reputación si se abusa.",
                 anoDesbloqueo: 2012,
-                costoImplementacionUSD: 320_000f,
+                costoImplementacionUSD: 480_000f,
                 semanasExtra: 2,
-                costoMantenimientoMensualUSD: 45_000f),
+                costoMantenimientoMensualUSD: 68_000f),
 
             new DefinicionOpcionServicio(
                 TipoOpcionServicio.PaseBatallaTemporadas,
                 "Pase de Batalla por Temporadas",
                 "Ingreso alto que mantiene activos a los jugadores más tiempo. Requiere nueva temporada cada 2-3 meses.",
                 anoDesbloqueo: 2017,
-                costoImplementacionUSD: 260_000f,
+                costoImplementacionUSD: 390_000f,
                 semanasExtra: 1,
-                costoMantenimientoMensualUSD: 35_000f),
+                costoMantenimientoMensualUSD: 52_000f),
 
             new DefinicionOpcionServicio(
                 TipoOpcionServicio.EventosTemporalesModosLimitados,
                 "Eventos Temporales y Modos Limitados",
                 "No cobra directo, pero frena la caída de jugadores y sube el Hype. Aumenta un poco el mantenimiento mensual.",
                 anoDesbloqueo: 2004,
-                costoImplementacionUSD: 140_000f,
+                costoImplementacionUSD: 210_000f,
                 semanasExtra: 1,
-                costoMantenimientoMensualUSD: 30_000f)
+                costoMantenimientoMensualUSD: 45_000f)
         };
 
         public static DefinicionOpcionServicio ObtenerDefinicion(TipoOpcionServicio tipo)

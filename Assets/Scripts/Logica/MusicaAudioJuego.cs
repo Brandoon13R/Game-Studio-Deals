@@ -72,9 +72,9 @@ namespace GameStudioDeals.UI.Gameplay
         public const int CostoDesbloqueoTecnologiaPTS = 10;
         public const int CostoDesbloqueoTramoPistasPTS = 5;
         public const int CostoDesbloqueoFoleyPTS = 10;
-        public const long CostoDesbloqueoFoleyUSD = 40_000L;
+        public const long CostoDesbloqueoFoleyUSD = 60_000L;
         public const int CostoDesbloqueoDisenoAAAPTS = 15;
-        public const long CostoDesbloqueoDisenoAAAUSD = 180_000L;
+        public const long CostoDesbloqueoDisenoAAAUSD = 270_000L;
 
         public const int AnoEstereo20 = 2000;
         public const int AnoEnvolvente51 = 2001;
@@ -434,13 +434,13 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 (float costoBase, float costoPorPista) = datos.composicionMusical switch
                 {
-                    NivelComposicionMusical.CompositorIndieDigital => (80_000f, 6_000f),
-                    NivelComposicionMusical.BandaRockAlternativo => (380_000f, 22_000f),
-                    NivelComposicionMusical.DJElectronicaSynth => (360_000f, 20_000f),
-                    NivelComposicionMusical.CompositorProEstudio => (520_000f, 28_000f),
-                    NivelComposicionMusical.MusicaLicenciada => (1_800_000f, 140_000f),
-                    NivelComposicionMusical.OrquestaSinfonicaAAA => (4_500_000f, 180_000f),
-                    _ => (25_000f, 2_000f)
+                    NivelComposicionMusical.CompositorIndieDigital => (120_000f, 9_000f),
+                    NivelComposicionMusical.BandaRockAlternativo => (570_000f, 33_000f),
+                    NivelComposicionMusical.DJElectronicaSynth => (540_000f, 30_000f),
+                    NivelComposicionMusical.CompositorProEstudio => (780_000f, 42_000f),
+                    NivelComposicionMusical.MusicaLicenciada => (2_700_000f, 210_000f),
+                    NivelComposicionMusical.OrquestaSinfonicaAAA => (6_800_000f, 270_000f),
+                    _ => (35_000f, 3_000f)
                 };
                 total += costoBase + (pistas * costoPorPista);
             }
@@ -448,7 +448,7 @@ namespace GameStudioDeals.UI.Gameplay
             // 2. Música dinámica en tiempo real
             if (datos.activarMusicaDinamica)
             {
-                total += 350_000f;
+                total += 525_000f;
             }
 
             // 3. Tecnología de audio (solo si está desbloqueada)
@@ -456,9 +456,9 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 total += datos.tecnologiaAudio switch
                 {
-                    TecnologiaAudio.Envolvente51 => 220_000f,
-                    TecnologiaAudio.Envolvente71Binaural => 750_000f,
-                    TecnologiaAudio.AudioEspacial3DAtmos => 2_100_000f,
+                    TecnologiaAudio.Envolvente51 => 330_000f,
+                    TecnologiaAudio.Envolvente71Binaural => 1_150_000f,
+                    TecnologiaAudio.AudioEspacial3DAtmos => 3_200_000f,
                     _ => 0f
                 };
             }
@@ -468,16 +468,16 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 total += datos.efectosSonidoSFX switch
                 {
-                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 420_000f,
-                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 2_400_000f,
-                    _ => 30_000f
+                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 630_000f,
+                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 3_600_000f,
+                    _ => 45_000f
                 };
             }
 
             // 5. Acústica dinámica (eco y reverberación por entorno)
             if (datos.activarAcusticaDinamica)
             {
-                total += 550_000f;
+                total += 825_000f;
             }
 
             return Mathf.Round(total);
@@ -602,15 +602,15 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static string FormatearSFX(NivelEfectosSonidoSFX sfx) => sfx switch
         {
-            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación Foley Propia (+$420K)",
-            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Diseño Sonoro AAA (+$2.4M)",
-            _ => "Librería Básica (+$30K)"
+            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación Foley Propia (+$630K)",
+            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Diseño Sonoro AAA (+$3.6M)",
+            _ => "Librería Básica (+$45K)"
         };
 
         public static string ObtenerDescripcionSFX(NivelEfectosSonidoSFX sfx) => sfx switch
         {
-            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación propia de pisadas, golpes y objetos reales en estudio (Desbloqueo: 10 PTS • $40K).",
-            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Motores reales, armas en campo abierto y paisajes sonoros complejos (Desbloqueo: 15 PTS • $180K).",
+            NivelEfectosSonidoSFX.GrabacionFoleyPropia => "Grabación propia de pisadas, golpes y objetos reales en estudio (Desbloqueo: 10 PTS • $60K).",
+            NivelEfectosSonidoSFX.DisenoSonoroAAA => "Motores reales, armas en campo abierto y paisajes sonoros complejos (Desbloqueo: 15 PTS • $270K).",
             _ => "Sonidos genéricos de librería incluidos gratis desde el inicio."
         };
 

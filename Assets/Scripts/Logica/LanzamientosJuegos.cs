@@ -293,11 +293,11 @@ namespace GameStudioDeals.UI.Gameplay
         public const int MesesAvisoSalidaProxima = DatosConsola.MesesAvisoSalidaProxima;
         public const string MensajeSalidaProxima = DatosConsola.MensajeSalidaProxima;
 
-        public const float CostoBaseEdicionColeccionistaUSD = 150_000f;
-        public const float CostoExtraArtbookUSD = 45_000f;
-        public const float CostoExtraBandaSonoraCDUSD = 35_000f;
-        public const float CostoExtraSteelbookUSD = 60_000f;
-        public const float CostoExtraFiguraColeccionUSD = 140_000f;
+        public const float CostoBaseEdicionColeccionistaUSD = 225_000f;
+        public const float CostoExtraArtbookUSD = 68_000f;
+        public const float CostoExtraBandaSonoraCDUSD = 52_000f;
+        public const float CostoExtraSteelbookUSD = 90_000f;
+        public const float CostoExtraFiguraColeccionUSD = 210_000f;
 
         public static readonly DefinicionCampanaMarketing[] CatalogoMarketing =
         {
@@ -306,56 +306,56 @@ namespace GameStudioDeals.UI.Gameplay
                 "Revista y Prensa Especializada",
                 "Bajo",
                 "Buen Hype inicial, especialmente efectivo en la era dorada de revistas (2000–2008).",
-                anoDesbloqueo: 2000, costoUSD: 40_000f, semanasExtra: 0, bonoHypeBase: 8f, bonoConfianza: 4f),
+                anoDesbloqueo: 2000, costoUSD: 60_000f, semanasExtra: 0, bonoHypeBase: 8f, bonoConfianza: 4f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.DemoJugableGratuita,
                 "Demo Jugable Gratuita",
                 "Medio",
                 "Sube mucho la confianza y previene malas ventas si el juego tiene buena calidad.",
-                anoDesbloqueo: 2000, costoUSD: 140_000f, semanasExtra: 1, bonoHypeBase: 10f, bonoConfianza: 18f),
+                anoDesbloqueo: 2000, costoUSD: 210_000f, semanasExtra: 1, bonoHypeBase: 10f, bonoConfianza: 18f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.TrailerGameplay,
                 "Tráiler de Gameplay",
                 "Medio",
                 "Muestra jugabilidad real; genera Hype sólido y realista antes del estreno.",
-                anoDesbloqueo: 2000, costoUSD: 160_000f, semanasExtra: 0, bonoHypeBase: 14f, bonoConfianza: 10f),
+                anoDesbloqueo: 2000, costoUSD: 240_000f, semanasExtra: 0, bonoHypeBase: 14f, bonoConfianza: 10f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.TrailerCGICinematico,
                 "Tráiler CGI Cinemático",
                 "Alto",
                 "Dispara el Hype al máximo antes del estreno con producción audiovisual de alto impacto.",
-                anoDesbloqueo: 2000, costoUSD: 450_000f, semanasExtra: 1, bonoHypeBase: 26f, bonoConfianza: 2f),
+                anoDesbloqueo: 2000, costoUSD: 680_000f, semanasExtra: 1, bonoHypeBase: 26f, bonoConfianza: 2f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.PresentacionFerias,
                 "Presentación en Ferias (E3 / Gamescom)",
                 "Muy Alto",
                 "Exposición masiva ante prensa mundial y jugadores; ideal para títulos AA y AAA.",
-                anoDesbloqueo: 2000, costoUSD: 950_000f, semanasExtra: 1, bonoHypeBase: 34f, bonoConfianza: 10f),
+                anoDesbloqueo: 2000, costoUSD: 1_500_000f, semanasExtra: 1, bonoHypeBase: 34f, bonoConfianza: 10f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.CampanaRedesSociales,
                 "Campaña en Redes Sociales",
                 "Bajo-Medio",
                 "Era YouTube, Facebook y Twitter; gran alcance viral con presupuesto moderado.",
-                anoDesbloqueo: 2006, costoUSD: 95_000f, semanasExtra: 0, bonoHypeBase: 15f, bonoConfianza: 6f),
+                anoDesbloqueo: 2006, costoUSD: 145_000f, semanasExtra: 0, bonoHypeBase: 15f, bonoConfianza: 6f),
 
             new DefinicionCampanaMarketing(
                 TipoCampanaMarketing.CampanaStreamersCreadores,
                 "Campaña con Streamers y Creadores",
                 "Medio-Alto",
                 "Auge de Twitch y YouTube Gaming; ideal para Battle Royale, Soulslike e indies virales.",
-                anoDesbloqueo: 2012, costoUSD: 320_000f, semanasExtra: 0, bonoHypeBase: 24f, bonoConfianza: 12f)
+                anoDesbloqueo: 2012, costoUSD: 480_000f, semanasExtra: 0, bonoHypeBase: 24f, bonoConfianza: 12f)
         };
 
         public static readonly DefinicionPlataforma[] CatalogoPlataformas =
         {
-            new DefinicionPlataforma(PlataformaLanzamiento.PC, "PC (Sin licencia de consola)", 2000, 60_000f, 1, 1.00f),
-            new DefinicionPlataforma(PlataformaLanzamiento.IOSAppStore, "iOS • App Store", 2008, 90_000f, 1, 1.15f),
-            new DefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay, "Android • Google Play", 2008, 85_000f, 1, 1.20f)
+            new DefinicionPlataforma(PlataformaLanzamiento.PC, "PC (Sin licencia de consola)", 2000, 90_000f, 1, 1.00f),
+            new DefinicionPlataforma(PlataformaLanzamiento.IOSAppStore, "iOS • App Store", 2008, 135_000f, 1, 1.15f),
+            new DefinicionPlataforma(PlataformaLanzamiento.AndroidGooglePlay, "Android • Google Play", 2008, 130_000f, 1, 1.20f)
         };
 
         // =====================================================================

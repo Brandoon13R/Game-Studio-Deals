@@ -220,96 +220,96 @@ namespace GameStudioDeals.UI.Gameplay
                 case "texturas":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_texturas_medio", "Calidad de Texturas (Medio)", 2002, 10, 25_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_texturas_alto", "Calidad de Texturas (Alto)", 2006, 14, 120_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_texturas_ultra", "Calidad de Texturas (Ultra)", 2014, 18, 450_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_texturas_medio", "Calidad de Texturas (Medio)", 2002, 10, 40_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_texturas_alto", "Calidad de Texturas (Alto)", 2006, 14, 180_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_texturas_ultra", "Calidad de Texturas (Ultra)", 2014, 18, 680_000L),
                         _ => CrearDatoTechGratis("Calidad de Texturas (Básico)")
                     };
 
                 case "iluminacion":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_iluminacion_medio", "Sistema de Iluminación (Medio)", 2003, 10, 30_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_iluminacion_alto", "Sistema de Iluminación (Alto)", 2007, 15, 150_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_iluminacion_ultra", "Sistema de Iluminación (Ultra)", 2016, 20, 600_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_iluminacion_medio", "Sistema de Iluminación (Medio)", 2003, 10, 45_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_iluminacion_alto", "Sistema de Iluminación (Alto)", 2007, 15, 225_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_iluminacion_ultra", "Sistema de Iluminación (Ultra)", 2016, 20, 900_000L),
                         _ => CrearDatoTechGratis("Sistema de Iluminación (Básico)")
                     };
 
                 case "sombras":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_sombras_medio", "Nivel de Sombras (Medio)", 2004, 10, 20_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_sombras_alto", "Nivel de Sombras (Alto)", 2008, 13, 90_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_sombras_ultra", "Nivel de Sombras (Ultra)", 2015, 17, 350_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_sombras_medio", "Nivel de Sombras (Medio)", 2004, 10, 30_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_sombras_alto", "Nivel de Sombras (Alto)", 2008, 13, 135_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_sombras_ultra", "Nivel de Sombras (Ultra)", 2015, 17, 525_000L),
                         _ => CrearDatoTechGratis("Nivel de Sombras (Básico)")
                     };
 
                 case "efectosVisuales":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_particulas_medio", "Efectos Visuales (Medio)", 2003, 10, 25_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_particulas_alto", "Efectos Visuales (Alto)", 2008, 14, 110_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_particulas_ultra", "Efectos Visuales (Ultra)", 2015, 18, 400_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_particulas_medio", "Efectos Visuales (Medio)", 2003, 10, 40_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_particulas_alto", "Efectos Visuales (Alto)", 2008, 14, 165_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_particulas_ultra", "Efectos Visuales (Ultra)", 2015, 18, 600_000L),
                         _ => CrearDatoTechGratis("Efectos Visuales (Básico)")
                     };
 
                 case "fisica":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_fisica_medio", "Motor de Física (Medio)", 2002, 12, 50_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_fisica_alto", "Motor de Física (Alto)", 2007, 16, 220_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_fisica_ultra", "Motor de Física (Ultra)", 2015, 20, 750_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_fisica_medio", "Motor de Física (Medio)", 2002, 12, 75_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_fisica_alto", "Motor de Física (Alto)", 2007, 16, 330_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_fisica_ultra", "Motor de Física (Ultra)", 2015, 20, 1_150_000L),
                         _ => CrearDatoTechGratis("Motor de Física (Básico)")
                     };
 
                 case "destruccion":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_destruccion_medio", "Destrucción de Escenarios (Medio)", 2001, 11, 40_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_destruccion_alto", "Destrucción de Escenarios (Alto)", 2008, 15, 180_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_destruccion_ultra", "Destrucción de Escenarios (Ultra)", 2016, 19, 650_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_destruccion_medio", "Destrucción de Escenarios (Medio)", 2001, 11, 60_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_destruccion_alto", "Destrucción de Escenarios (Alto)", 2008, 15, 270_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_destruccion_ultra", "Destrucción de Escenarios (Ultra)", 2016, 19, 975_000L),
                         _ => CrearDatoTechGratis("Destrucción de Escenarios (Básico)")
                     };
 
                 case "agua":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_agua_medio", "Comportamiento del Agua (Medio)", 2002, 10, 30_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_agua_alto", "Comportamiento del Agua (Alto)", 2006, 13, 100_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_agua_ultra", "Comportamiento del Agua (Ultra)", 2014, 16, 380_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_agua_medio", "Comportamiento del Agua (Medio)", 2002, 10, 45_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_agua_alto", "Comportamiento del Agua (Alto)", 2006, 13, 150_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_agua_ultra", "Comportamiento del Agua (Ultra)", 2014, 16, 570_000L),
                         _ => CrearDatoTechGratis("Comportamiento del Agua (Estática)")
                     };
 
                 case "reflejos":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_reflejos_medio", "Reflejos (Medio SSR)", 2011, 12, 80_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_reflejos_alto", "Reflejos (Alto Híbrido)", 2015, 16, 250_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_reflejos_ultra", "Reflejos (Ray Tracing)", 2018, 20, 900_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_reflejos_medio", "Reflejos (Medio SSR)", 2011, 12, 120_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_reflejos_alto", "Reflejos (Alto Híbrido)", 2015, 16, 375_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_reflejos_ultra", "Reflejos (Ray Tracing)", 2018, 20, 1_350_000L),
                         _ => CrearDatoTechGratis("Reflejos (Básico)")
                     };
 
                 case "clima":
                     return nivel switch
                     {
-                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_clima_medio", "Clima Dinámico (Medio)", 2004, 10, 25_000L),
-                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_clima_alto", "Clima Dinámico (Alto)", 2013, 14, 120_000L),
-                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_clima_ultra", "Clima Dinámico (Ultra)", 2018, 17, 420_000L),
+                        (int)NivelCalidadGrafica.Medio => CrearDatoTech("graf_clima_medio", "Clima Dinámico (Medio)", 2004, 10, 40_000L),
+                        (int)NivelCalidadGrafica.Alto => CrearDatoTech("graf_clima_alto", "Clima Dinámico (Alto)", 2013, 14, 180_000L),
+                        (int)NivelCalidadGrafica.Ultra => CrearDatoTech("graf_clima_ultra", "Clima Dinámico (Ultra)", 2018, 17, 630_000L),
                         _ => CrearDatoTechGratis("Clima Dinámico (Básico)")
                     };
 
                 case "animaciones":
                     return nivel switch
                     {
-                        (int)NivelAnimaciones.CapturaMovimiento => CrearDatoTech("graf_animaciones_mocap", "Animaciones (MoCap)", 2005, 18, 500_000L),
+                        (int)NivelAnimaciones.CapturaMovimiento => CrearDatoTech("graf_animaciones_mocap", "Animaciones (MoCap)", 2005, 18, 750_000L),
                         _ => CrearDatoTechGratis("Animaciones (Básicas / Hechas a Mano)")
                     };
 
                 case "expresionesFaciales":
                     return nivel switch
                     {
-                        (int)NivelExpresionesFaciales.DetalladasAMano => CrearDatoTech("graf_faciales_detalladas", "Expresiones Faciales (Detalladas)", 2004, 12, 60_000L),
-                        (int)NivelExpresionesFaciales.CapturaFacial3D => CrearDatoTech("graf_faciales_captura3d", "Expresiones Faciales (Captura AAA)", 2011, 20, 800_000L),
+                        (int)NivelExpresionesFaciales.DetalladasAMano => CrearDatoTech("graf_faciales_detalladas", "Expresiones Faciales (Detalladas)", 2004, 12, 90_000L),
+                        (int)NivelExpresionesFaciales.CapturaFacial3D => CrearDatoTech("graf_faciales_captura3d", "Expresiones Faciales (Captura AAA)", 2011, 20, 1_200_000L),
                         _ => CrearDatoTechGratis("Expresiones Faciales (Básicas)")
                     };
 
@@ -577,22 +577,22 @@ namespace GameStudioDeals.UI.Gameplay
 
             total += historia.personajes switch
             {
-                NivelPersonajes.Basicos => 120_000f,
-                NivelPersonajes.Desarrollados => 650_000f,
-                NivelPersonajes.Complejos => 2_400_000f,
-                NivelPersonajes.ElencoAAA => 8_500_000f,
+                NivelPersonajes.Basicos => 180_000f,
+                NivelPersonajes.Desarrollados => 950_000f,
+                NivelPersonajes.Complejos => 3_600_000f,
+                NivelPersonajes.ElencoAAA => 12_500_000f,
                 _ => 0f
             };
 
             // Costo extra por protagonistas adicionales y villanos
-            total += Mathf.Max(0, historia.cantidadProtagonistas - 1) * 180_000f;
-            total += Mathf.Max(0, historia.cantidadVillanos) * 150_000f;
+            total += Mathf.Max(0, historia.cantidadProtagonistas - 1) * 270_000f;
+            total += Mathf.Max(0, historia.cantidadVillanos) * 225_000f;
 
             // Sistema de diálogos
             total += historia.sistemaDialogos switch
             {
-                SistemaDialogos.OpcionesSimples => 220_000f,
-                SistemaDialogos.ArbolConsecuencias => 1_100_000f,
+                SistemaDialogos.OpcionesSimples => 330_000f,
+                SistemaDialogos.ArbolConsecuencias => 1_800_000f,
                 _ => 0f
             };
 
@@ -602,39 +602,39 @@ namespace GameStudioDeals.UI.Gameplay
                 int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
                 float costoPorAliado = historia.tipoCompanerosNPC switch
                 {
-                    TipoCompanerosNPC.CompanerosConDialogo => 280_000f,
-                    TipoCompanerosNPC.EscuadronHistoriasPropias => 520_000f,
-                    TipoCompanerosNPC.SistemaAfinidadRelaciones => 850_000f,
-                    _ => 140_000f
+                    TipoCompanerosNPC.CompanerosConDialogo => 420_000f,
+                    TipoCompanerosNPC.EscuadronHistoriasPropias => 780_000f,
+                    TipoCompanerosNPC.SistemaAfinidadRelaciones => 1_300_000f,
+                    _ => 210_000f
                 };
                 total += aliados * costoPorAliado;
             }
 
             total += historia.duracion switch
             {
-                DuracionCampana.Corta_2a5h => 180_000f,
-                DuracionCampana.Media_6a15h => 950_000f,
-                DuracionCampana.Larga_16a40h => 3_800_000f,
-                DuracionCampana.Epica_MasDe40h => 11_000_000f,
+                DuracionCampana.Corta_2a5h => 270_000f,
+                DuracionCampana.Media_6a15h => 1_450_000f,
+                DuracionCampana.Larga_16a40h => 5_700_000f,
+                DuracionCampana.Epica_MasDe40h => 16_000_000f,
                 _ => 0f
             };
 
             total += historia.cinematicas switch
             {
-                NivelCinematicas.DialogosTexto => 50_000f,
-                NivelCinematicas.Ilustradas2D => 350_000f,
-                NivelCinematicas.EnTiempoReal => 2_800_000f,
-                NivelCinematicas.PreRenderizadasAAA => 9_500_000f,
+                NivelCinematicas.DialogosTexto => 75_000f,
+                NivelCinematicas.Ilustradas2D => 525_000f,
+                NivelCinematicas.EnTiempoReal => 4_200_000f,
+                NivelCinematicas.PreRenderizadasAAA => 14_000_000f,
                 _ => 0f
             };
 
             // Costo extra por múltiples finales y misiones secundarias
             if (historia.activarMultiplesFinales)
             {
-                total += Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 250_000f;
+                total += Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 375_000f;
             }
 
-            total += Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30) * 60_000f;
+            total += Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30) * 90_000f;
 
             return total;
         }
@@ -746,18 +746,18 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 total += graficos.animaciones switch
                 {
-                    NivelAnimaciones.HechasAMano => 850_000f,
-                    NivelAnimaciones.CapturaMovimiento => 4_200_000f,
-                    _ => 120_000f
+                    NivelAnimaciones.HechasAMano => 1_300_000f,
+                    NivelAnimaciones.CapturaMovimiento => 6_300_000f,
+                    _ => 180_000f
                 };
             }
             if (graficos.activarExpresionesFaciales && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("expresionesFaciales", (int)graficos.expresionesFaciales, anoActual)))
             {
                 total += graficos.expresionesFaciales switch
                 {
-                    NivelExpresionesFaciales.DetalladasAMano => 1_100_000f,
-                    NivelExpresionesFaciales.CapturaFacial3D => 4_800_000f,
-                    _ => 180_000f
+                    NivelExpresionesFaciales.DetalladasAMano => 1_750_000f,
+                    NivelExpresionesFaciales.CapturaFacial3D => 7_200_000f,
+                    _ => 270_000f
                 };
             }
             if (graficos.activarAgua && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("agua", (int)graficos.agua, anoActual)))
@@ -818,10 +818,10 @@ namespace GameStudioDeals.UI.Gameplay
         {
             float baseUSD = nivel switch
             {
-                NivelCalidadGrafica.Basico => 100_000f,
-                NivelCalidadGrafica.Medio => 550_000f,
-                NivelCalidadGrafica.Alto => 2_200_000f,
-                NivelCalidadGrafica.Ultra => 6_000_000f,
+                NivelCalidadGrafica.Basico => 150_000f,
+                NivelCalidadGrafica.Medio => 825_000f,
+                NivelCalidadGrafica.Alto => 3_300_000f,
+                NivelCalidadGrafica.Ultra => 9_000_000f,
                 _ => 0f
             };
 

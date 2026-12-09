@@ -519,31 +519,31 @@ namespace GameStudioDeals.UI.Gameplay
 
                 switch (g.idGenero.Trim().ToLowerInvariant())
                 {
-                    case "novela_visual": g.costoBaseDesarrollo = 25_000f; break;
-                    case "aventura_narrativa": g.costoBaseDesarrollo = 120_000f; break;
-                    case "simulacion_gestion_tycoon": g.costoBaseDesarrollo = 120_000f; break;
-                    case "plataformas_3d": g.costoBaseDesarrollo = 120_000f; break;
-                    case "rpg_turnos": g.costoBaseDesarrollo = 150_000f; break;
-                    case "estrategia_turnos_tactica": g.costoBaseDesarrollo = 150_000f; break;
-                    case "survival_horror": g.costoBaseDesarrollo = 180_000f; break;
-                    case "lucha_combate_1v1": g.costoBaseDesarrollo = 180_000f; break;
-                    case "accion_aventura": g.costoBaseDesarrollo = 200_000f; break;
-                    case "sigilo_infiltracion": g.costoBaseDesarrollo = 200_000f; break;
-                    case "rts": g.costoBaseDesarrollo = 200_000f; break;
-                    case "simulador_vida": g.costoBaseDesarrollo = 200_000f; break;
-                    case "hack_and_slash": g.costoBaseDesarrollo = 220_000f; break;
-                    case "deportes_directo": g.costoBaseDesarrollo = 220_000f; break;
-                    case "carreras_conduccion": g.costoBaseDesarrollo = 240_000f; break;
-                    case "fps": g.costoBaseDesarrollo = 250_000f; break;
-                    case "survival_crafting": g.costoBaseDesarrollo = 250_000f; break;
-                    case "tps": g.costoBaseDesarrollo = 280_000f; break;
-                    case "arpg": g.costoBaseDesarrollo = 350_000f; break;
-                    case "soulslike": g.costoBaseDesarrollo = 400_000f; break;
-                    case "moba": g.costoBaseDesarrollo = 500_000f; break;
-                    case "battle_royale": g.costoBaseDesarrollo = 600_000f; break;
-                    case "extraction_shooter": g.costoBaseDesarrollo = 650_000f; break;
-                    case "mundo_abierto_sandbox": g.costoBaseDesarrollo = 800_000f; break;
-                    case "mmorpg": g.costoBaseDesarrollo = 1_200_000f; break;
+                    case "novela_visual": g.costoBaseDesarrollo = 40_000f; break;
+                    case "aventura_narrativa": g.costoBaseDesarrollo = 180_000f; break;
+                    case "simulacion_gestion_tycoon": g.costoBaseDesarrollo = 180_000f; break;
+                    case "plataformas_3d": g.costoBaseDesarrollo = 180_000f; break;
+                    case "rpg_turnos": g.costoBaseDesarrollo = 225_000f; break;
+                    case "estrategia_turnos_tactica": g.costoBaseDesarrollo = 225_000f; break;
+                    case "survival_horror": g.costoBaseDesarrollo = 270_000f; break;
+                    case "lucha_combate_1v1": g.costoBaseDesarrollo = 270_000f; break;
+                    case "accion_aventura": g.costoBaseDesarrollo = 300_000f; break;
+                    case "sigilo_infiltracion": g.costoBaseDesarrollo = 300_000f; break;
+                    case "rts": g.costoBaseDesarrollo = 300_000f; break;
+                    case "simulador_vida": g.costoBaseDesarrollo = 300_000f; break;
+                    case "hack_and_slash": g.costoBaseDesarrollo = 330_000f; break;
+                    case "deportes_directo": g.costoBaseDesarrollo = 330_000f; break;
+                    case "carreras_conduccion": g.costoBaseDesarrollo = 360_000f; break;
+                    case "fps": g.costoBaseDesarrollo = 375_000f; break;
+                    case "survival_crafting": g.costoBaseDesarrollo = 375_000f; break;
+                    case "tps": g.costoBaseDesarrollo = 420_000f; break;
+                    case "arpg": g.costoBaseDesarrollo = 525_000f; break;
+                    case "soulslike": g.costoBaseDesarrollo = 600_000f; break;
+                    case "moba": g.costoBaseDesarrollo = 750_000f; break;
+                    case "battle_royale": g.costoBaseDesarrollo = 900_000f; break;
+                    case "extraction_shooter": g.costoBaseDesarrollo = 980_000f; break;
+                    case "mundo_abierto_sandbox": g.costoBaseDesarrollo = 1_200_000f; break;
+                    case "mmorpg": g.costoBaseDesarrollo = 1_800_000f; break;
                 }
             }
         }

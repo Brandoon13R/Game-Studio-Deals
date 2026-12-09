@@ -259,55 +259,55 @@ namespace GameStudioDeals.UI.Gameplay
                 BloqueMecanica.CombateYAccion,
                 "Combate Cuerpo a Cuerpo (Melee)",
                 "Golpes, combos y armas blancas.",
-                95_000f, 1),
+                145_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaEsquive,
                 BloqueMecanica.CombateYAccion,
                 "Sistema de Esquive",
                 "Rodar, dash o evasión rápida.",
-                65_000f, 1),
+                95_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaParry,
                 BloqueMecanica.CombateYAccion,
                 "Sistema de Parry",
                 "Bloqueo perfecto y contraataque con ventana de tiempo.",
-                85_000f, 1),
+                130_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaCobertura,
                 BloqueMecanica.CombateYAccion,
                 "Sistema de Cobertura",
                 "Cubrirse en paredes, autos y objetos.",
-                110_000f, 1),
+                165_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.DisparosYBalistica,
                 BloqueMecanica.CombateYAccion,
                 "Disparos y Balística",
                 "Armas de fuego, apuntado y retroceso.",
-                140_000f, 1),
+                210_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SigiloYAsesinatos,
                 BloqueMecanica.CombateYAccion,
                 "Sigilo y Asesinatos",
                 "Ocultarse, distraer enemigos y ataques silenciosos.",
-                150_000f, 1),
+                225_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaMagia,
                 BloqueMecanica.CombateYAccion,
                 "Sistema de Magia",
                 "Hechizos, maná y encantamientos (ideal para Fantasía / RPG).",
-                160_000f, 1),
+                240_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.PoderesSobrenaturales,
                 BloqueMecanica.CombateYAccion,
                 "Poderes Sobrenaturales / Habilidades Especiales",
                 "Superpoderes, implantes o habilidades definitivas (Sci-Fi, Cyberpunk o Acción).",
-                180_000f, 1),
+                270_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaCuracion,
                 BloqueMecanica.CombateYAccion,
                 "Sistema de Curación",
                 "Botiquines, pociones, fogatas o regeneración.",
-                55_000f, 1),
+                85_000f, 1),
 
             // 2. Mundo, Vehículos y Crimen
             new DefinicionMecanicaSistema(
@@ -315,31 +315,31 @@ namespace GameStudioDeals.UI.Gameplay
                 BloqueMecanica.MundoVehiculosYCrimen,
                 "Conducción y Robo de Vehículos",
                 "Manejar autos, motos, barcos o aeronaves.",
-                260_000f, 1),
+                390_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.ModificacionVehiculosTuning,
                 BloqueMecanica.MundoVehiculosYCrimen,
                 "Modificación de Vehículos (Tuning)",
                 "Personalizar motores, pintura, blindaje o estética.",
-                180_000f, 1),
+                270_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.AtracosYRobos,
                 BloqueMecanica.MundoVehiculosYCrimen,
                 "Atracos y Robos",
                 "Planear y ejecutar robos a bancos, tiendas o convoyes.",
-                240_000f, 1),
+                360_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.ExploracionMundoAbierto,
                 BloqueMecanica.MundoVehiculosYCrimen,
                 "Exploración de Mundo Abierto",
                 "Mapa libre con puntos de interés y viaje rápido.",
-                420_000f, 2),
+                630_000f, 2),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.IAReactivaPoliciaNPC,
                 BloqueMecanica.MundoVehiculosYCrimen,
                 "IA Reactiva (Policía / Rutinas NPC)",
                 "Sistema de búsqueda policial y ciudadanos con vida propia.",
-                320_000f, 2),
+                480_000f, 2),
 
             // 3. Progresión y Gestión
             new DefinicionMecanicaSistema(
@@ -347,31 +347,31 @@ namespace GameStudioDeals.UI.Gameplay
                 BloqueMecanica.ProgresionYGestion,
                 "Sistema de Inventario y Loot",
                 "Mochila, equipamiento, peso y recolección de objetos.",
-                145_000f, 1),
+                220_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.ArbolHabilidadesYNiveles,
                 BloqueMecanica.ProgresionYGestion,
                 "Árbol de Habilidades y Niveles",
                 "Ganar experiencia y desbloquear mejoras para el personaje.",
-                170_000f, 1),
+                255_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.CrafteoYFabricacion,
                 BloqueMecanica.ProgresionYGestion,
                 "Crafteo y Fabricación",
                 "Recolectar materiales para crear armas, armaduras o consumibles.",
-                165_000f, 1),
+                250_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.EconomiaYTiendasInternas,
                 BloqueMecanica.ProgresionYGestion,
                 "Economía y Tiendas Internas",
                 "Comprar propiedades, equipo o comerciar con NPCs.",
-                135_000f, 1),
+                200_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.ConstruccionBasesAsentamientos,
                 BloqueMecanica.ProgresionYGestion,
                 "Construcción de Bases / Asentamientos",
                 "Edificar refugios o gestionar tu propio territorio.",
-                290_000f, 2),
+                435_000f, 2),
 
             // 4. Modos Extra y Comunidad
             new DefinicionMecanicaSistema(
@@ -379,19 +379,19 @@ namespace GameStudioDeals.UI.Gameplay
                 BloqueMecanica.ModosExtraYComunidad,
                 "Multijugador Cooperativo (Co-op)",
                 "Jugar la campaña o misiones con amigos.",
-                450_000f, 2),
+                680_000f, 2),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.MultijugadorCompetitivo,
                 BloqueMecanica.ModosExtraYComunidad,
                 "Multijugador Competitivo (PvP / Battle Royale)",
                 "Partidas contra otros jugadores.",
-                580_000f, 3),
+                870_000f, 3),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.MinijuegosYActividades,
                 BloqueMecanica.ModosExtraYComunidad,
                 "Minijuegos y Actividades",
                 "Póker, pesca, carreras callejeras o arcades dentro del juego.",
-                190_000f, 1)
+                285_000f, 1)
         };
 
         public static string ObtenerNombreBloque(BloqueMecanica bloque) => bloque switch
