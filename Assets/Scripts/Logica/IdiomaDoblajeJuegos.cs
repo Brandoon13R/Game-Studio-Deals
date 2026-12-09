@@ -234,8 +234,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (!EstaEstudioDesbloqueado(doblaje.indiceEmpresaDoblaje)) return 0;
 
             int idx = Mathf.Clamp(doblaje.indiceEmpresaDoblaje, 0, EmpresasDoblaje.Length - 1);
-            int semanasEmpresa = Mathf.RoundToInt(Mathf.Lerp(2f, 8f, idx / 9f));
-            int idiomasAdicionales = Mathf.Max(0, Mathf.Max(1, doblaje.ContarIdiomasActivos()) - 1);
+            int semanasEmpresa = ReglasProduccion.RebalancearSemanasPorTramo(Mathf.RoundToInt(Mathf.Lerp(2f, 8f, idx / 9f)));
+            int idiomasAdicionales = ReglasProduccion.RebalancearSemanasPorTramo(Mathf.Max(0, Mathf.Max(1, doblaje.ContarIdiomasActivos()) - 1));
             return semanasEmpresa + idiomasAdicionales;
         }
 

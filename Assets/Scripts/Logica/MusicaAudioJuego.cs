@@ -497,48 +497,51 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!filtrarDesbloqueo || EstaComposicionDesbloqueada(datos.composicionMusical))
             {
+                // Antes 1/2/3/3/4/3/7 -> ahora 1/1/2/2/2/2/4
                 semanas += datos.composicionMusical switch
                 {
-                    NivelComposicionMusical.CompositorIndieDigital => 2,
-                    NivelComposicionMusical.BandaRockAlternativo => 3,
-                    NivelComposicionMusical.DJElectronicaSynth => 3,
-                    NivelComposicionMusical.CompositorProEstudio => 4,
-                    NivelComposicionMusical.MusicaLicenciada => 3,
-                    NivelComposicionMusical.OrquestaSinfonicaAAA => 7,
+                    NivelComposicionMusical.CompositorIndieDigital => 1,
+                    NivelComposicionMusical.BandaRockAlternativo => 2,
+                    NivelComposicionMusical.DJElectronicaSynth => 2,
+                    NivelComposicionMusical.CompositorProEstudio => 2,
+                    NivelComposicionMusical.MusicaLicenciada => 2,
+                    NivelComposicionMusical.OrquestaSinfonicaAAA => 4,
                     _ => 1
                 };
-                semanas += Mathf.Max(0, (pistas - MinPistasOST) / 8);
+                semanas += ReglasProduccion.RebalancearSemanasPorTramo(Mathf.Max(0, (pistas - MinPistasOST) / 8));
             }
 
             if (datos.activarMusicaDinamica)
             {
-                semanas += 2;
+                semanas += 1; // Antes 2 -> ahora 1
             }
 
             if (!filtrarDesbloqueo || EvaluarEstadoTecnologiaAudio(datos.tecnologiaAudio, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/1/2/4 -> ahora 0/1/1/2
                 semanas += datos.tecnologiaAudio switch
                 {
                     TecnologiaAudio.Envolvente51 => 1,
-                    TecnologiaAudio.Envolvente71Binaural => 2,
-                    TecnologiaAudio.AudioEspacial3DAtmos => 4,
+                    TecnologiaAudio.Envolvente71Binaural => 1,
+                    TecnologiaAudio.AudioEspacial3DAtmos => 2,
                     _ => 0
                 };
             }
 
             if (!filtrarDesbloqueo || EstaSFXDesbloqueado(datos.efectosSonidoSFX))
             {
+                // Antes 1/3/6 -> ahora 1/2/3
                 semanas += datos.efectosSonidoSFX switch
                 {
-                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 3,
-                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 6,
+                    NivelEfectosSonidoSFX.GrabacionFoleyPropia => 2,
+                    NivelEfectosSonidoSFX.DisenoSonoroAAA => 3,
                     _ => 1
                 };
             }
 
             if (datos.activarAcusticaDinamica)
             {
-                semanas += 2;
+                semanas += 1; // Antes 2 -> ahora 1
             }
 
             return semanas;

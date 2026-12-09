@@ -355,56 +355,62 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!validar || EvaluarEstadoEstructuraMapa(datos.estructuraMapa, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/2/4/7 -> ahora 0/1/2/4
                 semanas += datos.estructuraMapa switch
                 {
-                    EstructuraMapa.SemiAbierto => 2,
-                    EstructuraMapa.MundoAbiertoEstandar => 4,
-                    EstructuraMapa.MundoAbiertoMasivo => 7,
+                    EstructuraMapa.SemiAbierto => 1,
+                    EstructuraMapa.MundoAbiertoEstandar => 2,
+                    EstructuraMapa.MundoAbiertoMasivo => 4,
                     _ => 0
                 };
             }
 
+            // Antes 0/2/4 -> ahora 0/1/2
             semanas += datos.variedadBiomas switch
             {
-                VariedadBiomas.VariadoTresACinco => 2,
-                VariedadBiomas.EcosistemaCompleto => 4,
+                VariedadBiomas.VariadoTresACinco => 1,
+                VariedadBiomas.EcosistemaCompleto => 2,
                 _ => 0
             };
 
+            // Antes 0/1/3 -> ahora 0/1/2
             semanas += datos.interioresExplorables switch
             {
                 InterioresExplorables.EdificiosClave => 1,
-                InterioresExplorables.AltaDensidadInteriores => 3,
+                InterioresExplorables.AltaDensidadInteriores => 2,
                 _ => 0
             };
 
+            // Antes 0/2/3 -> ahora 0/1/2
             semanas += datos.disenoNiveles switch
             {
-                DisenoNiveles.RutasAlternasAtajos => 2,
-                DisenoNiveles.VerticalidadPuzlesAmbientales => 3,
+                DisenoNiveles.RutasAlternasAtajos => 1,
+                DisenoNiveles.VerticalidadPuzlesAmbientales => 2,
                 _ => 0
             };
 
+            // Antes 0/1/2 -> ahora 0/1/1
             semanas += datos.secretosColeccionables switch
             {
                 SecretosColeccionables.BasicosTrofeosObjetos => 1,
-                SecretosColeccionables.SecretosConLoreRecompensas => 2,
+                SecretosColeccionables.SecretosConLoreRecompensas => 1,
                 _ => 0
             };
 
+            // Antes 0/1/1/2 -> ahora 0/1/1/1
             semanas += datos.esquemaDificultad switch
             {
                 EsquemaDificultad.ClasicaFacilNormalDificil => 1,
                 EsquemaDificultad.DesafianteSoulslike => 1,
-                EsquemaDificultad.PersonalizableSliders => 2,
+                EsquemaDificultad.PersonalizableSliders => 1,
                 _ => 0
             };
 
             if (datos.activarNuevaPartidaPlus && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.NuevaPartidaPlus, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1;
             if (datos.activarLogrosTrofeos && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.SistemaLogrosTrofeos, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1;
             if (datos.activarModoFoto && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.ModoFoto, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1;
-            if (datos.activarContenidoPostGame && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.ContenidoPostGame, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 3;
-            if (datos.activarSoporteMods && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.SoporteMods, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 2;
+            if (datos.activarContenidoPostGame && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.ContenidoPostGame, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 2; // Antes 3 -> ahora 2
+            if (datos.activarSoporteMods && (!validar || EvaluarEstadoSwitch(TipoSwitchMundo.SoporteMods, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1; // Antes 2 -> ahora 1
 
             return semanas;
         }

@@ -124,7 +124,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Vanguard Interactive",
                 directorRivalPorDefecto: "Marcus Vance",
                 costoBase: 250_000f,
-                semanas: 28
+                semanas: 9
             ),
 
             // Género 2
@@ -137,7 +137,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "IronGear Studios",
                 directorRivalPorDefecto: "Cliff Mercer",
                 costoBase: 280_000f,
-                semanas: 30
+                semanas: 10
             ),
 
             // Género 3
@@ -150,7 +150,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Crestfall Games",
                 directorRivalPorDefecto: "Elena Rostova",
                 costoBase: 200_000f,
-                semanas: 24
+                semanas: 8
             ),
 
             // Género 4
@@ -163,7 +163,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Crimson Blade Works",
                 directorRivalPorDefecto: "Kenji Takahashi",
                 costoBase: 220_000f,
-                semanas: 26
+                semanas: 9
             ),
 
             // Género 5
@@ -176,7 +176,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "ShadowFox Entertainment",
                 directorRivalPorDefecto: "Hideo Kuroda",
                 costoBase: 200_000f,
-                semanas: 26
+                semanas: 9
             ),
 
             // Género 6
@@ -189,7 +189,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "BlueDrop Horizon",
                 directorRivalPorDefecto: "Brendan Thorne",
                 costoBase: 600_000f,
-                semanas: 34
+                semanas: 11
             ),
 
             // Género 7
@@ -202,7 +202,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Norvinsk Tactical Labs",
                 directorRivalPorDefecto: "Nikita Orlov",
                 costoBase: 650_000f,
-                semanas: 36
+                semanas: 12
             ),
 
             // =================================================================
@@ -219,7 +219,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "NorthStar RPG",
                 directorRivalPorDefecto: "Todd Sterling",
                 costoBase: 350_000f,
-                semanas: 36
+                semanas: 12
             ),
 
             // Género 9
@@ -232,7 +232,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "AetherSquare Enixia",
                 directorRivalPorDefecto: "Hironobu Sakamoto",
                 costoBase: 150_000f,
-                semanas: 28
+                semanas: 9
             ),
 
             // Género 10
@@ -245,7 +245,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "FromShadow Software",
                 directorRivalPorDefecto: "Hidetaka Mizuno",
                 costoBase: 400_000f,
-                semanas: 38
+                semanas: 13
             ),
 
             // Género 11
@@ -258,7 +258,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "FrostStorm Entertainment",
                 directorRivalPorDefecto: "Rob Pardo-Vega",
                 costoBase: 1_200_000f,
-                semanas: 52
+                semanas: 17
             ),
 
             // Género 12
@@ -271,7 +271,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "SakuraLeaf Works",
                 directorRivalPorDefecto: "Kotaro Uchida",
                 costoBase: 25_000f,
-                semanas: 12
+                semanas: 5
             ),
 
             // Género 13
@@ -284,7 +284,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "ChronicleTale Games",
                 directorRivalPorDefecto: "David Cage-Moreau",
                 costoBase: 120_000f,
-                semanas: 20
+                semanas: 7
             ),
 
             // =================================================================
@@ -301,7 +301,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "UmbraCap Studios",
                 directorRivalPorDefecto: "Shinji Mikawa",
                 costoBase: 180_000f,
-                semanas: 24
+                semanas: 8
             ),
 
             // Género 15
@@ -314,7 +314,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "MojangForge Labs",
                 directorRivalPorDefecto: "Markus Lindqvist",
                 costoBase: 250_000f,
-                semanas: 30
+                semanas: 10
             ),
 
             // =================================================================
@@ -331,7 +331,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "RockNova North",
                 directorRivalPorDefecto: "Sam Houser-Cross",
                 costoBase: 800_000f,
-                semanas: 48
+                semanas: 16
             ),
 
             // Género 17
@@ -344,7 +344,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Westwood Ensemble",
                 directorRivalPorDefecto: "Bruce Shelley-Grant",
                 costoBase: 200_000f,
-                semanas: 28
+                semanas: 9
             ),
 
             // Género 18
@@ -357,7 +357,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Firaxis Tactical",
                 directorRivalPorDefecto: "Sidney Solomon",
                 costoBase: 150_000f,
-                semanas: 26
+                semanas: 9
             ),
 
             // Género 19
@@ -370,7 +370,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "RiotPulse Games",
                 directorRivalPorDefecto: "Brandon Beck-Feak",
                 costoBase: 500_000f,
-                semanas: 34
+                semanas: 11
             ),
 
             // =================================================================
@@ -387,7 +387,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "ApexSports Canada",
                 directorRivalPorDefecto: "David Rutter-Cole",
                 costoBase: 220_000f,
-                semanas: 22
+                semanas: 7
             ),
 
             // Género 21
@@ -400,7 +400,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "Polyphony Velocity",
                 directorRivalPorDefecto: "Kazunori Yamauchi-Ren",
                 costoBase: 240_000f,
-                semanas: 24
+                semanas: 8
             ),
 
             // Género 22
@@ -413,7 +413,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "MaxisBullfrog Interactive",
                 directorRivalPorDefecto: "Chris Sawyer-Wright",
                 costoBase: 120_000f,
-                semanas: 22
+                semanas: 7
             ),
 
             // Género 23
@@ -426,7 +426,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "SimHorizon Studio",
                 directorRivalPorDefecto: "Will Wright-Bell",
                 costoBase: 200_000f,
-                semanas: 28
+                semanas: 9
             ),
 
             // Género 24
@@ -439,7 +439,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "ArcNamco Fighters",
                 directorRivalPorDefecto: "Katsuhiro Harada-Jin",
                 costoBase: 180_000f,
-                semanas: 22
+                semanas: 7
             ),
 
             // Género 25
@@ -452,7 +452,7 @@ namespace GameStudioDeals.UI.Gameplay
                 estudioRivalPorDefecto: "NaughtyInsomniac Dog",
                 directorRivalPorDefecto: "Jason Rubin-Price",
                 costoBase: 120_000f,
-                semanas: 20
+                semanas: 7
             )
         };
 
@@ -499,6 +499,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             SincronizarCostosBaseUSD();
+            SincronizarSemanasBaseRebalanceadas();
             ConfigurarBotonesBase();
             CerrarSelectorGeneros();
         }
@@ -543,6 +544,50 @@ namespace GameStudioDeals.UI.Gameplay
                     case "extraction_shooter": g.costoBaseDesarrollo = 650_000f; break;
                     case "mundo_abierto_sandbox": g.costoBaseDesarrollo = 800_000f; break;
                     case "mmorpg": g.costoBaseDesarrollo = 1_200_000f; break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sincroniza en tiempo de ejecución las semanas base rebalanceadas por tramos de los 25 géneros
+        /// para actualizar cualquier instancia previamente serializada en las escenas sin alterar costos USD.
+        /// </summary>
+        public void SincronizarSemanasBaseRebalanceadas()
+        {
+            if (catalogoGeneros == null) return;
+
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                DatosGenero g = catalogoGeneros[i];
+                if (g == null || string.IsNullOrWhiteSpace(g.idGenero)) continue;
+
+                switch (g.idGenero.Trim().ToLowerInvariant())
+                {
+                    case "novela_visual": g.semanasBase = 5; break;                 // antes 12
+                    case "aventura_narrativa": g.semanasBase = 7; break;            // antes 20
+                    case "plataformas_3d": g.semanasBase = 7; break;                // antes 20
+                    case "deportes_directo": g.semanasBase = 7; break;              // antes 22
+                    case "simulacion_gestion_tycoon": g.semanasBase = 7; break;     // antes 22
+                    case "lucha_combate_1v1": g.semanasBase = 7; break;             // antes 22
+                    case "accion_aventura": g.semanasBase = 8; break;               // antes 24
+                    case "survival_horror": g.semanasBase = 8; break;               // antes 24
+                    case "carreras_conduccion": g.semanasBase = 8; break;           // antes 24
+                    case "hack_and_slash": g.semanasBase = 9; break;                // antes 26
+                    case "sigilo_infiltracion": g.semanasBase = 9; break;           // antes 26
+                    case "estrategia_turnos_tactica": g.semanasBase = 9; break;     // antes 26
+                    case "fps": g.semanasBase = 9; break;                           // antes 28
+                    case "rpg_turnos": g.semanasBase = 9; break;                    // antes 28
+                    case "rts": g.semanasBase = 9; break;                           // antes 28
+                    case "simulador_vida": g.semanasBase = 9; break;                // antes 28
+                    case "tps": g.semanasBase = 10; break;                          // antes 30
+                    case "survival_crafting": g.semanasBase = 10; break;            // antes 30
+                    case "battle_royale": g.semanasBase = 11; break;                // antes 34
+                    case "moba": g.semanasBase = 11; break;                         // antes 34
+                    case "extraction_shooter": g.semanasBase = 12; break;           // antes 36
+                    case "arpg": g.semanasBase = 12; break;                         // antes 36
+                    case "soulslike": g.semanasBase = 13; break;                    // antes 38
+                    case "mundo_abierto_sandbox": g.semanasBase = 16; break;        // antes 48
+                    case "mmorpg": g.semanasBase = 17; break;                       // antes 52
                 }
             }
         }

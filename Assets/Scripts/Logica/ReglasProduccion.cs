@@ -639,42 +639,86 @@ namespace GameStudioDeals.UI.Gameplay
             return total;
         }
 
+        /// <summary>
+        /// Tabla estricta de rebalanceo por tramos (preservando jerarquía para toda opción con costo > 0):
+        /// 1–2 -> 1 | 3–4 -> 2 | 5–6 -> 3 | 7–9 -> 4 | 10–12 -> 5 | >=13 -> Max(6, Round(n / 3f)).
+        /// </summary>
+        public static int RebalancearSemanasPorTramo(int semanasActuales)
+        {
+            if (semanasActuales <= 0) return 0;
+            if (semanasActuales <= 2) return 1;
+            if (semanasActuales <= 4) return 2;
+            if (semanasActuales <= 6) return 3;
+            if (semanasActuales <= 9) return 4;
+            if (semanasActuales <= 12) return 5;
+            return Mathf.Max(6, Mathf.RoundToInt(semanasActuales / 3f));
+        }
+
         public static int CalcularSemanasHistoria(DatosHistoriaProyecto historia)
         {
             if (historia == null) return 0;
 
             int semanas = 0;
-            semanas += (int)historia.personajes * 2;
-            semanas += Mathf.Max(0, historia.cantidadProtagonistas - 1);
-            semanas += Mathf.Max(0, historia.cantidadVillanos);
-            semanas += historia.sistemaDialogos switch
+            // Personajes (antes 2/4/6/8 -> ahora 1/2/3/4)
+            semanas += historia.personajes switch
             {
-                SistemaDialogos.OpcionesSimples => 2,
-                SistemaDialogos.ArbolConsecuencias => 5,
+                NivelPersonajes.Basicos => 1,
+                NivelPersonajes.Desarrollados => 2,
+                NivelPersonajes.Complejos => 3,
+                NivelPersonajes.ElencoAAA => 4,
                 _ => 0
             };
+            // Protagonistas extra (antes 1..4 -> ahora 1/1/2/2) y Villanos (antes 1..3 -> ahora 1/1/2)
+            semanas += RebalancearSemanasPorTramo(Mathf.Max(0, historia.cantidadProtagonistas - 1));
+            semanas += RebalancearSemanasPorTramo(Mathf.Max(0, historia.cantidadVillanos));
+            // Diálogos (antes 2 / 5 -> ahora 1 / 3)
+            semanas += historia.sistemaDialogos switch
+            {
+                SistemaDialogos.OpcionesSimples => 1,
+                SistemaDialogos.ArbolConsecuencias => 3,
+                _ => 0
+            };
+            // Compañeros NPC (antes 1..12 -> tabla por tramos 1..5)
             if (historia.activarCompanerosNPC)
             {
                 int aliados = Mathf.Clamp(historia.cantidadAliados, 1, 4);
-                semanas += historia.tipoCompanerosNPC switch
+                int semanasAliadosPrevias = historia.tipoCompanerosNPC switch
                 {
                     TipoCompanerosNPC.CompanerosConDialogo => aliados + 1,
                     TipoCompanerosNPC.EscuadronHistoriasPropias => aliados * 2,
                     TipoCompanerosNPC.SistemaAfinidadRelaciones => aliados * 3,
                     _ => aliados
                 };
+                semanas += RebalancearSemanasPorTramo(semanasAliadosPrevias);
             }
-            semanas += (int)historia.duracion * 4;
-            semanas += (int)historia.cinematicas * 3;
+            // Duración de campaña (antes 4/8/12/16 -> ahora 2/4/5/6)
+            semanas += historia.duracion switch
+            {
+                DuracionCampana.Corta_2a5h => 2,
+                DuracionCampana.Media_6a15h => 4,
+                DuracionCampana.Larga_16a40h => 5,
+                DuracionCampana.Epica_MasDe40h => 6,
+                _ => 0
+            };
+            // Cinemáticas (antes 3/6/9/12 -> ahora 2/3/4/5)
+            semanas += historia.cinematicas switch
+            {
+                NivelCinematicas.DialogosTexto => 2,
+                NivelCinematicas.Ilustradas2D => 3,
+                NivelCinematicas.EnTiempoReal => 4,
+                NivelCinematicas.PreRenderizadasAAA => 5,
+                _ => 0
+            };
+            // Múltiples finales (antes 2/4/6/8 -> ahora 1/2/3/4)
             if (historia.activarMultiplesFinales)
             {
-                semanas += Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 2;
+                semanas += RebalancearSemanasPorTramo(Mathf.Clamp(historia.cantidadFinalesAlternos, 1, 4) * 2);
             }
-
+            // Misiones secundarias (antes 1..15 -> tabla por tramos 1..6)
             int misionesSecundarias = Mathf.Clamp(historia.cantidadMisionesSecundarias, 0, 30);
             if (misionesSecundarias > 0)
             {
-                semanas += Mathf.CeilToInt(misionesSecundarias * 0.5f);
+                semanas += RebalancearSemanasPorTramo(Mathf.CeilToInt(misionesSecundarias * 0.5f));
             }
 
             return semanas;
@@ -741,27 +785,29 @@ namespace GameStudioDeals.UI.Gameplay
                 ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("reflejos", (int)graficos.reflejos, anoActual)) ? (int)graficos.reflejos : 0) +
                 ((!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("clima", (int)graficos.clima, anoActual)) ? (int)graficos.clima : 0);
 
-            int semanasBase = Mathf.RoundToInt(sumaNiveles * 1.4f);
+            int semanasBase = RebalancearSemanasPorTramo(Mathf.RoundToInt(sumaNiveles * 1.4f));
 
             int semanasAnimaciones = 0;
             if (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("animaciones", (int)graficos.animaciones, anoActual))
             {
+                // Antes 2 / 5 / 9 -> ahora 1 / 3 / 4
                 semanasAnimaciones = graficos.animaciones switch
                 {
-                    NivelAnimaciones.HechasAMano => 5,
-                    NivelAnimaciones.CapturaMovimiento => 9,
-                    _ => 2
+                    NivelAnimaciones.HechasAMano => 3,
+                    NivelAnimaciones.CapturaMovimiento => 4,
+                    _ => 1
                 };
             }
 
             int semanasFaciales = 0;
             if (graficos.activarExpresionesFaciales && (!filtrarDesbloqueo || EstaOpcionGraficaDisponibleParaProducir("expresionesFaciales", (int)graficos.expresionesFaciales, anoActual)))
             {
+                // Antes 2 / 5 / 9 -> ahora 1 / 3 / 4
                 semanasFaciales = graficos.expresionesFaciales switch
                 {
-                    NivelExpresionesFaciales.DetalladasAMano => 5,
-                    NivelExpresionesFaciales.CapturaFacial3D => 9,
-                    _ => 2
+                    NivelExpresionesFaciales.DetalladasAMano => 3,
+                    NivelExpresionesFaciales.CapturaFacial3D => 4,
+                    _ => 1
                 };
             }
 

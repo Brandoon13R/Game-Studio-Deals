@@ -125,7 +125,7 @@ namespace GameStudioDeals.UI.Gameplay
     public static class JuegosDeServicio
     {
         public const float CostoBaseInfraestructuraServicioUSD = 250_000f;
-        public const int SemanasBaseInfraestructuraServicio = 2;
+        public const int SemanasBaseInfraestructuraServicio = 1; // Antes 2 -> ahora 1
         public const float MantenimientoBaseMensualUSD = 35_000f;
 
         public const string DescripcionPrincipalLiveService =
@@ -139,7 +139,7 @@ namespace GameStudioDeals.UI.Gameplay
                 "Ingreso mensual muy estable y predecible. Con contenido constante mantiene buena aceptación.",
                 anoDesbloqueo: 2000,
                 costoImplementacionUSD: 180_000f,
-                semanasExtra: 2,
+                semanasExtra: 1,
                 costoMantenimientoMensualUSD: 25_000f),
 
             new DefinicionOpcionServicio(
@@ -148,7 +148,7 @@ namespace GameStudioDeals.UI.Gameplay
                 "Ingreso mensual medio puramente cosmético. No afecta la reputación y tiene alta aceptación.",
                 anoDesbloqueo: 2006,
                 costoImplementacionUSD: 160_000f,
-                semanasExtra: 2,
+                semanasExtra: 1,
                 costoMantenimientoMensualUSD: 20_000f),
 
             new DefinicionOpcionServicio(
@@ -157,7 +157,7 @@ namespace GameStudioDeals.UI.Gameplay
                 "Muy rentable en Shooters, Battle Royale y Carreras. Alta aceptación y gran complemento del Pase.",
                 anoDesbloqueo: 2008,
                 costoImplementacionUSD: 190_000f,
-                semanasExtra: 2,
+                semanasExtra: 1,
                 costoMantenimientoMensualUSD: 22_000f),
 
             new DefinicionOpcionServicio(
@@ -166,7 +166,7 @@ namespace GameStudioDeals.UI.Gameplay
                 "Ingreso mensual masivo si triunfa. Exige nuevos personajes cada parche; riesgo de reputación si se abusa.",
                 anoDesbloqueo: 2012,
                 costoImplementacionUSD: 320_000f,
-                semanasExtra: 3,
+                semanasExtra: 2,
                 costoMantenimientoMensualUSD: 45_000f),
 
             new DefinicionOpcionServicio(
@@ -175,7 +175,7 @@ namespace GameStudioDeals.UI.Gameplay
                 "Ingreso alto que mantiene activos a los jugadores más tiempo. Requiere nueva temporada cada 2-3 meses.",
                 anoDesbloqueo: 2017,
                 costoImplementacionUSD: 260_000f,
-                semanasExtra: 2,
+                semanasExtra: 1,
                 costoMantenimientoMensualUSD: 35_000f),
 
             new DefinicionOpcionServicio(

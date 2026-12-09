@@ -547,25 +547,27 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!validar || EvaluarEstadoTestingQA(datos.nivelTestingQA, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/1/2/2/3/5 -> ahora 0/1/1/1/2/3
                 semanas += datos.nivelTestingQA switch
                 {
                     NivelTestingQA.PruebasInternas => 1,
-                    NivelTestingQA.BetaCerrada => 2,
-                    NivelTestingQA.BetaAbierta => 2,
-                    NivelTestingQA.AgenciaQAExterna => 3,
-                    NivelTestingQA.QAAAAYCertificacion => 5,
+                    NivelTestingQA.BetaCerrada => 1,
+                    NivelTestingQA.BetaAbierta => 1,
+                    NivelTestingQA.AgenciaQAExterna => 2,
+                    NivelTestingQA.QAAAAYCertificacion => 3,
                     _ => 0
                 };
             }
 
-            if (datos.activarParcheDia1 && (!validar || EstaDisponibleParcheDia1(anoActual))) semanas += 2;
+            if (datos.activarParcheDia1 && (!validar || EstaDisponibleParcheDia1(anoActual))) semanas += 1; // Antes 2 -> ahora 1
             if (datos.activarAntiCheat && PermiteAntiCheat(mec) &&
                 (!validar || EvaluarEstadoAntiCheat(datos.nivelAntiCheat, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado))
             {
+                // Antes 1/2/3 -> ahora 1/1/2
                 semanas += datos.nivelAntiCheat switch
                 {
-                    NivelAntiCheat.Servidor => 2,
-                    NivelAntiCheat.Kernel => 3,
+                    NivelAntiCheat.Servidor => 1,
+                    NivelAntiCheat.Kernel => 2,
                     _ => 1
                 };
             }
@@ -574,10 +576,11 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!validar || EvaluarEstadoDRM(datos.proteccionDRM, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/1/2 -> ahora 0/1/1
                 semanas += datos.proteccionDRM switch
                 {
                     NivelProteccionDRM.DRMEstandar => 1,
-                    NivelProteccionDRM.DRMAvanzadoDenuvo => 2,
+                    NivelProteccionDRM.DRMAvanzadoDenuvo => 1,
                     _ => 0
                 };
             }
@@ -586,38 +589,41 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!validar || EvaluarEstadoResolucion(datos.resolucionObjetivo, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/1/2/3/4 -> ahora 0/1/1/2/2
                 semanas += datos.resolucionObjetivo switch
                 {
                     ResolucionObjetivo.HD720p => 1,
-                    ResolucionObjetivo.FullHD1080p => 2,
-                    ResolucionObjetivo.QHD1440p => 3,
-                    ResolucionObjetivo.UHD4K => 4,
+                    ResolucionObjetivo.FullHD1080p => 1,
+                    ResolucionObjetivo.QHD1440p => 2,
+                    ResolucionObjetivo.UHD4K => 2,
                     _ => 0
                 };
             }
 
             if (!validar || EvaluarEstadoFPS(datos.rendimientoFPS, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/1/2/3 -> ahora 0/1/1/2
                 semanas += datos.rendimientoFPS switch
                 {
                     RendimientoFPS.FPS60 => 1,
-                    RendimientoFPS.FPS120 => 2,
-                    RendimientoFPS.FPSDesbloqueados240Hz => 3,
+                    RendimientoFPS.FPS120 => 1,
+                    RendimientoFPS.FPSDesbloqueados240Hz => 2,
                     _ => 0
                 };
             }
 
             if (!validar || EvaluarEstadoOptimizacionHardware(datos.optimizacionHardware, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)
             {
+                // Antes 0/2/4 -> ahora 0/1/2
                 semanas += datos.optimizacionHardware switch
                 {
-                    NivelOptimizacionHardware.OptimizadoGamaMediaBaja => 2,
-                    NivelOptimizacionHardware.UltraOptimizadoSSD => 4,
+                    NivelOptimizacionHardware.OptimizadoGamaMediaBaja => 1,
+                    NivelOptimizacionHardware.UltraOptimizadoSSD => 2,
                     _ => 0
                 };
             }
 
-            if (datos.activarReescaladoInteligente && (!validar || EvaluarEstadoSwitch(TipoSwitchTecnico.ReescaladoDLSSFSR, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 2;
+            if (datos.activarReescaladoInteligente && (!validar || EvaluarEstadoSwitch(TipoSwitchTecnico.ReescaladoDLSSFSR, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1; // Antes 2 -> ahora 1
             if (datos.activarAccesibilidadVisualAuditiva && (!validar || EvaluarEstadoSwitch(TipoSwitchTecnico.AccesibilidadVisualAuditiva, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1;
             if (datos.activarAccesibilidadJugabilidad && (!validar || EvaluarEstadoSwitch(TipoSwitchTecnico.AccesibilidadJugabilidad, anoActual) == EstadoDesbloqueoOpcion.Desbloqueado)) semanas += 1;
 
