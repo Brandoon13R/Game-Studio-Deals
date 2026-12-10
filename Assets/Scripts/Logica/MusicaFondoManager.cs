@@ -19,11 +19,12 @@ namespace GameStudioDeals.UI.Gameplay
 
     /// <summary>
     /// Gestor POO de música de fondo para Game Studio & Deals.
-    /// - Carga automáticamente las 3 pistas Lo-Fi Tycoon desde Resources/Audio/Music/
-    ///   (con soporte opcional de sobreescritura desde el Inspector).
-    /// - Utiliza doble AudioSource para realizar transiciones suaves (crossfade en tiempo no escalado)
-    ///   entre Menú Principal, Oficina/Gameplay y la Gala de los Game Awards (GOTY).
-    /// - Persiste el volumen y estado de silencio en PlayerPrefs.
+    /// - Utiliza ESTRICTAMENTE UN ÚNICO AudioSource en un GameObject dedicado para garantizar
+    ///   que jamás puedan reproducirse dos canciones al mismo tiempo.
+    /// - Realiza transición limpia (fade-out completo -> Stop -> cambio de pista -> fade-in)
+    ///   en tiempo no escalado entre Menú Principal, Oficina/Gameplay y Gala GOTY.
+    /// - Carga automáticamente las 3 pistas desde Resources/Audio/Music/ (con override opcional en Inspector).
+    /// - Persiste volumen y silencio en PlayerPrefs y soporta atajo rápido con tecla M (fuera de inputs).
     /// </summary>
     public class MusicaFondoManager : MonoBehaviour
     {
@@ -40,19 +41,18 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private AudioClip pistaGalaGoty;
 
         [Header("Configuración de Reproducción")]
-        [SerializeField, Range(0f, 1f)] private float volumenPorDefecto = 0.50f;
-        [SerializeField, Range(0.2f, 4f)] private float duracionCrossfade = 1.25f;
+        [SerializeField, Range(0f, 1f)] private float volumenPorDefecto = 0.48f;
+        [SerializeField, Range(0.05f, 1.5f)] private float duracionFadeOut = 0.25f;
+        [SerializeField, Range(0.05f, 1.5f)] private float duracionFadeIn = 0.40f;
 
         private static MusicaFondoManager _instancia;
 
-        private AudioSource _fuenteA;
-        private AudioSource _fuenteB;
-        private bool _usandoFuenteA = true;
-        private Coroutine _corrutinaFade;
+        private AudioSource _fuenteUnica;
+        private Coroutine _corrutinaTransicion;
 
         private TemaMusicaFondo _temaActual = TemaMusicaFondo.Ninguno;
         private TemaMusicaFondo _temaPrevioGala = TemaMusicaFondo.OficinaGameplay;
-        private float _volumenMusica = 0.50f;
+        private float _volumenMusica = 0.48f;
         private bool _silenciado = false;
         private bool _inicializado = false;
 
@@ -68,6 +68,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (_instancia != null)
             {
+                _instancia.AsegurarInicializacion();
                 return _instancia;
             }
 
@@ -79,13 +80,9 @@ namespace GameStudioDeals.UI.Gameplay
                 return _instancia;
             }
 
-            GameObject host = hostPreferido;
-            if (host == null)
-            {
-                host = new GameObject("MusicaFondoManager");
-            }
-
-            _instancia = host.GetComponent<MusicaFondoManager>() ?? host.AddComponent<MusicaFondoManager>();
+            // Crear siempre un GameObject raíz dedicado para que nunca se desactive al ocultar paneles UI
+            GameObject host = new GameObject("MusicaFondoManager");
+            _instancia = host.AddComponent<MusicaFondoManager>();
             _instancia.AsegurarInicializacion();
             return _instancia;
         }
@@ -94,6 +91,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (_instancia != null && _instancia != this)
             {
+                DetenerTodasLasFuentesLocales();
                 Destroy(this);
                 return;
             }
@@ -104,6 +102,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void OnDestroy()
         {
+            DetenerTodasLasFuentesLocales();
             if (_instancia == this)
             {
                 _instancia = null;
@@ -162,28 +161,53 @@ namespace GameStudioDeals.UI.Gameplay
                 pistaGalaGoty = Resources.Load<AudioClip>(RutaRecursoGotyGala);
             }
 
-            _fuenteA = CrearFuenteAudio("BGM_Source_A");
-            _fuenteB = CrearFuenteAudio("BGM_Source_B");
+            // Limpiar cualquier hijo antiguo BGM_Source_A / BGM_Source_B si existiera
+            LimpiarFuentesDuplicadas();
 
-            _inicializado = true;
-        }
-
-        private AudioSource CrearFuenteAudio(string nombreHijo)
-        {
-            Transform existente = transform.Find(nombreHijo);
-            GameObject go = existente != null ? existente.gameObject : new GameObject(nombreHijo);
+            Transform existente = transform.Find("BGM_SingleSource");
+            GameObject go = existente != null ? existente.gameObject : new GameObject("BGM_SingleSource");
             if (existente == null)
             {
                 go.transform.SetParent(transform, false);
             }
 
-            AudioSource src = go.GetComponent<AudioSource>() ?? go.AddComponent<AudioSource>();
-            src.playOnAwake = false;
-            src.loop = true;
-            src.spatialBlend = 0f; // 2D estéreo
-            src.volume = 0f;
-            src.mute = _silenciado;
-            return src;
+            _fuenteUnica = go.GetComponent<AudioSource>() ?? go.AddComponent<AudioSource>();
+            _fuenteUnica.playOnAwake = false;
+            _fuenteUnica.loop = true;
+            _fuenteUnica.spatialBlend = 0f;
+            _fuenteUnica.volume = 0f;
+            _fuenteUnica.mute = _silenciado;
+
+            _inicializado = true;
+        }
+
+        private void LimpiarFuentesDuplicadas()
+        {
+            string[] legados = { "BGM_Source_A", "BGM_Source_B" };
+            for (int i = 0; i < legados.Length; i++)
+            {
+                Transform t = transform.Find(legados[i]);
+                if (t != null)
+                {
+                    AudioSource s = t.GetComponent<AudioSource>();
+                    if (s != null) s.Stop();
+                    Destroy(t.gameObject);
+                }
+            }
+        }
+
+        private void DetenerTodasLasFuentesLocales()
+        {
+            if (_corrutinaTransicion != null)
+            {
+                StopCoroutine(_corrutinaTransicion);
+                _corrutinaTransicion = null;
+            }
+            if (_fuenteUnica != null)
+            {
+                _fuenteUnica.Stop();
+                _fuenteUnica.volume = 0f;
+            }
         }
 
         public void ReproducirMenuPrincipal() => CambiarTema(TemaMusicaFondo.MenuPrincipal);
@@ -210,7 +234,7 @@ namespace GameStudioDeals.UI.Gameplay
         public void CambiarTema(TemaMusicaFondo nuevoTema)
         {
             AsegurarInicializacion();
-            if (nuevoTema == TemaMusicaFondo.Ninguno) return;
+            if (nuevoTema == TemaMusicaFondo.Ninguno || _fuenteUnica == null) return;
 
             AudioClip clipDestino = ObtenerClipPorTema(nuevoTema);
             if (clipDestino == null)
@@ -219,8 +243,7 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
-            AudioSource fuenteActiva = _usandoFuenteA ? _fuenteA : _fuenteB;
-            if (_temaActual == nuevoTema && fuenteActiva != null && fuenteActiva.isPlaying && fuenteActiva.clip == clipDestino)
+            if (_temaActual == nuevoTema && _fuenteUnica.clip == clipDestino && (_fuenteUnica.isPlaying || _corrutinaTransicion != null))
             {
                 return;
             }
@@ -228,32 +251,24 @@ namespace GameStudioDeals.UI.Gameplay
             _temaActual = nuevoTema;
             OnTemaCambiado?.Invoke(nuevoTema);
 
-            AudioSource fuenteEntrante = _usandoFuenteA ? _fuenteB : _fuenteA;
-            AudioSource fuenteSaliente = fuenteActiva;
-            _usandoFuenteA = !_usandoFuenteA;
-
-            fuenteEntrante.clip = clipDestino;
-            fuenteEntrante.volume = 0f;
-            fuenteEntrante.mute = _silenciado;
-            fuenteEntrante.Play();
-
-            if (_corrutinaFade != null)
+            if (_corrutinaTransicion != null)
             {
-                StopCoroutine(_corrutinaFade);
+                StopCoroutine(_corrutinaTransicion);
+                _corrutinaTransicion = null;
             }
 
             if (isActiveAndEnabled && gameObject.activeInHierarchy)
             {
-                _corrutinaFade = StartCoroutine(CorrutinaCrossfade(fuenteSaliente, fuenteEntrante));
+                _corrutinaTransicion = StartCoroutine(CorrutinaCambiarPistaUnica(clipDestino));
             }
             else
             {
-                if (fuenteSaliente != null)
-                {
-                    fuenteSaliente.volume = 0f;
-                    fuenteSaliente.Stop();
-                }
-                fuenteEntrante.volume = VolumenEfectivoActual();
+                _fuenteUnica.Stop();
+                _fuenteUnica.clip = clipDestino;
+                _fuenteUnica.time = 0f;
+                _fuenteUnica.mute = _silenciado;
+                _fuenteUnica.volume = VolumenEfectivoActual();
+                _fuenteUnica.Play();
             }
         }
 
@@ -289,20 +304,11 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void AplicarVolumenInmediato()
         {
-            AudioSource activa = _usandoFuenteA ? _fuenteA : _fuenteB;
-            AudioSource inactiva = _usandoFuenteA ? _fuenteB : _fuenteA;
-
-            if (activa != null)
+            if (_fuenteUnica == null) return;
+            _fuenteUnica.mute = _silenciado;
+            if (_corrutinaTransicion == null)
             {
-                activa.mute = _silenciado;
-                if (_corrutinaFade == null)
-                {
-                    activa.volume = VolumenEfectivoActual();
-                }
-            }
-            if (inactiva != null)
-            {
-                inactiva.mute = _silenciado;
+                _fuenteUnica.volume = VolumenEfectivoActual();
             }
         }
 
@@ -314,47 +320,54 @@ namespace GameStudioDeals.UI.Gameplay
             _ => null
         };
 
-        private IEnumerator CorrutinaCrossfade(AudioSource saliente, AudioSource entrante)
+        /// <summary>
+        /// Transición estrictamente secuencial sobre una única fuente de audio:
+        /// 1) Fade-out de la pista saliente hasta 0 y Stop() completo.
+        /// 2) Cambio de AudioClip desde el inicio (time = 0) y Play().
+        /// 3) Fade-in limpio hasta el volumen objetivo.
+        /// Nunca suenan dos pistas simultáneamente.
+        /// </summary>
+        private IEnumerator CorrutinaCambiarPistaUnica(AudioClip clipDestino)
         {
-            float dur = Mathf.Max(0.15f, duracionCrossfade);
-            float t = 0f;
-            float volInicialSaliente = saliente != null ? saliente.volume : 0f;
-
-            while (t < dur)
+            // Fase 1: Apagar completamente la canción anterior si estaba sonando
+            if (_fuenteUnica.isPlaying && _fuenteUnica.volume > 0.001f)
             {
-                t += Time.unscaledDeltaTime;
-                float k = Mathf.Clamp01(t / dur);
-                // Curva suave (equal-power aproximada)
-                float fadeIn = Mathf.Sin(k * Mathf.PI * 0.5f);
-                float fadeOut = Mathf.Cos(k * Mathf.PI * 0.5f);
+                float volInicial = _fuenteUnica.volume;
+                float durOut = Mathf.Max(0.05f, duracionFadeOut);
+                float tOut = 0f;
+                while (tOut < durOut)
+                {
+                    tOut += Time.unscaledDeltaTime;
+                    float k = Mathf.Clamp01(tOut / durOut);
+                    _fuenteUnica.volume = volInicial * (1f - k);
+                    yield return null;
+                }
+            }
 
-                float objetivo = VolumenEfectivoActual();
-                if (entrante != null)
-                {
-                    entrante.mute = _silenciado;
-                    entrante.volume = objetivo * fadeIn;
-                }
-                if (saliente != null && saliente.isPlaying)
-                {
-                    saliente.mute = _silenciado;
-                    saliente.volume = volInicialSaliente * fadeOut;
-                }
+            _fuenteUnica.Stop();
+            _fuenteUnica.volume = 0f;
+
+            // Fase 2: Cargar y arrancar únicamente la nueva pista
+            _fuenteUnica.clip = clipDestino;
+            _fuenteUnica.time = 0f;
+            _fuenteUnica.mute = _silenciado;
+            _fuenteUnica.Play();
+
+            // Fase 3: Fade-in limpio
+            float durIn = Mathf.Max(0.05f, duracionFadeIn);
+            float tIn = 0f;
+            while (tIn < durIn)
+            {
+                tIn += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(tIn / durIn);
+                _fuenteUnica.mute = _silenciado;
+                _fuenteUnica.volume = VolumenEfectivoActual() * k;
                 yield return null;
             }
 
-            if (entrante != null)
-            {
-                entrante.mute = _silenciado;
-                entrante.volume = VolumenEfectivoActual();
-            }
-
-            if (saliente != null)
-            {
-                saliente.volume = 0f;
-                saliente.Stop();
-            }
-
-            _corrutinaFade = null;
+            _fuenteUnica.mute = _silenciado;
+            _fuenteUnica.volume = VolumenEfectivoActual();
+            _corrutinaTransicion = null;
         }
     }
 }
