@@ -29,6 +29,8 @@ namespace GameStudioDeals.UI.MainMenu
         public string datosAnunciosJson = "";
         public string datosEmpresaJugadorJson = "";
         public string datosVentasMensualesJson = "";
+
+        [NonSerialized] public string sourceFilePath = "";
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ namespace GameStudioDeals.UI.MainMenu
                         {
                             data.slotId = Path.GetFileNameWithoutExtension(filePath);
                         }
+                        data.sourceFilePath = filePath;
                         results.Add(data);
                     }
                 }
@@ -113,7 +116,78 @@ namespace GameStudioDeals.UI.MainMenu
             string fullPath = Path.Combine(dir, fileName);
             string json = JsonUtility.ToJson(slotData, true);
             File.WriteAllText(fullPath, json);
+            slotData.sourceFilePath = fullPath;
             return fullPath;
+        }
+
+        /// <summary>
+        /// Elimina permanentemente del disco una partida guardada individual y su archivo asociado de desbloqueos (.unlocks).
+        /// </summary>
+        public static bool DeleteSaveSlot(SaveSlotData slotData)
+        {
+            if (slotData == null)
+            {
+                return false;
+            }
+
+            return DeleteSaveSlotById(slotData.slotId, slotData.sourceFilePath);
+        }
+
+        /// <summary>
+        /// Elimina permanentemente del disco los archivos asociados a una ranura de guardado específica.
+        /// </summary>
+        public static bool DeleteSaveSlotById(string slotId, string sourceFilePath = null)
+        {
+            string dir = GetSaveDirectory();
+            bool eliminado = false;
+
+            HashSet<string> rutasArchivoAEliminar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrWhiteSpace(sourceFilePath))
+            {
+                rutasArchivoAEliminar.Add(sourceFilePath);
+            }
+
+            if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir) && !string.IsNullOrWhiteSpace(slotId))
+            {
+                string safeId = slotId.Trim();
+                string fileNameConPrefijo = safeId.StartsWith(SaveFilePrefix, StringComparison.OrdinalIgnoreCase)
+                    ? safeId + SaveFileExtension
+                    : SaveFilePrefix + safeId + SaveFileExtension;
+
+                rutasArchivoAEliminar.Add(Path.Combine(dir, fileNameConPrefijo));
+                rutasArchivoAEliminar.Add(Path.Combine(dir, safeId + SaveFileExtension));
+
+                // Archivo dedicado de desbloqueos por ranura creado por GuardarPartida.cs
+                rutasArchivoAEliminar.Add(Path.Combine(dir, $"gsd_unlocks_{safeId}.unlocks"));
+                if (safeId.StartsWith(SaveFilePrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    string sinPrefijo = safeId.Substring(SaveFilePrefix.Length);
+                    if (!string.IsNullOrWhiteSpace(sinPrefijo))
+                    {
+                        rutasArchivoAEliminar.Add(Path.Combine(dir, $"gsd_unlocks_{sinPrefijo}.unlocks"));
+                    }
+                }
+            }
+
+            foreach (string ruta in rutasArchivoAEliminar)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(ruta) && File.Exists(ruta))
+                    {
+                        File.Delete(ruta);
+                        eliminado = true;
+                        Debug.Log($"[SaveSystemManager] Archivo eliminado permanentemente: '{ruta}'.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[SaveSystemManager] No se pudo eliminar '{ruta}': {ex.Message}");
+                }
+            }
+
+            return eliminado;
         }
 
         public static int ClearAllDemoSaveSlots()

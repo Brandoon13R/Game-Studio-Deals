@@ -79,6 +79,21 @@ namespace GameStudioDeals.UI.Gameplay
         private bool _panelGuardarAbierto;
         private bool _uiInicializada;
 
+        // Modal de confirmación de borrado individual dentro de Guardar Partida
+        private GameObject _modalConfirmarBorradoRoot;
+        private Image _confirmBorradoVeloBg;
+        private Image _confirmBorradoCardBg;
+        private Image _confirmBorradoFranjaTop;
+        private TextMeshProUGUI _confirmBorradoTituloText;
+        private TextMeshProUGUI _confirmBorradoMensajeText;
+        private Button _btnConfirmarBorradoCancelar;
+        private Image _bgConfirmarBorradoCancelar;
+        private TextMeshProUGUI _txtConfirmarBorradoCancelar;
+        private Button _btnConfirmarBorradoEliminar;
+        private Image _bgConfirmarBorradoEliminar;
+        private TextMeshProUGUI _txtConfirmarBorradoEliminar;
+        private int _indiceRanuraPendienteBorrado = -1;
+
         public bool MenuDesplegableAbierto => _menuDesplegableAbierto;
         public bool PanelGuardarAbierto => _panelGuardarAbierto;
         public long FansTotalesEstudio => fansTotalesEstudio;
@@ -514,8 +529,8 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject colDer = new GameObject("ColumnaDer", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             colDer.transform.SetParent(row.transform, false);
             LayoutElement derLe = colDer.GetComponent<LayoutElement>();
-            derLe.preferredWidth = 220f;
-            derLe.minWidth = 180f;
+            derLe.preferredWidth = 195f;
+            derLe.minWidth = 160f;
             VerticalLayoutGroup derVlg = colDer.GetComponent<VerticalLayoutGroup>();
             derVlg.spacing = 2f;
             derVlg.childAlignment = TextAnchor.MiddleRight;
@@ -525,6 +540,24 @@ namespace GameStudioDeals.UI.Gameplay
             TextMeshProUGUI moneyTxt = CrearTexto(colDer.transform, "MoneyText", "ESPACIO LIBRE", 14f, FontStyles.Bold, TextAlignmentOptions.Right);
             TextMeshProUGUI researchTxt = CrearTexto(colDer.transform, "ResearchText", "Crear nuevo archivo .json", 12f, FontStyles.Normal, TextAlignmentOptions.Right);
 
+            // Botón individual BORRAR (solo visible cuando la ranura está ocupada)
+            GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            delCol.transform.SetParent(row.transform, false);
+            LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
+            delColLe.preferredWidth = 74f;
+            delColLe.minWidth = 74f;
+            VerticalLayoutGroup delVlg = delCol.GetComponent<VerticalLayoutGroup>();
+            delVlg.padding = new RectOffset(0, 0, 7, 7);
+            delVlg.childAlignment = TextAnchor.MiddleCenter;
+            delVlg.childControlWidth = true;
+            delVlg.childControlHeight = true;
+
+            CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
+                out Button delBtn, out Image delBg, out TextMeshProUGUI delTxt);
+            int idxBorrar = index;
+            delBtn.onClick.AddListener(() => SolicitarBorradoRanura(idxBorrar));
+            delCol.SetActive(false);
+
             return new SaveSlotEntryBinding
             {
                 rowRoot = row,
@@ -532,7 +565,10 @@ namespace GameStudioDeals.UI.Gameplay
                 studioNameText = studioTxt,
                 ownerNameText = ownerTxt,
                 moneyText = moneyTxt,
-                researchPointsText = researchTxt
+                researchPointsText = researchTxt,
+                deleteSlotButton = delBtn,
+                deleteSlotBgImage = delBg,
+                deleteSlotLabel = delTxt
             };
         }
 
@@ -745,6 +781,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         public void CerrarPanelGuardarPartida()
         {
+            CerrarConfirmacionBorradoRanura();
             _panelGuardarAbierto = false;
 
             if (panelGuardarPartidaCanvasGroup != null)
@@ -860,6 +897,173 @@ namespace GameStudioDeals.UI.Gameplay
                         researchLabel.text = "Crear nuevo archivo .json";
                     }
                 }
+
+                AsegurarBotonBorrarEnRanura(binding, i);
+                if (binding.deleteSlotButton != null && binding.deleteSlotButton.transform.parent != null)
+                {
+                    binding.deleteSlotButton.transform.parent.gameObject.SetActive(estaOcupada);
+                }
+            }
+        }
+
+        private void AsegurarBotonBorrarEnRanura(SaveSlotEntryBinding binding, int index)
+        {
+            if (binding == null || binding.rowRoot == null || binding.deleteSlotButton != null) return;
+
+            GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            delCol.transform.SetParent(binding.rowRoot.transform, false);
+            LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
+            delColLe.preferredWidth = 74f;
+            delColLe.minWidth = 74f;
+            VerticalLayoutGroup delVlg = delCol.GetComponent<VerticalLayoutGroup>();
+            delVlg.padding = new RectOffset(0, 0, 7, 7);
+            delVlg.childAlignment = TextAnchor.MiddleCenter;
+            delVlg.childControlWidth = true;
+            delVlg.childControlHeight = true;
+
+            CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
+                out Button delBtn, out Image delBg, out TextMeshProUGUI delTxt);
+            int idxBorrar = index;
+            delBtn.onClick.AddListener(() => SolicitarBorradoRanura(idxBorrar));
+
+            binding.deleteSlotButton = delBtn;
+            binding.deleteSlotBgImage = delBg;
+            binding.deleteSlotLabel = delTxt;
+        }
+
+        private void AsegurarModalConfirmarBorradoRanura()
+        {
+            if (_modalConfirmarBorradoRoot != null || panelGuardarPartidaRoot == null) return;
+
+            _modalConfirmarBorradoRoot = new GameObject("ModalConfirmarBorradoRanura", typeof(RectTransform), typeof(Image));
+            _modalConfirmarBorradoRoot.transform.SetParent(panelGuardarPartidaRoot.transform, false);
+            RectTransform rt = _modalConfirmarBorradoRoot.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _confirmBorradoVeloBg = _modalConfirmarBorradoRoot.GetComponent<Image>();
+            _confirmBorradoVeloBg.raycastTarget = true;
+
+            GameObject card = new GameObject("VentanaConfirmarBorrado", typeof(RectTransform), typeof(Image), typeof(Outline));
+            card.transform.SetParent(_modalConfirmarBorradoRoot.transform, false);
+            RectTransform cRt = card.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cRt.pivot = new Vector2(0.5f, 0.5f);
+            cRt.sizeDelta = new Vector2(460f, 224f);
+            _confirmBorradoCardBg = card.GetComponent<Image>();
+            Outline outl = card.GetComponent<Outline>();
+            outl.effectDistance = new Vector2(1.5f, -1.5f);
+            outl.effectColor = new Color(1f, 1f, 1f, 0.16f);
+
+            GameObject strip = new GameObject("FranjaTop", typeof(RectTransform), typeof(Image));
+            strip.transform.SetParent(card.transform, false);
+            RectTransform sRt = strip.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 1f);
+            sRt.anchorMax = new Vector2(1f, 1f);
+            sRt.pivot = new Vector2(0.5f, 1f);
+            sRt.sizeDelta = new Vector2(0f, 4f);
+            _confirmBorradoFranjaTop = strip.GetComponent<Image>();
+            _confirmBorradoFranjaTop.raycastTarget = false;
+
+            GameObject body = new GameObject("Body", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            body.transform.SetParent(card.transform, false);
+            RectTransform bRt = body.GetComponent<RectTransform>();
+            bRt.anchorMin = Vector2.zero;
+            bRt.anchorMax = Vector2.one;
+            bRt.offsetMin = new Vector2(22f, 18f);
+            bRt.offsetMax = new Vector2(-22f, -18f);
+
+            VerticalLayoutGroup vlg = body.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            _confirmBorradoTituloText = CrearTexto(body.transform, "Titulo", "¿ELIMINAR PARTIDA PERMANENTEMENTE?", 16f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _confirmBorradoTituloText.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+
+            _confirmBorradoMensajeText = CrearTexto(body.transform, "Mensaje", "", 13f, FontStyles.Normal, TextAlignmentOptions.Center);
+            _confirmBorradoMensajeText.textWrappingMode = TextWrappingModes.Normal;
+            _confirmBorradoMensajeText.overflowMode = TextOverflowModes.Overflow;
+            _confirmBorradoMensajeText.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            GameObject btnRow = new GameObject("Botones", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            btnRow.transform.SetParent(body.transform, false);
+            btnRow.GetComponent<LayoutElement>().preferredHeight = 40f;
+            HorizontalLayoutGroup bHlg = btnRow.GetComponent<HorizontalLayoutGroup>();
+            bHlg.spacing = 12f;
+            bHlg.childControlWidth = true;
+            bHlg.childControlHeight = true;
+            bHlg.childForceExpandWidth = true;
+            bHlg.childForceExpandHeight = true;
+
+            CrearBotonSimple(btnRow.transform, "BtnCancelarBorrado", "CANCELAR", 13f, FontStyles.Bold,
+                out _btnConfirmarBorradoCancelar, out _bgConfirmarBorradoCancelar, out _txtConfirmarBorradoCancelar);
+            _btnConfirmarBorradoCancelar.onClick.AddListener(CerrarConfirmacionBorradoRanura);
+
+            CrearBotonSimple(btnRow.transform, "BtnConfirmarEliminar", "ELIMINAR", 13f, FontStyles.Bold,
+                out _btnConfirmarBorradoEliminar, out _bgConfirmarBorradoEliminar, out _txtConfirmarBorradoEliminar);
+            _btnConfirmarBorradoEliminar.onClick.AddListener(ConfirmarBorradoRanuraSeleccionada);
+
+            _modalConfirmarBorradoRoot.SetActive(false);
+        }
+
+        private void SolicitarBorradoRanura(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= _partidasCargadas.Count) return;
+
+            _indiceRanuraPendienteBorrado = slotIndex;
+            AsegurarModalConfirmarBorradoRanura();
+            if (_modalConfirmarBorradoRoot == null) return;
+
+            SaveSlotData data = _partidasCargadas[slotIndex];
+            string empresa = string.IsNullOrWhiteSpace(data.studioName) ? "Mi Empresa" : data.studioName;
+            string owner = string.IsNullOrWhiteSpace(data.ownerName) ? "Fundador" : data.ownerName;
+            int dia = data.currentDay >= 1 ? Mathf.Clamp(data.currentDay, 1, 31) : 1;
+            int mes = Mathf.Clamp(data.currentMonth, 1, 12);
+            int ano = data.currentYear >= 2000 ? data.currentYear : 2000;
+
+            _confirmBorradoMensajeText.text =
+                $"¿Seguro que deseas eliminar permanentemente <b>{empresa}</b> (Espacio #{slotIndex + 1})?\n" +
+                $"Propietario: {owner}  •  Fecha: {dia:00}/{mes:00}/{ano}\n" +
+                $"Esta acción borrará todos los archivos de la partida y no se puede deshacer.";
+
+            _modalConfirmarBorradoRoot.SetActive(true);
+            _modalConfirmarBorradoRoot.transform.SetAsLastSibling();
+            AplicarTemaVisual();
+        }
+
+        private void CerrarConfirmacionBorradoRanura()
+        {
+            _indiceRanuraPendienteBorrado = -1;
+            if (_modalConfirmarBorradoRoot != null)
+            {
+                _modalConfirmarBorradoRoot.SetActive(false);
+            }
+        }
+
+        private void ConfirmarBorradoRanuraSeleccionada()
+        {
+            int idx = _indiceRanuraPendienteBorrado;
+            CerrarConfirmacionBorradoRanura();
+
+            if (idx < 0 || idx >= _partidasCargadas.Count) return;
+
+            SaveSlotData objetivo = _partidasCargadas[idx];
+            string nombre = string.IsNullOrWhiteSpace(objetivo.studioName) ? "Partida" : objetivo.studioName;
+
+            if (SaveSystemManager.DeleteSaveSlot(objetivo))
+            {
+                if (saveSlotChecker != null)
+                {
+                    saveSlotChecker.RefreshSaveSlots();
+                }
+
+                RefrescarRanurasParaGuardar($"¡'{nombre}' ELIMINADA!");
+                AplicarTemaVisual();
             }
         }
 
@@ -1141,6 +1345,19 @@ namespace GameStudioDeals.UI.Gameplay
                     {
                         researchLabel.color = palette.cardUnlockedDescText;
                     }
+
+                    if (binding.deleteSlotButton != null && binding.deleteSlotBgImage != null && binding.deleteSlotLabel != null)
+                    {
+                        Color dangerBg = palette.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
+                        Color dangerHover = palette.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
+                        Color dangerPressed = palette.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
+                        StyleDropdownButton(
+                            binding.deleteSlotButton,
+                            binding.deleteSlotBgImage,
+                            binding.deleteSlotLabel,
+                            dangerBg, dangerHover, dangerPressed,
+                            new Color32(252, 248, 248, 255));
+                    }
                 }
             }
 
@@ -1152,6 +1369,41 @@ namespace GameStudioDeals.UI.Gameplay
                 palette.footerBackBtnHover,
                 palette.footerBackBtnPressed,
                 palette.footerBackBtnText);
+
+            if (_modalConfirmarBorradoRoot != null)
+            {
+                Color velo = palette.backdropVeilColor;
+                velo.a = Mathf.Max(velo.a, 0.75f);
+                _confirmBorradoVeloBg.color = velo;
+                _confirmBorradoCardBg.color = palette.modalPanelBackground;
+
+                Color dangerBg = palette.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
+                Color dangerHover = palette.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
+                Color dangerPressed = palette.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
+                Color dangerText = new Color32(252, 248, 248, 255);
+
+                _confirmBorradoFranjaTop.color = dangerBg;
+                _confirmBorradoTituloText.color = palette.headerTitleColor;
+                _confirmBorradoMensajeText.color = palette.headerSubtitleColor;
+
+                StyleDropdownButton(
+                    _btnConfirmarBorradoCancelar,
+                    _bgConfirmarBorradoCancelar,
+                    _txtConfirmarBorradoCancelar,
+                    palette.footerBackBtnBg,
+                    palette.footerBackBtnHover,
+                    palette.footerBackBtnPressed,
+                    palette.footerBackBtnText);
+
+                StyleDropdownButton(
+                    _btnConfirmarBorradoEliminar,
+                    _bgConfirmarBorradoEliminar,
+                    _txtConfirmarBorradoEliminar,
+                    dangerBg,
+                    dangerHover,
+                    dangerPressed,
+                    dangerText);
+            }
         }
 
         private static void StyleDropdownButton(

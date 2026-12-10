@@ -19,6 +19,9 @@ namespace GameStudioDeals.UI.MainMenu
         [Header("Right Side (Top: Current Money, Bottom: Research Points)")]
         public TextMeshProUGUI moneyText;
         public TextMeshProUGUI researchPointsText;
+        public UnityEngine.UI.Button deleteSlotButton;
+        public UnityEngine.UI.Image deleteSlotBgImage;
+        public TextMeshProUGUI deleteSlotLabel;
 
         // Legacy optional fields kept for backwards serialized compatibility
         [HideInInspector] public TextMeshProUGUI yearAndDealText;
@@ -45,6 +48,9 @@ namespace GameStudioDeals.UI.MainMenu
             public TextMeshProUGUI ownerMetaText;
             public TextMeshProUGUI moneyText;
             public TextMeshProUGUI researchFansText;
+            public UnityEngine.UI.Button deleteButton;
+            public UnityEngine.UI.Image deleteBgImage;
+            public TextMeshProUGUI deleteButtonText;
         }
 
         [Header("Continue Button References (PlayOptionsPanel)")]
@@ -78,6 +84,21 @@ namespace GameStudioDeals.UI.MainMenu
         private UnityEngine.UI.Image _scrollbarTrackBg;
         private UnityEngine.UI.Image _scrollbarHandleImg;
 
+        // Modal de confirmación de borrado individual permanente
+        private GameObject _confirmDeleteRoot;
+        private UnityEngine.UI.Image _confirmVeloBg;
+        private UnityEngine.UI.Image _confirmCardBg;
+        private UnityEngine.UI.Image _confirmTopStrip;
+        private TextMeshProUGUI _confirmTitleText;
+        private TextMeshProUGUI _confirmMessageText;
+        private UnityEngine.UI.Button _confirmCancelBtn;
+        private UnityEngine.UI.Image _confirmCancelBg;
+        private TextMeshProUGUI _confirmCancelText;
+        private UnityEngine.UI.Button _confirmDeleteBtn;
+        private UnityEngine.UI.Image _confirmDeleteBg;
+        private TextMeshProUGUI _confirmDeleteText;
+        private SaveSlotData _slotPendienteBorrado;
+
         public bool HasSaves => _cachedSlots.Count > 0;
         public IReadOnlyList<SaveSlotData> CachedSlots => _cachedSlots;
 
@@ -103,6 +124,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void OnDisable()
         {
+            CerrarConfirmacionBorrado();
             if (_themeController != null)
             {
                 _themeController.OnThemeApplied -= HandleThemeApplied;
@@ -385,8 +407,8 @@ namespace GameStudioDeals.UI.MainMenu
             btn.onClick.AddListener(() => OnSlotEntryClicked(capturedIndex));
 
             HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(0, 16, 0, 0);
-            hlg.spacing = 14f;
+            hlg.padding = new RectOffset(0, 10, 0, 0);
+            hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -420,7 +442,7 @@ namespace GameStudioDeals.UI.MainMenu
             // Columna derecha: Dinero + Investigación / Fans
             GameObject rightCol = new GameObject("ColumnaDerecha", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             rightCol.transform.SetParent(row.transform, false);
-            rightCol.GetComponent<LayoutElement>().preferredWidth = 250f;
+            rightCol.GetComponent<LayoutElement>().preferredWidth = 212f;
             VerticalLayoutGroup rVlg = rightCol.GetComponent<VerticalLayoutGroup>();
             rVlg.padding = new RectOffset(4, 2, 10, 10);
             rVlg.spacing = 4f;
@@ -428,8 +450,34 @@ namespace GameStudioDeals.UI.MainMenu
             rVlg.childControlWidth = true;
             rVlg.childControlHeight = true;
 
-            TextMeshProUGUI moneyTxt = CrearTexto(rightCol.transform, "Money", "$100,000,000 USD", 15.5f, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
-            TextMeshProUGUI rpTxt = CrearTexto(rightCol.transform, "ResearchAndFans", "Investigación: 100 PTS", 11.5f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+            TextMeshProUGUI moneyTxt = CrearTexto(rightCol.transform, "Money", "$100,000,000 USD", 15f, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
+            TextMeshProUGUI rpTxt = CrearTexto(rightCol.transform, "ResearchAndFans", "Investigación: 100 PTS", 11f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+
+            // Columna de acción: botón individual BORRAR
+            GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            delCol.transform.SetParent(row.transform, false);
+            LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
+            delColLe.preferredWidth = 76f;
+            delColLe.minWidth = 76f;
+            VerticalLayoutGroup dVlg = delCol.GetComponent<VerticalLayoutGroup>();
+            dVlg.padding = new RectOffset(0, 0, 19, 19);
+            dVlg.childAlignment = TextAnchor.MiddleCenter;
+            dVlg.childControlWidth = true;
+            dVlg.childControlHeight = true;
+
+            GameObject delBtnObj = new GameObject("BtnBorrarPartida", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            delBtnObj.transform.SetParent(delCol.transform, false);
+            UnityEngine.UI.Image delBg = delBtnObj.GetComponent<UnityEngine.UI.Image>();
+            UnityEngine.UI.Button delBtn = delBtnObj.GetComponent<UnityEngine.UI.Button>();
+            delBtn.targetGraphic = delBg;
+            delBtn.onClick.AddListener(() => SolicitarBorradoPartida(capturedIndex));
+
+            TextMeshProUGUI delTxt = CrearTexto(delBtnObj.transform, "Label", "BORRAR", 11f, FontStyles.Bold, TextAlignmentOptions.Center);
+            RectTransform dTxtRt = delTxt.rectTransform;
+            dTxtRt.anchorMin = Vector2.zero;
+            dTxtRt.anchorMax = Vector2.one;
+            dTxtRt.offsetMin = Vector2.zero;
+            dTxtRt.offsetMax = Vector2.zero;
 
             return new DynamicSlotRowUI
             {
@@ -441,7 +489,10 @@ namespace GameStudioDeals.UI.MainMenu
                 studioNameText = studioTxt,
                 ownerMetaText = ownerTxt,
                 moneyText = moneyTxt,
-                researchFansText = rpTxt
+                researchFansText = rpTxt,
+                deleteButton = delBtn,
+                deleteBgImage = delBg,
+                deleteButtonText = delTxt
             };
         }
 
@@ -558,7 +609,210 @@ namespace GameStudioDeals.UI.MainMenu
                 row.ownerMetaText.color = p.cardUnlockedDescText;
                 row.moneyText.color = p.topAccentStripColor;
                 row.researchFansText.color = p.cardUnlockedDescText;
+
+                if (row.deleteButton != null && row.deleteBgImage != null && row.deleteButtonText != null)
+                {
+                    Color dangerBg = p.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
+                    Color dangerHover = p.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
+                    Color dangerPressed = p.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
+                    row.deleteBgImage.color = Color.white;
+                    ColorBlock dcb = row.deleteButton.colors;
+                    dcb.normalColor = dangerBg;
+                    dcb.highlightedColor = dangerHover;
+                    dcb.pressedColor = dangerPressed;
+                    dcb.selectedColor = dangerBg;
+                    dcb.colorMultiplier = 1f;
+                    dcb.fadeDuration = 0.08f;
+                    row.deleteButton.colors = dcb;
+                    row.deleteButtonText.color = new Color32(252, 248, 248, 255);
+                }
             }
+
+            AplicarTemaConfirmacionBorrado(in p);
+        }
+
+        private void AsegurarModalConfirmacionBorrado()
+        {
+            if (_confirmDeleteRoot != null) return;
+
+            Canvas canvas = GetComponentInParent<Canvas>() ?? FindAnyObjectByType<Canvas>();
+            Transform parent = canvas != null ? canvas.transform : (saveSlotsDrawerRoot != null ? saveSlotsDrawerRoot.transform.parent : transform);
+
+            _confirmDeleteRoot = new GameObject("ModalConfirmarBorradoPartida", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            _confirmDeleteRoot.transform.SetParent(parent, false);
+            RectTransform rootRt = _confirmDeleteRoot.GetComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+            _confirmVeloBg = _confirmDeleteRoot.GetComponent<UnityEngine.UI.Image>();
+            _confirmVeloBg.raycastTarget = true;
+
+            GameObject card = new GameObject("VentanaConfirmacion", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Outline));
+            card.transform.SetParent(_confirmDeleteRoot.transform, false);
+            RectTransform cRt = card.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0.5f, 0.5f);
+            cRt.anchorMax = new Vector2(0.5f, 0.5f);
+            cRt.pivot = new Vector2(0.5f, 0.5f);
+            cRt.sizeDelta = new Vector2(460f, 224f);
+            _confirmCardBg = card.GetComponent<UnityEngine.UI.Image>();
+            UnityEngine.UI.Outline outl = card.GetComponent<UnityEngine.UI.Outline>();
+            outl.effectDistance = new Vector2(1.5f, -1.5f);
+            outl.effectColor = new Color(1f, 1f, 1f, 0.16f);
+
+            GameObject strip = new GameObject("FranjaTop", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            strip.transform.SetParent(card.transform, false);
+            RectTransform sRt = strip.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 1f);
+            sRt.anchorMax = new Vector2(1f, 1f);
+            sRt.pivot = new Vector2(0.5f, 1f);
+            sRt.sizeDelta = new Vector2(0f, 4f);
+            _confirmTopStrip = strip.GetComponent<UnityEngine.UI.Image>();
+            _confirmTopStrip.raycastTarget = false;
+
+            GameObject body = new GameObject("Body", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            body.transform.SetParent(card.transform, false);
+            RectTransform bRt = body.GetComponent<RectTransform>();
+            bRt.anchorMin = Vector2.zero;
+            bRt.anchorMax = Vector2.one;
+            bRt.offsetMin = new Vector2(22f, 18f);
+            bRt.offsetMax = new Vector2(-22f, -18f);
+
+            VerticalLayoutGroup vlg = body.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            _confirmTitleText = CrearTexto(body.transform, "Titulo", "¿ELIMINAR PARTIDA PERMANENTEMENTE?", 16f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _confirmTitleText.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+
+            _confirmMessageText = CrearTexto(body.transform, "Mensaje", "", 13f, FontStyles.Normal, TextAlignmentOptions.Center);
+            _confirmMessageText.textWrappingMode = TextWrappingModes.Normal;
+            _confirmMessageText.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            GameObject btnRow = new GameObject("Botones", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            btnRow.transform.SetParent(body.transform, false);
+            btnRow.GetComponent<LayoutElement>().preferredHeight = 40f;
+            HorizontalLayoutGroup bHlg = btnRow.GetComponent<HorizontalLayoutGroup>();
+            bHlg.spacing = 12f;
+            bHlg.childControlWidth = true;
+            bHlg.childControlHeight = true;
+            bHlg.childForceExpandWidth = true;
+            bHlg.childForceExpandHeight = true;
+
+            CrearBotonConfirmacion(btnRow.transform, "BtnCancelar", "CANCELAR", CerrarConfirmacionBorrado,
+                out _confirmCancelBtn, out _confirmCancelBg, out _confirmCancelText);
+            CrearBotonConfirmacion(btnRow.transform, "BtnEliminar", "ELIMINAR", ConfirmarBorradoPartida,
+                out _confirmDeleteBtn, out _confirmDeleteBg, out _confirmDeleteText);
+
+            _confirmDeleteRoot.SetActive(false);
+        }
+
+        private void CrearBotonConfirmacion(
+            Transform parent,
+            string nombre,
+            string etiqueta,
+            Action onClick,
+            out UnityEngine.UI.Button btn,
+            out UnityEngine.UI.Image bg,
+            out TextMeshProUGUI txt)
+        {
+            GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            go.transform.SetParent(parent, false);
+            bg = go.GetComponent<UnityEngine.UI.Image>();
+            btn = go.GetComponent<UnityEngine.UI.Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            txt = CrearTexto(go.transform, "Label", etiqueta, 13f, FontStyles.Bold, TextAlignmentOptions.Center);
+            RectTransform rt = txt.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private void AplicarTemaConfirmacionBorrado(in GameCreationModalPalette p)
+        {
+            if (_confirmDeleteRoot == null) return;
+
+            Color velo = p.backdropVeilColor;
+            velo.a = Mathf.Max(velo.a, 0.75f);
+            _confirmVeloBg.color = velo;
+            _confirmCardBg.color = p.modalPanelBackground;
+
+            Color dangerBg = p.isCoffeeCreamTheme ? new Color32(178, 56, 48, 255) : new Color32(185, 48, 58, 255);
+            Color dangerHover = p.isCoffeeCreamTheme ? new Color32(204, 68, 58, 255) : new Color32(220, 62, 74, 255);
+            Color dangerPressed = p.isCoffeeCreamTheme ? new Color32(138, 38, 32, 255) : new Color32(142, 32, 42, 255);
+            Color dangerText = new Color32(252, 248, 248, 255);
+
+            _confirmTopStrip.color = dangerBg;
+            _confirmTitleText.color = p.headerTitleColor;
+            _confirmMessageText.color = p.headerSubtitleColor;
+
+            _confirmCancelBg.color = Color.white;
+            ColorBlock ccb = _confirmCancelBtn.colors;
+            ccb.normalColor = p.footerBackBtnBg;
+            ccb.highlightedColor = p.footerBackBtnHover;
+            ccb.pressedColor = p.footerBackBtnPressed;
+            ccb.selectedColor = p.footerBackBtnBg;
+            ccb.colorMultiplier = 1f;
+            _confirmCancelBtn.colors = ccb;
+            _confirmCancelText.color = p.footerBackBtnText;
+
+            _confirmDeleteBg.color = Color.white;
+            ColorBlock dcb = _confirmDeleteBtn.colors;
+            dcb.normalColor = dangerBg;
+            dcb.highlightedColor = dangerHover;
+            dcb.pressedColor = dangerPressed;
+            dcb.selectedColor = dangerBg;
+            dcb.colorMultiplier = 1f;
+            _confirmDeleteBtn.colors = dcb;
+            _confirmDeleteText.color = dangerText;
+        }
+
+        private void SolicitarBorradoPartida(int index)
+        {
+            if (index < 0 || index >= _cachedSlots.Count) return;
+
+            _slotPendienteBorrado = _cachedSlots[index];
+            AsegurarModalConfirmacionBorrado();
+
+            string empresa = string.IsNullOrWhiteSpace(_slotPendienteBorrado.studioName) ? "Mi Empresa" : _slotPendienteBorrado.studioName;
+            string owner = string.IsNullOrWhiteSpace(_slotPendienteBorrado.ownerName) ? "Fundador" : _slotPendienteBorrado.ownerName;
+            int dia = _slotPendienteBorrado.currentDay >= 1 ? Mathf.Clamp(_slotPendienteBorrado.currentDay, 1, 31) : 1;
+            int mes = Mathf.Clamp(_slotPendienteBorrado.currentMonth, 1, 12);
+            int ano = _slotPendienteBorrado.currentYear >= 2000 ? _slotPendienteBorrado.currentYear : 2000;
+
+            _confirmMessageText.text =
+                $"¿Seguro que deseas borrar permanentemente la partida <b>{empresa}</b>?\n" +
+                $"Propietario: {owner}  •  Fecha: {dia:00}/{mes:00}/{ano}\n" +
+                $"Se eliminarán por completo todos sus datos y no podrá recuperarse.";
+
+            _confirmDeleteRoot.SetActive(true);
+            _confirmDeleteRoot.transform.SetAsLastSibling();
+            AplicarTemaScrollYTarjetas();
+        }
+
+        private void CerrarConfirmacionBorrado()
+        {
+            _slotPendienteBorrado = null;
+            if (_confirmDeleteRoot != null)
+            {
+                _confirmDeleteRoot.SetActive(false);
+            }
+        }
+
+        private void ConfirmarBorradoPartida()
+        {
+            SaveSlotData objetivo = _slotPendienteBorrado;
+            CerrarConfirmacionBorrado();
+            if (objetivo == null) return;
+
+            SaveSystemManager.DeleteSaveSlot(objetivo);
+            RefreshSaveSlots();
         }
 
         private TextMeshProUGUI CrearTexto(Transform parent, string nombre, string texto, float size, FontStyles style, TextAlignmentOptions align)
