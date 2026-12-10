@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GameStudioDeals.UI.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -536,6 +537,8 @@ namespace GameStudioDeals.UI.MainMenu
             bool isStudioHud = state == MenuPanelState.StudioGameplayHUD;
             bool keepMainMenuVisible = IsMainMenuBackdropActive(state);
 
+            ActualizarMusicaSegunEstado(state);
+
             if (studioHudController != null)
             {
                 studioHudController.SetOffice3DVisible(isStudioHud);
@@ -569,6 +572,8 @@ namespace GameStudioDeals.UI.MainMenu
         {
             bool isStudioHud = targetState == MenuPanelState.StudioGameplayHUD;
             bool keepMainMenuVisible = IsMainMenuBackdropActive(targetState);
+
+            ActualizarMusicaSegunEstado(targetState);
 
             if (studioHudController != null)
             {
@@ -736,6 +741,21 @@ namespace GameStudioDeals.UI.MainMenu
             if (statusBannerText != null && !string.IsNullOrEmpty(message))
             {
                 statusBannerText.text = message;
+            }
+        }
+
+        private void ActualizarMusicaSegunEstado(MenuPanelState state)
+        {
+            MusicaFondoManager musica = MusicaFondoManager.ObtenerOCrear(gameObject);
+            if (musica == null) return;
+
+            if (state == MenuPanelState.StudioGameplayHUD)
+            {
+                musica.ReproducirOficinaGameplay();
+            }
+            else
+            {
+                musica.ReproducirMenuPrincipal();
             }
         }
 

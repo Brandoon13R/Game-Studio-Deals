@@ -429,7 +429,7 @@ namespace GameStudioDeals.UI.Gameplay
                 new DatosJuegoEmpresa("diablo_2_2000",     "Diablo II",                          "blizzard",     "ARPG",       "PC",           88, F(28, 8, 1997), F(29, 6, 2000),   520_000L,  2_750_000L),
                 new DatosJuegoEmpresa("the_sims_2000",     "The Sims",                           "maxis",        "Simulación", "PC",           92, F(15, 5, 1999), F(4, 2, 2000),    260_000L,  3_000_000L),
                 new DatosJuegoEmpresa("ff9_2000",          "Final Fantasy IX",                   "square_enix",  "RPG",        "PlayMax 1",    94, F(29, 1, 2000), F(7, 7, 2000),    780_000L,  4_800_000L),
-                new DatosJuegoEmpresa("jet_set_2000",      "Jet Set Radio",                      "smilebit",     "Acción",     "Segaia Dream", 94, F(17, 9, 1999), F(29, 6, 2000),   140_000L,    950_000L),
+                new DatosJuegoEmpresa("jet_set_2000",      "Jet Set R|adio",                      "smilebit",     "Acción",     "Segaia Dream", 94, F(17, 9, 1999), F(29, 6, 2000),   140_000L,    950_000L),
 
                 // ================= 2001 (5) =================
                 new DatosJuegoEmpresa("halo_ce_2001",      "Halo: Combat Evolved",               "bungie",         "FPS",        "Microbox Clásica", 97, F(21, 7, 1999), F(15, 11, 2001),  350_000L,  1_500_000L),

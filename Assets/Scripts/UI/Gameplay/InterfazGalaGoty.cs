@@ -290,6 +290,9 @@ namespace GameStudioDeals.UI.Gameplay
 
             AplicarTemaVisual();
 
+            // Cambiar música de fondo a la pista festiva de la Gala GOTY con crossfade suave
+            MusicaFondoManager.ObtenerOCrear()?.ReproducirGalaGoty();
+
             if (isActiveAndEnabled && gameObject.activeInHierarchy)
             {
                 _corrutinaGala = StartCoroutine(CorrutinaSecuenciaGala());
@@ -346,6 +349,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DetenerCorrutinaGala();
+            MusicaFondoManager.Instancia?.RestaurarMusicaPreviaAGala();
 
             _estaAbierto = false;
             _faseActual = FaseGalaGoty.Cerrada;
@@ -377,6 +381,7 @@ namespace GameStudioDeals.UI.Gameplay
         public void CerrarSinRecompensas()
         {
             DetenerCorrutinaGala();
+            MusicaFondoManager.Instancia?.RestaurarMusicaPreviaAGala();
             _estaAbierto = false;
             _faseActual = FaseGalaGoty.Cerrada;
             _onFinalizado = null;
