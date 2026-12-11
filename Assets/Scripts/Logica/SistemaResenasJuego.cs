@@ -384,13 +384,18 @@ namespace GameStudioDeals.UI.Gameplay
                     - (bugs * 0.8f);
             }
 
-            // 4. TechForge: Pulido/QA (DOBLE castigo por bugs), Puntos de Tecnología y Gráficos/Audio relativos al año
+            // Evaluación de Potencia Gráfica vs. Hardware elegido (Consolas / PC / Móviles)
+            ResumenHardwareProyectoCompleto resHardware = PotenciaGraficaHardware.EvaluarProyectoCompleto(proy, ano, p.consolasJuego);
+
+            // 4. TechForge: Pulido/QA (DOBLE castigo por bugs), Puntos de Tecnología, Gráficos/Audio relativos al año y rendimiento en hardware
             float enfoqueTechForge = AplicarCurvaRendimientoDecreciente(
                 (notaTech * 0.42f) + (notaGraficos * 0.36f) + (notaAudio * 0.22f) + (bonoTecnicaQA * 0.8f))
-                - (bugs * PenalizacionPorBugTechForge);
+                - (bugs * PenalizacionPorBugTechForge)
+                - resHardware.penalizacionNotaTechForge;
 
-            // 5. PlayerVoice: Hype vs. Calidad entregada, Escala y Modelo de Venta / Monetización
-            float enfoquePlayerVoice = EvaluarEnfoquePlayerVoice(proy, calidadGeneral, ano);
+            // 5. PlayerVoice: Hype vs. Calidad entregada, Escala, Modelo de Venta y rendimiento en hardware
+            float enfoquePlayerVoice = EvaluarEnfoquePlayerVoice(proy, calidadGeneral, ano)
+                - resHardware.penalizacionNotaPlayerVoice;
 
             // --- Contexto y banderas situacionales para el Generador de Comentarios ---
             ContextoProyectoComentario ctxComentario = new ContextoProyectoComentario
@@ -450,6 +455,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (bugs >= 8)
             {
                 avisos.Add($"Lanzamiento con {bugs} bugs sin corregir");
+            }
+            if (resHardware.cantidadRojos > 0 && !string.IsNullOrEmpty(resHardware.resumenAvisoResenas))
+            {
+                avisos.Add(resHardware.resumenAvisoResenas);
             }
             if (superoRecord)
             {
@@ -550,7 +559,10 @@ namespace GameStudioDeals.UI.Gameplay
             int precioEval = proyecto.lanzamiento != null ? proyecto.lanzamiento.precioVentaUSD : PreciosPorEpoca.ObtenerPrecioRecomendado(anoEval, proyecto.escalaProduccion);
             float multPrecioEpoca = PreciosPorEpoca.EvaluarPrecio(precioEval, anoEval, proyecto.escalaProduccion, modeloVenta).multiplicadorVentas;
 
-            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio * (double)multPrecioEpoca));
+            // Multiplicador de ventas por compatibilidad gráfica vs. potencia de hardware (Verde / Amarillo / Rojo)
+            float multHardware = PotenciaGraficaHardware.EvaluarProyectoCompleto(proyecto, anoEval, consolasJuego).multiplicadorVentasPromedioHardware;
+
+            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio * (double)multPrecioEpoca * (double)multHardware));
         }
 
         // =====================================================================

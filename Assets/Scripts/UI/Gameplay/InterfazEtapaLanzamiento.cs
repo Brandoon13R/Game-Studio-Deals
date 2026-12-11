@@ -52,6 +52,16 @@ namespace GameStudioDeals.UI.Gameplay
             public TextMeshProUGUI txtBoton;
             public bool bloqueado;
             public bool activo;
+
+            // Semáforo visual de Potencia Gráfica vs. Hardware (solo en tarjetas de Plataformas)
+            public bool tieneBarraHardware;
+            public Image indicadorSemaforo;
+            public Image trackBarraHardware;
+            public RectTransform fillBarraHardwareRect;
+            public Image fillBarraHardwareImg;
+            public TextMeshProUGUI txtEstadoHardware;
+            public SemaforoHardware semaforoHardware = SemaforoHardware.Verde;
+            public float ratioCargaVisual;
         }
 
         [Header("Referencias del Sistema")]
@@ -820,13 +830,17 @@ namespace GameStudioDeals.UI.Gameplay
                     }
                     else
                     {
-                        CrearEspaciadorColumna(row, 76f);
+                        CrearEspaciadorColumna(row, 106f);
                     }
                 }
             }
 
             bool tieneExcl = LanzamientosJuegos.ObtenerContratoExclusivoActivo(exclusividadManager, out Empresas contratoExcl);
             string empExcl = tieneExcl ? contratoExcl.nombreEmpresa : "";
+            var datosProy = logicaVideoJuegos != null ? logicaVideoJuegos.ProyectoActualEnConfiguracion : null;
+            ResumenExigenciaGraficaProyecto resExig = PotenciaGraficaHardware.CalcularExigenciaProyecto(datosProy, ano);
+            bool buenaOpt = datosProy?.calidadTecnica != null &&
+                            datosProy.calidadTecnica.optimizacionHardware != NivelOptimizacionHardware.Estandar;
 
             for (int i = 0; i < entradas.Count && i < _switchesPlataformasDinamicos.Count; i++)
             {
@@ -841,6 +855,8 @@ namespace GameStudioDeals.UI.Gameplay
                     bool finDeCiclo = !esDevKit && c.EvaluarEstadoEnFecha(fecha) == EstadoCicloConsola.FinDeCicloProximo;
                     long baseActiva = c.CalcularBaseInstaladaActiva(fecha, incluirProyeccionDevKit: esDevKit);
                     string baseCorto = SistemaHype.FormatearFansCorto(baseActiva);
+                    EvaluacionHardwarePlataforma evHw = PotenciaGraficaHardware.EvaluarConsola(c, resExig.exigenciaTotal, buenaOpt);
+                    AplicarDatosHardwareATarjeta(sw, evHw);
 
                     sw.titulo.text = esDevKit ? $"{c.nombreConsola}  •  {DatosConsola.EtiquetaDevKitLanzamiento}" : c.nombreConsola;
                     sw.meta.text = esDevKit
@@ -891,6 +907,11 @@ namespace GameStudioDeals.UI.Gameplay
                 else
                 {
                     DefinicionPlataforma def = LanzamientosJuegos.ObtenerDefinicionPlataforma(e.platFija);
+                    EvaluacionHardwarePlataforma evHw = e.platFija == PlataformaLanzamiento.PC
+                        ? PotenciaGraficaHardware.EvaluarPC(ano, resExig.exigenciaTotal, buenaOpt)
+                        : PotenciaGraficaHardware.EvaluarMovil(e.platFija, ano, resExig.exigenciaTotal, buenaOpt);
+                    AplicarDatosHardwareATarjeta(sw, evHw);
+
                     sw.titulo.text = LanzamientosJuegos.ObtenerNombrePlataformaAbierta(e.platFija);
                     string costoLabel = e.platFija == PlataformaLanzamiento.PC
                         ? "Sin licencia"
@@ -940,22 +961,107 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private static void AplicarDatosHardwareATarjeta(SwitchUI sw, EvaluacionHardwarePlataforma ev)
+        {
+            if (sw == null || !sw.tieneBarraHardware) return;
+            sw.semaforoHardware = ev.semaforo;
+            sw.ratioCargaVisual = Mathf.Clamp01(ev.ratioCarga);
+
+            if (sw.fillBarraHardwareRect != null)
+            {
+                sw.fillBarraHardwareRect.anchorMax = new Vector2(Mathf.Clamp(ev.ratioCarga, 0.06f, 1f), 1f);
+            }
+            if (sw.txtEstadoHardware != null)
+            {
+                string etiquetaPot = ev.esPC ? $"Ref. PC {ev.potenciaHardware}" : $"Pot. {ev.potenciaHardware}";
+                sw.txtEstadoHardware.text = $"{ev.etiquetaSemaforo}  •  Carga {ev.exigenciaJuego} / {etiquetaPot}";
+            }
+        }
+
         private SwitchUI CrearTarjetaEntradaPlataforma(Transform row, EntradaPlataformaUI entrada)
         {
+            SwitchUI sw;
             if (entrada.esConsola && entrada.consola != null)
             {
                 string idC = entrada.consola.idConsola;
-                SwitchUI sw = CrearTarjetaSwitch(row, entrada.consola.nombreConsola, "", "", 76f, () => ToggleConsolaIndividual(idC));
+                sw = CrearTarjetaSwitch(row, entrada.consola.nombreConsola, "", "", 106f, () => ToggleConsolaIndividual(idC));
                 _todosSwitches.Remove(sw);
-                return sw;
             }
             else
             {
                 PlataformaLanzamiento pf = entrada.platFija;
-                SwitchUI sw = CrearTarjetaSwitch(row, pf.ToString(), "", "", 76f, () => TogglePlataformaFija(pf));
+                sw = CrearTarjetaSwitch(row, pf.ToString(), "", "", 106f, () => TogglePlataformaFija(pf));
                 _todosSwitches.Remove(sw);
-                return sw;
             }
+
+            AgregarFilaSemaforoHardware(sw);
+            return sw;
+        }
+
+        private void AgregarFilaSemaforoHardware(SwitchUI sw)
+        {
+            if (sw == null || sw.fondo == null || sw.boton == null) return;
+            Transform cardTransform = sw.fondo.transform;
+
+            GameObject hwRow = new GameObject("FilaSemaforoHardware", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            hwRow.transform.SetParent(cardTransform, false);
+            // Colocar justo encima del botón ACTIVADO / DESACTIVADO
+            hwRow.transform.SetSiblingIndex(Mathf.Max(0, sw.boton.transform.GetSiblingIndex()));
+            hwRow.GetComponent<LayoutElement>().preferredHeight = 16f;
+
+            HorizontalLayoutGroup hlg = hwRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            // Indicador de semáforo (píldora verde/amarilla/roja)
+            GameObject dotObj = new GameObject("IndicadorSemaforo", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            dotObj.transform.SetParent(hwRow.transform, false);
+            LayoutElement dotLe = dotObj.GetComponent<LayoutElement>();
+            dotLe.preferredWidth = 10f;
+            dotLe.minWidth = 10f;
+            dotLe.preferredHeight = 10f;
+            Image dotImg = dotObj.GetComponent<Image>();
+            dotImg.raycastTarget = false;
+
+            // Mini barra visual de carga vs potencia
+            GameObject trackObj = new GameObject("TrackHardware", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            trackObj.transform.SetParent(hwRow.transform, false);
+            LayoutElement trackLe = trackObj.GetComponent<LayoutElement>();
+            trackLe.preferredWidth = 76f;
+            trackLe.minWidth = 60f;
+            trackLe.preferredHeight = 8f;
+            Image trackImg = trackObj.GetComponent<Image>();
+            trackImg.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("FillHardware", typeof(RectTransform), typeof(Image));
+            fillObj.transform.SetParent(trackObj.transform, false);
+            RectTransform fillRt = fillObj.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = new Vector2(0.5f, 1f);
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+            Image fillImg = fillObj.GetComponent<Image>();
+            fillImg.raycastTarget = false;
+
+            // Texto compacto de semáforo y carga/potencia
+            TextMeshProUGUI txtHw = CrearTexto(hwRow.transform, "TxtEstadoHardware", "ÓPTIMO", 9.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            txtHw.enableAutoSizing = true;
+            txtHw.fontSizeMin = 8f;
+            txtHw.fontSizeMax = 9.5f;
+            LayoutElement txtLe = txtHw.gameObject.AddComponent<LayoutElement>();
+            txtLe.flexibleWidth = 1f;
+            txtLe.preferredHeight = 15f;
+
+            sw.tieneBarraHardware = true;
+            sw.indicadorSemaforo = dotImg;
+            sw.trackBarraHardware = trackImg;
+            sw.fillBarraHardwareRect = fillRt;
+            sw.fillBarraHardwareImg = fillImg;
+            sw.txtEstadoHardware = txtHw;
         }
 
         // =====================================================================
@@ -990,13 +1096,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
             else
             {
+                ResumenHardwareProyectoCompleto resHw = PotenciaGraficaHardware.EvaluarProyectoCompleto(datos, ano, consolasJuego);
+                string alertaHw = resHw.cantidadRojos > 0
+                    ? $"  •  ⚠ {resHw.resumenAvisoResenas} (penaliza rendimiento y ventas)"
+                    : (resHw.cantidadAmarillos > 0
+                        ? $"  •  Exigencia {resHw.exigencia.exigenciaTotal}/100 ({resHw.cantidadAmarillos} al límite)"
+                        : $"  •  Exigencia gráfica {resHw.exigencia.exigenciaTotal}/100 (Óptimo)");
+
                 if (!string.IsNullOrEmpty(res.empresaExclusivaActiva))
                 {
-                    _avisoSeccionText.text = $"Contrato de Exclusividad activo con {res.empresaExclusivaActiva}: lanzamiento exclusivo (sin costo de licencia) • Mercado x{res.multiplicadorMercadoTotal:0.00}.";
+                    _avisoSeccionText.text = $"Exclusiva {res.empresaExclusivaActiva} • Mercado x{res.multiplicadorMercadoTotal:0.00}{alertaHw}";
                 }
                 else
                 {
-                    _avisoSeccionText.text = $"Año {ano} • Plataformas activas: {res.plataformasActivas} • Multiplicador de mercado potencial: x{res.multiplicadorMercadoTotal:0.00}.";
+                    _avisoSeccionText.text = $"Año {ano} • Plataformas: {res.plataformasActivas} • Mercado x{res.multiplicadorMercadoTotal:0.00}{alertaHw}";
                 }
             }
 
@@ -1157,6 +1270,19 @@ namespace GameStudioDeals.UI.Gameplay
             sw.titulo.color = sw.bloqueado ? p.cardUnlockedDescText : p.cardUnlockedTitleText;
             if (sw.meta != null) sw.meta.color = sw.bloqueado ? p.cardUnlockedDescText : p.topAccentStripColor;
             if (sw.descripcion != null) sw.descripcion.color = p.cardUnlockedDescText;
+
+            if (sw.tieneBarraHardware)
+            {
+                Color colSem = PotenciaGraficaHardware.ObtenerColorSemaforo(sw.semaforoHardware);
+                Color trackHw = p.isCoffeeCreamTheme
+                    ? new Color(0.22f, 0.14f, 0.09f, 0.20f)
+                    : new Color(0.04f, 0.07f, 0.14f, 0.78f);
+
+                if (sw.indicadorSemaforo != null) sw.indicadorSemaforo.color = colSem;
+                if (sw.trackBarraHardware != null) sw.trackBarraHardware.color = trackHw;
+                if (sw.fillBarraHardwareImg != null) sw.fillBarraHardwareImg.color = colSem;
+                if (sw.txtEstadoHardware != null) sw.txtEstadoHardware.color = colSem;
+            }
 
             if (sw.bloqueado)
             {

@@ -46,6 +46,16 @@ namespace GameStudioDeals.UI.Gameplay
             public Action accionDesbloquearActual;
             public EstadoDesbloqueoOpcion estadoDesbloqueo = EstadoDesbloqueoOpcion.Desbloqueado;
             public bool botonDesbloquearAsequible = true;
+
+            // Soporte opcional para barras escalonadas interactivas (Pestaña 2: Gráficos)
+            public bool esBarraGrafica;
+            public string claveGrafica;
+            public int totalSegmentosBarra;
+            public int nivelBarraActual;
+            public int nivelBarraMinimo;
+            public int nivelBarraMaximo;
+            public Image[] segmentosBarra;
+            public Button[] botonesSegmentoBarra;
         }
 
         private class FilaSwitchUI
@@ -65,6 +75,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private VideoJuegos logicaVideoJuegos;
         [SerializeField] private InterfazNombreJuego interfazNombreJuego;
         [SerializeField] private InterfazEtapaLanzamiento interfazEtapaLanzamiento;
+        [SerializeField] private ConsolasJuego consolasJuego;
         [SerializeField] private MenuThemeController themeController;
 
         // Estructura base
@@ -148,6 +159,15 @@ namespace GameStudioDeals.UI.Gameplay
         private FilaSelectorUI _filaMisionesSecundarias;
 
         // Controles Gráficos
+        private GameObject _panelMedidorGraficoObj;
+        private Image _bgMedidorGrafico;
+        private TextMeshProUGUI _txtExigenciaTitulo;
+        private TextMeshProUGUI _txtExigenciaEstilo;
+        private Image _trackMedidorGrafico;
+        private RectTransform _fillMedidorGraficoRect;
+        private Image _fillMedidorGraficoImg;
+        private TextMeshProUGUI _txtSemaforoConsolasPreview;
+
         private FilaSelectorUI _filaTexturas;
         private FilaSelectorUI _filaIluminacion;
         private FilaSwitchUI _switchSombras;
@@ -357,6 +377,9 @@ namespace GameStudioDeals.UI.Gameplay
             _mensajeFeedbackTemporal = "";
             _pestanaActual = nueva;
             ActualizarVisibilidadSubPaneles();
+            RefrescarPanelMedidorExigenciaGrafica(
+                logicaVideoJuegos?.ProyectoActualEnConfiguracion,
+                logicaVideoJuegos != null ? logicaVideoJuegos.AnoActualJuego : 2000);
             if (nueva == PestanaPrincipal.MecanicasYSistemas)
             {
                 _interfazMecanicas?.ReiniciarScrollArriba();
@@ -601,6 +624,8 @@ namespace GameStudioDeals.UI.Gameplay
             _avisoReglasText = CrearTexto(columnaDer.transform, "AvisoReglas", "", 12f, FontStyles.Italic, TextAlignmentOptions.Left);
             _avisoReglasText.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
 
+            ConstruirPanelMedidorExigenciaGrafica(columnaDer.transform);
+
             GameObject contenedorSubPaneles = new GameObject("ContenedorSubPaneles", typeof(RectTransform), typeof(LayoutElement));
             contenedorSubPaneles.transform.SetParent(columnaDer.transform, false);
             contenedorSubPaneles.GetComponent<LayoutElement>().flexibleHeight = 1f;
@@ -802,57 +827,133 @@ namespace GameStudioDeals.UI.Gameplay
                 () => CambiarMisionesSecundarias(-1), () => CambiarMisionesSecundarias(1));
         }
 
+        private void ConstruirPanelMedidorExigenciaGrafica(Transform parent)
+        {
+            _panelMedidorGraficoObj = new GameObject("PanelMedidorExigenciaGrafica", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _panelMedidorGraficoObj.transform.SetParent(parent, false);
+            LayoutElement le = _panelMedidorGraficoObj.GetComponent<LayoutElement>();
+            le.minHeight = 60f;
+            le.preferredHeight = 60f;
+            le.flexibleHeight = 0f;
+
+            _bgMedidorGrafico = _panelMedidorGraficoObj.GetComponent<Image>();
+            _bgMedidorGrafico.raycastTarget = false;
+
+            VerticalLayoutGroup vlg = _panelMedidorGraficoObj.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 14, 6, 6);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject filaTop = new GameObject("FilaTopExigencia", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            filaTop.transform.SetParent(_panelMedidorGraficoObj.transform, false);
+            filaTop.GetComponent<LayoutElement>().preferredHeight = 16f;
+            HorizontalLayoutGroup topHlg = filaTop.GetComponent<HorizontalLayoutGroup>();
+            topHlg.spacing = 8f;
+            topHlg.childControlWidth = true;
+            topHlg.childControlHeight = true;
+            topHlg.childForceExpandWidth = false;
+            topHlg.childForceExpandHeight = true;
+
+            _txtExigenciaTitulo = CrearTexto(filaTop.transform, "TxtExigencia", "EXIGENCIA GRÁFICA: 0 / 100", 11.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _txtExigenciaTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _txtExigenciaEstilo = CrearTexto(filaTop.transform, "TxtEstiloFactor", "Estilo (x1.00)", 10.5f, FontStyles.Bold, TextAlignmentOptions.Right);
+            LayoutElement estLe = _txtExigenciaEstilo.gameObject.AddComponent<LayoutElement>();
+            estLe.preferredWidth = 250f;
+            estLe.minWidth = 160f;
+
+            // Barra de progreso de exigencia 0..100
+            GameObject trackObj = new GameObject("TrackExigencia", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            trackObj.transform.SetParent(_panelMedidorGraficoObj.transform, false);
+            trackObj.GetComponent<LayoutElement>().preferredHeight = 8f;
+            _trackMedidorGrafico = trackObj.GetComponent<Image>();
+            _trackMedidorGrafico.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("FillExigencia", typeof(RectTransform), typeof(Image));
+            fillObj.transform.SetParent(trackObj.transform, false);
+            _fillMedidorGraficoRect = fillObj.GetComponent<RectTransform>();
+            _fillMedidorGraficoRect.anchorMin = Vector2.zero;
+            _fillMedidorGraficoRect.anchorMax = new Vector2(0.25f, 1f);
+            _fillMedidorGraficoRect.offsetMin = Vector2.zero;
+            _fillMedidorGraficoRect.offsetMax = Vector2.zero;
+            _fillMedidorGraficoImg = fillObj.GetComponent<Image>();
+            _fillMedidorGraficoImg.raycastTarget = false;
+
+            _txtSemaforoConsolasPreview = CrearTexto(_panelMedidorGraficoObj.transform, "TxtSemaforoPreview", "", 10.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _txtSemaforoConsolasPreview.enableAutoSizing = true;
+            _txtSemaforoConsolasPreview.fontSizeMin = 8.5f;
+            _txtSemaforoConsolasPreview.fontSizeMax = 10.5f;
+            _txtSemaforoConsolasPreview.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
+
+            _panelMedidorGraficoObj.SetActive(false);
+        }
+
         private void ConstruirSubPanelesGraficos(Transform parent)
         {
-            // Sub-pestaña 1: Fila 1 (Texturas | Iluminación) + Fila 2 (Switch Sombras + Nivel Sombras | libre)
+            // Sub-pestaña 1: Fila 1 (Texturas | Iluminación) + Fila 2 (Switch Sombras + Nivel Sombras | Efectos Visuales)
             _panelesGraficos[0] = CrearSubPanelVertical(parent, "Graf_Sub1_TexturasIluminacion");
             CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila1", out Transform g1R1Izq, out Transform g1R1Der);
-            _filaTexturas = CrearFilaSelector(g1R1Izq, "Calidad de Texturas",
+            _filaTexturas = CrearFilaBarraGrafica(g1R1Izq, "Calidad de Texturas", 4,
                 () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, -1),
-                () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, 1));
-            _filaIluminacion = CrearFilaSelector(g1R1Der, "Sistema de Iluminación",
+                () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, lvl, 0));
+            _filaIluminacion = CrearFilaBarraGrafica(g1R1Der, "Sistema de Iluminación", 4,
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, -1),
-                () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, 1));
+                () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, lvl, 0));
 
             CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila2", out Transform g1R2Izq, out Transform g1R2Der);
             _switchSombras = CrearFilaSwitch(g1R2Izq, "Activar Sombras en el Juego", ToggleSombras);
-            _filaSombras = CrearFilaSelector(g1R2Izq, "Nivel de Sombras",
+            _filaSombras = CrearFilaBarraGrafica(g1R2Izq, "Nivel de Sombras", 4,
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, -1, 1),
-                () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, 1, 1));
-            _filaEfectosVisuales = CrearFilaSelector(g1R2Der, "Efectos Visuales (Partículas)",
+                () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, 1, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, lvl, 1));
+            _filaEfectosVisuales = CrearFilaBarraGrafica(g1R2Der, "Efectos Visuales (Partículas)", 4,
                 () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, -1, 1),
-                () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, 1, 1));
+                () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, 1, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, lvl, 1));
 
             // Sub-pestaña 2: Fila 1 (Física | Destrucción) + Fila 2 (Animaciones | Switch + Nivel Expresiones Faciales)
             _panelesGraficos[1] = CrearSubPanelVertical(parent, "Graf_Sub2_FisicaDestruccion");
             CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila1", out Transform g2R1Izq, out Transform g2R1Der);
-            _filaFisica = CrearFilaSelector(g2R1Izq, "Motor de Física",
+            _filaFisica = CrearFilaBarraGrafica(g2R1Izq, "Motor de Física", 4,
                 () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, -1),
-                () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, 1));
-            _filaDestruccion = CrearFilaSelector(g2R1Der, "Destrucción de Escenarios",
+                () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, lvl, 0));
+            _filaDestruccion = CrearFilaBarraGrafica(g2R1Der, "Destrucción de Escenarios", 4,
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, -1),
-                () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, 1));
+                () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, lvl, 0));
 
             CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila2", out Transform g2R2Izq, out Transform g2R2Der);
-            _filaAnimaciones = CrearFilaSelector(g2R2Izq, "Animaciones",
-                () => CambiarAnimaciones(-1), () => CambiarAnimaciones(1));
+            _filaAnimaciones = CrearFilaBarraGrafica(g2R2Izq, "Animaciones", 2,
+                () => CambiarAnimaciones(-1), () => CambiarAnimaciones(1),
+                lvl => EstablecerAnimacionesDirecto(lvl));
             _switchExpresionesFaciales = CrearFilaSwitch(g2R2Der, "Expresiones Faciales", ToggleExpresionesFaciales);
-            _filaExpresionesFaciales = CrearFilaSelector(g2R2Der, "Nivel de Expresiones Faciales",
-                () => CambiarExpresionesFaciales(-1), () => CambiarExpresionesFaciales(1));
+            _filaExpresionesFaciales = CrearFilaBarraGrafica(g2R2Der, "Nivel de Expresiones Faciales", 2,
+                () => CambiarExpresionesFaciales(-1), () => CambiarExpresionesFaciales(1),
+                lvl => EstablecerExpresionesFacialesDirecto(lvl));
 
             // Sub-pestaña 3: Columna Izquierda (Switch Agua + Comportamiento del Agua) | Columna Derecha (Reflejos + Clima)
             _panelesGraficos[2] = CrearSubPanelVertical(parent, "Graf_Sub3_AguaReflejosClima");
             CrearFilaDosColumnas(_panelesGraficos[2].transform, "Fila_Graf3_Fila1", out Transform g3R1Izq, out Transform g3R1Der);
             _switchAgua = CrearFilaSwitch(g3R1Izq, "Activar Simulación de Agua", ToggleAgua);
-            _filaAgua = CrearFilaSelector(g3R1Izq, "Comportamiento del Agua",
+            _filaAgua = CrearFilaBarraGrafica(g3R1Izq, "Comportamiento del Agua", 4,
                 () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, -1, 1),
-                () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, 1, 1));
-            _filaReflejos = CrearFilaSelector(g3R1Der, "Reflejos / Ray Tracing",
+                () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, 1, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, lvl, 1));
+            _filaReflejos = CrearFilaBarraGrafica(g3R1Der, "Reflejos / Ray Tracing", 4,
                 () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, -1),
-                () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, 1));
-            _filaClima = CrearFilaSelector(g3R1Der, "Clima Dinámico",
+                () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, lvl, 0));
+            _filaClima = CrearFilaBarraGrafica(g3R1Der, "Clima Dinámico", 4,
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, -1),
-                () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, 1));
+                () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, 1),
+                lvl => EstablecerNivelGraficoDirecto(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, lvl, 0));
         }
 
         private void ConstruirSubPanelesAudio(Transform parent)
@@ -1109,6 +1210,143 @@ namespace GameStudioDeals.UI.Gameplay
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
             return obj;
+        }
+
+        private FilaSelectorUI CrearFilaBarraGrafica(
+            Transform parent,
+            string titulo,
+            int totalSegmentos,
+            Action onPrev,
+            Action onNext,
+            Action<int> onSeleccionarNivel)
+        {
+            int segCount = Mathf.Clamp(totalSegmentos, 2, 4);
+
+            GameObject row = new GameObject($"FilaBarra_{titulo}", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(parent, false);
+            LayoutElement rowLe = row.GetComponent<LayoutElement>();
+            rowLe.preferredHeight = 72f;
+            rowLe.minHeight = 72f;
+            rowLe.flexibleHeight = 0f;
+
+            VerticalLayoutGroup vlg = row.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 12, 6, 6);
+            vlg.spacing = 5f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            // Cabecera: Título (izquierda) + Tecnología actual (derecha)
+            GameObject topRow = new GameObject("CabeceraBarra", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            topRow.transform.SetParent(row.transform, false);
+            topRow.GetComponent<LayoutElement>().preferredHeight = 20f;
+            HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
+            topHlg.spacing = 6f;
+            topHlg.childAlignment = TextAnchor.MiddleLeft;
+            topHlg.childControlWidth = true;
+            topHlg.childControlHeight = true;
+            topHlg.childForceExpandWidth = false;
+            topHlg.childForceExpandHeight = true;
+
+            TextMeshProUGUI lblTitulo = CrearTexto(topRow.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
+            lblTitulo.enableAutoSizing = true;
+            lblTitulo.fontSizeMin = 10f;
+            lblTitulo.fontSizeMax = 13f;
+            lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            TextMeshProUGUI lblValor = CrearTexto(topRow.transform, "Valor", "Básico", 11.5f, FontStyles.Bold, TextAlignmentOptions.Right);
+            lblValor.enableAutoSizing = true;
+            lblValor.fontSizeMin = 9f;
+            lblValor.fontSizeMax = 11.5f;
+            LayoutElement valLe = lblValor.gameObject.AddComponent<LayoutElement>();
+            valLe.preferredWidth = 178f;
+            valLe.minWidth = 110f;
+
+            // Fila interactiva: [ - ]  [ ■  ■  ■  ■ ]  [ + ]
+            GameObject barRow = new GameObject("FilaBarraInteractiva", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            barRow.transform.SetParent(row.transform, false);
+            LayoutElement barLe = barRow.GetComponent<LayoutElement>();
+            barLe.preferredHeight = 26f;
+            barLe.minHeight = 26f;
+            HorizontalLayoutGroup hlg = barRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            CrearBoton(barRow.transform, "BtnPrev", "−", 15f, FontStyles.Bold, out Button btnPrev, out Image bgPrev, out TextMeshProUGUI txtPrev);
+            btnPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            btnPrev.onClick.AddListener(() => onPrev?.Invoke());
+
+            GameObject segContainer = new GameObject("SegmentosBarra", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            segContainer.transform.SetParent(barRow.transform, false);
+            segContainer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            HorizontalLayoutGroup segHlg = segContainer.GetComponent<HorizontalLayoutGroup>();
+            segHlg.spacing = 5f;
+            segHlg.padding = new RectOffset(2, 2, 3, 3);
+            segHlg.childAlignment = TextAnchor.MiddleCenter;
+            segHlg.childControlWidth = true;
+            segHlg.childControlHeight = true;
+            segHlg.childForceExpandWidth = true;
+            segHlg.childForceExpandHeight = true;
+
+            Image[] segImgs = new Image[segCount];
+            Button[] segBtns = new Button[segCount];
+            for (int s = 0; s < segCount; s++)
+            {
+                int nivelSeg = s + 1;
+                GameObject segObj = new GameObject($"Seg_{nivelSeg}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+                segObj.transform.SetParent(segContainer.transform, false);
+                segObj.GetComponent<LayoutElement>().flexibleWidth = 1f;
+                Image sImg = segObj.GetComponent<Image>();
+                Button sBtn = segObj.GetComponent<Button>();
+                sBtn.targetGraphic = sImg;
+                sBtn.transition = Selectable.Transition.None;
+                sBtn.onClick.AddListener(() => onSeleccionarNivel?.Invoke(nivelSeg));
+                segImgs[s] = sImg;
+                segBtns[s] = sBtn;
+            }
+
+            CrearBoton(barRow.transform, "BtnNext", "+", 15f, FontStyles.Bold, out Button btnNext, out Image bgNext, out TextMeshProUGUI txtNext);
+            btnNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            btnNext.onClick.AddListener(() => onNext?.Invoke());
+
+            // Botón inline de desbloqueo permanente (visible solo en estado "Listo para investigar")
+            CrearBoton(row.transform, "BtnDesbloquear", "DESBLOQUEAR", 11.5f, FontStyles.Bold, out Button btnUnlock, out Image bgUnlock, out TextMeshProUGUI txtUnlock);
+            LayoutElement unlockLe = btnUnlock.gameObject.AddComponent<LayoutElement>();
+            unlockLe.preferredHeight = 26f;
+            unlockLe.minHeight = 26f;
+            unlockLe.flexibleHeight = 0f;
+            btnUnlock.gameObject.SetActive(false);
+
+            FilaSelectorUI fila = new FilaSelectorUI
+            {
+                rootObj = row,
+                layoutFila = rowLe,
+                fondoFila = row.GetComponent<Image>(),
+                etiquetaTitulo = lblTitulo,
+                etiquetaValor = lblValor,
+                botonAnterior = btnPrev,
+                botonSiguiente = btnNext,
+                fondoBtnAnterior = bgPrev,
+                fondoBtnSiguiente = bgNext,
+                textoBtnAnterior = txtPrev,
+                textoBtnSiguiente = txtNext,
+                botonDesbloquear = btnUnlock,
+                fondoBtnDesbloquear = bgUnlock,
+                textoBtnDesbloquear = txtUnlock,
+                esBarraGrafica = true,
+                totalSegmentosBarra = segCount,
+                segmentosBarra = segImgs,
+                botonesSegmentoBarra = segBtns
+            };
+            btnUnlock.onClick.AddListener(() => fila.accionDesbloquearActual?.Invoke());
+            _todasLasFilas.Add(fila);
+            return fila;
         }
 
         private FilaSelectorUI CrearFilaSelector(Transform parent, string titulo, Action onPrev, Action onNext)
@@ -1563,6 +1801,56 @@ namespace GameStudioDeals.UI.Gameplay
             RefrescarDatosYVisual();
         }
 
+        private void EstablecerNivelGraficoDirecto(
+            Func<DatosCalidadGraficaProyecto, NivelCalidadGrafica> getter,
+            Action<DatosCalidadGraficaProyecto, NivelCalidadGrafica> setter,
+            Func<PerfilReglasProduccion, NivelCalidadGrafica> maxGetter,
+            int nivelObjetivo,
+            int minValor = 0)
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            var perfil = logicaVideoJuegos?.PerfilReglasActual;
+            if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
+            int max = (int)maxGetter(perfil);
+            if (max <= 0 && minValor == 0) return;
+
+            int actual = (int)getter(g);
+            // Si el jugador hace clic de nuevo en el primer segmento activo y el mínimo es 0, baja a Desactivado (0)
+            int destino = (actual == nivelObjetivo && nivelObjetivo == 1 && minValor == 0)
+                ? 0
+                : Mathf.Clamp(nivelObjetivo, minValor, Mathf.Max(minValor, max));
+
+            setter(g, (NivelCalidadGrafica)destino);
+            RefrescarDatosYVisual();
+        }
+
+        private void EstablecerAnimacionesDirecto(int nivelObjetivo)
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            var perfil = logicaVideoJuegos?.PerfilReglasActual;
+            if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
+            int max = (int)perfil.maxAnimaciones;
+            int actual = (int)g.animaciones;
+            int destino = (actual == nivelObjetivo && nivelObjetivo == 1) ? 0 : Mathf.Clamp(nivelObjetivo, 0, max);
+            g.animaciones = (NivelAnimaciones)destino;
+            RefrescarDatosYVisual();
+        }
+
+        private void EstablecerExpresionesFacialesDirecto(int nivelObjetivo)
+        {
+            var g = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.calidadGrafica;
+            var perfil = logicaVideoJuegos?.PerfilReglasActual;
+            if (g == null || perfil == null) return;
+            _mensajeFeedbackTemporal = "";
+            int max = (int)perfil.maxExpresionesFaciales;
+            int actual = (int)g.expresionesFaciales;
+            int destino = (actual == nivelObjetivo && nivelObjetivo == 1) ? 0 : Mathf.Clamp(nivelObjetivo, 0, max);
+            g.expresionesFaciales = (NivelExpresionesFaciales)destino;
+            RefrescarDatosYVisual();
+        }
+
         private void CambiarGrafico(
             Func<DatosCalidadGraficaProyecto, NivelCalidadGrafica> getter,
             Action<DatosCalidadGraficaProyecto, NivelCalidadGrafica> setter,
@@ -2000,34 +2288,35 @@ namespace GameStudioDeals.UI.Gameplay
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[2].GetComponent<RectTransform>());
             }
 
-            // Gráficos (3 estados por tarjeta: Bloqueado por año | Listo para investigar | Desbloqueado)
+            // Gráficos (barras escalonadas interactivas + etiquetas tecnológicas generacionales + medidor de hardware)
             int anoActualJuego = logicaVideoJuegos.AnoActualJuego;
+            RefrescarPanelMedidorExigenciaGrafica(datos, anoActualJuego);
 
-            ConfigurarFilaConDesbloqueoGrafico(_filaTexturas, "texturas", FormatearNivelGrafico(g.texturas), (int)g.texturas, 0, (int)perfil.maxTexturas, anoActualJuego);
-            ConfigurarFilaConDesbloqueoGrafico(_filaIluminacion, "iluminacion", FormatearNivelGrafico(g.iluminacion), (int)g.iluminacion, 0, (int)perfil.maxIluminacion, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaTexturas, "texturas", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("texturas", (int)g.texturas), (int)g.texturas, 0, (int)perfil.maxTexturas, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaIluminacion, "iluminacion", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("iluminacion", (int)g.iluminacion), (int)g.iluminacion, 0, (int)perfil.maxIluminacion, anoActualJuego);
 
             _switchSombras.estadoActivo = g.activarSombras;
             _switchSombras.textoSwitch.text = g.activarSombras ? "ACTIVADO" : "DESACTIVADO";
             _filaSombras.rootObj.SetActive(g.activarSombras);
-            ConfigurarFilaConDesbloqueoGrafico(_filaSombras, "sombras", FormatearNivelGrafico(g.sombras), (int)g.sombras, 1, (int)perfil.maxSombras, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaSombras, "sombras", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("sombras", (int)g.sombras), (int)g.sombras, 1, (int)perfil.maxSombras, anoActualJuego);
 
-            ConfigurarFilaConDesbloqueoGrafico(_filaEfectosVisuales, "efectosVisuales", FormatearNivelGrafico(g.efectosVisuales), (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales, anoActualJuego);
-            ConfigurarFilaConDesbloqueoGrafico(_filaFisica, "fisica", FormatearFisica(g.fisica), (int)g.fisica, 0, (int)perfil.maxFisica, anoActualJuego);
-            ConfigurarFilaConDesbloqueoGrafico(_filaDestruccion, "destruccion", FormatearNivelGrafico(g.destruccion), (int)g.destruccion, 0, (int)perfil.maxDestruccion, anoActualJuego);
-            ConfigurarFilaConDesbloqueoGrafico(_filaAnimaciones, "animaciones", FormatearAnimaciones(g.animaciones), (int)g.animaciones, 0, (int)perfil.maxAnimaciones, anoActualJuego, bloquearSiMaximoCero: false);
+            ConfigurarFilaConDesbloqueoGrafico(_filaEfectosVisuales, "efectosVisuales", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("efectosVisuales", (int)g.efectosVisuales), (int)g.efectosVisuales, 1, (int)perfil.maxEfectosVisuales, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaFisica, "fisica", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("fisica", (int)g.fisica), (int)g.fisica, 0, (int)perfil.maxFisica, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaDestruccion, "destruccion", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("destruccion", (int)g.destruccion), (int)g.destruccion, 0, (int)perfil.maxDestruccion, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaAnimaciones, "animaciones", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("animaciones", (int)g.animaciones), (int)g.animaciones, 0, (int)perfil.maxAnimaciones, anoActualJuego, bloquearSiMaximoCero: false);
 
             _switchExpresionesFaciales.estadoActivo = g.activarExpresionesFaciales;
             _switchExpresionesFaciales.textoSwitch.text = g.activarExpresionesFaciales ? "ACTIVADO" : "DESACTIVADO";
             _filaExpresionesFaciales.rootObj.SetActive(g.activarExpresionesFaciales);
-            ConfigurarFilaConDesbloqueoGrafico(_filaExpresionesFaciales, "expresionesFaciales", FormatearExpresionesFaciales(g.expresionesFaciales), (int)g.expresionesFaciales, 0, (int)perfil.maxExpresionesFaciales, anoActualJuego, bloquearSiMaximoCero: false);
+            ConfigurarFilaConDesbloqueoGrafico(_filaExpresionesFaciales, "expresionesFaciales", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("expresionesFaciales", (int)g.expresionesFaciales), (int)g.expresionesFaciales, 0, (int)perfil.maxExpresionesFaciales, anoActualJuego, bloquearSiMaximoCero: false);
 
             _switchAgua.estadoActivo = g.activarAgua;
             _switchAgua.textoSwitch.text = g.activarAgua ? "ACTIVADO" : "DESACTIVADO";
             _filaAgua.rootObj.SetActive(g.activarAgua);
-            ConfigurarFilaConDesbloqueoGrafico(_filaAgua, "agua", FormatearAgua(g.agua), (int)g.agua, 1, (int)perfil.maxAgua, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaAgua, "agua", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("agua", (int)g.agua), (int)g.agua, 1, (int)perfil.maxAgua, anoActualJuego);
 
-            ConfigurarFilaConDesbloqueoGrafico(_filaReflejos, "reflejos", FormatearReflejos(g.reflejos), (int)g.reflejos, 0, (int)perfil.maxReflejos, anoActualJuego);
-            ConfigurarFilaConDesbloqueoGrafico(_filaClima, "clima", FormatearNivelGrafico(g.clima), (int)g.clima, 0, (int)perfil.maxClima, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaReflejos, "reflejos", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("reflejos", (int)g.reflejos), (int)g.reflejos, 0, (int)perfil.maxReflejos, anoActualJuego);
+            ConfigurarFilaConDesbloqueoGrafico(_filaClima, "clima", PotenciaGraficaHardware.ObtenerEtiquetaTecnologicaGrafica("clima", (int)g.clima), (int)g.clima, 0, (int)perfil.maxClima, anoActualJuego);
 
             if (_panelesGraficos[0] != null && _panelesGraficos[0].activeInHierarchy)
             {
@@ -2333,6 +2622,88 @@ namespace GameStudioDeals.UI.Gameplay
             AplicarTemaVisual();
         }
 
+        private void RefrescarPanelMedidorExigenciaGrafica(VideoJuegos.DatosProyectoVideojuego datos, int anoActual)
+        {
+            if (_panelMedidorGraficoObj == null) return;
+            bool mostrar = _pestanaActual == PestanaPrincipal.CalidadGrafica && datos != null;
+            _panelMedidorGraficoObj.SetActive(mostrar);
+            if (!mostrar) return;
+
+            ResumenExigenciaGraficaProyecto ex = PotenciaGraficaHardware.CalcularExigenciaProyecto(datos, anoActual);
+            bool buenaOpt = datos.calidadTecnica != null &&
+                            datos.calidadTecnica.optimizacionHardware != NivelOptimizacionHardware.Estandar;
+
+            if (_txtExigenciaTitulo != null)
+            {
+                _txtExigenciaTitulo.text = $"EXIGENCIA GRÁFICA: {ex.exigenciaTotal} / 100  •  {ex.etiquetaCategoriaCarga}";
+            }
+            if (_txtExigenciaEstilo != null)
+            {
+                string optTxt = ex.reduccionOptimizacionPorcentaje > 0f ? $" • Opt -{ex.reduccionOptimizacionPorcentaje:0}%" : "";
+                _txtExigenciaEstilo.text = $"{ex.etiquetaEstiloFactor}{optTxt}";
+            }
+            if (_fillMedidorGraficoRect != null)
+            {
+                _fillMedidorGraficoRect.anchorMax = new Vector2(Mathf.Clamp01(ex.exigenciaTotal / 100f), 1f);
+            }
+
+            // Vista previa del semáforo contra las consolas activas de esta fecha + PC
+            if (_txtSemaforoConsolasPreview != null)
+            {
+                if (consolasJuego == null)
+                {
+                    consolasJuego = FindAnyObjectByType<ConsolasJuego>(FindObjectsInactive.Include);
+                }
+
+                FechaCalendario fecha = logicaVideoJuegos != null ? logicaVideoJuegos.FechaActualJuego : new FechaCalendario(1, 1, anoActual);
+                List<string> chips = new List<string>();
+
+                EvaluacionHardwarePlataforma evPc = PotenciaGraficaHardware.EvaluarPC(anoActual, ex.exigenciaTotal, buenaOpt);
+                chips.Add(FormatearChipSemaforoRichText($"PC {anoActual}", evPc));
+
+                if (consolasJuego != null)
+                {
+                    List<DatosConsola> activas = consolasJuego.ObtenerConsolasDisponiblesParaLanzamiento(fecha);
+                    int limite = Mathf.Min(activas.Count, 4);
+                    for (int i = 0; i < limite; i++)
+                    {
+                        EvaluacionHardwarePlataforma evC = PotenciaGraficaHardware.EvaluarConsola(activas[i], ex.exigenciaTotal, buenaOpt);
+                        chips.Add(FormatearChipSemaforoRichText(activas[i].nombreConsola, evC));
+                    }
+                    if (activas.Count > limite)
+                    {
+                        chips.Add($"+{activas.Count - limite} consolas");
+                    }
+                }
+
+                _txtSemaforoConsolasPreview.text = "Hardware actual:  " + string.Join("   |   ", chips);
+            }
+
+            // Color de la barra según exigencia frente al PC de la época
+            if (_fillMedidorGraficoImg != null)
+            {
+                EvaluacionHardwarePlataforma refPc = PotenciaGraficaHardware.EvaluarPC(anoActual, ex.exigenciaTotal, buenaOpt);
+                _fillMedidorGraficoImg.color = PotenciaGraficaHardware.ObtenerColorSemaforo(refPc.semaforo);
+            }
+        }
+
+        private static string FormatearChipSemaforoRichText(string nombre, EvaluacionHardwarePlataforma ev)
+        {
+            string hex = ev.semaforo switch
+            {
+                SemaforoHardware.Amarillo => "#F3BA24",
+                SemaforoHardware.Rojo => "#E64742",
+                _ => "#2EC772"
+            };
+            string estadoCorto = ev.semaforo switch
+            {
+                SemaforoHardware.Amarillo => "Límite",
+                SemaforoHardware.Rojo => "Pesado",
+                _ => "Óptimo"
+            };
+            return $"{nombre}: <color={hex}>{estadoCorto} ({ev.exigenciaJuego}/{ev.potenciaHardware})</color>";
+        }
+
         private void ConfigurarFilaConDesbloqueoGrafico(
             FilaSelectorUI fila,
             string claveOpcion,
@@ -2345,6 +2716,11 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ActualizarFilaConLimite(fila, textoNivel, actual, minimo, maximo, bloquearSiMaximoCero);
             if (fila == null) return;
+
+            fila.claveGrafica = claveOpcion;
+            fila.nivelBarraActual = actual;
+            fila.nivelBarraMinimo = minimo;
+            fila.nivelBarraMaximo = maximo;
 
             bool bloqueado2D = bloquearSiMaximoCero && maximo <= 0;
             if (bloqueado2D)
@@ -2359,7 +2735,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (estado == EstadoDesbloqueoOpcion.BloqueadoPorAno)
             {
-                fila.etiquetaValor.text = $"{textoNivel} — Disponible en {info.anoDesbloqueo}";
+                fila.etiquetaValor.text = $"{textoNivel} ({info.anoDesbloqueo})";
                 EstablecerBotonDesbloqueoFila(fila, false, "", true, null);
             }
             else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
@@ -2398,7 +2774,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (fila.layoutFila != null)
             {
-                float alto = visible ? 98f : 66f;
+                float altoBase = fila.esBarraGrafica ? 72f : 66f;
+                float alto = visible ? (altoBase + 30f) : altoBase;
                 fila.layoutFila.preferredHeight = alto;
                 fila.layoutFila.minHeight = alto;
             }
@@ -2565,7 +2942,15 @@ namespace GameStudioDeals.UI.Gameplay
             if (_bgMensajeDoblajeDesactivado != null) _bgMensajeDoblajeDesactivado.color = infoBgColor;
             if (_txtMensajeDoblajeDesactivado != null) _txtMensajeDoblajeDesactivado.color = p.cardUnlockedDescText;
 
-            // Filas selectores
+            // Panel medidor de exigencia gráfica (Pestaña 2)
+            if (_bgMedidorGrafico != null) _bgMedidorGrafico.color = p.cardUnlockedBg;
+            if (_txtExigenciaTitulo != null) _txtExigenciaTitulo.color = p.cardUnlockedTitleText;
+            if (_txtExigenciaEstilo != null) _txtExigenciaEstilo.color = p.topAccentStripColor;
+            if (_trackMedidorGrafico != null) _trackMedidorGrafico.color = trackBarColor;
+            if (_txtSemaforoConsolasPreview != null) _txtSemaforoConsolasPreview.color = p.cardUnlockedDescText;
+
+            // Filas selectores y barras gráficas interactivas
+            int anoTema = logicaVideoJuegos != null ? logicaVideoJuegos.AnoActualJuego : 2000;
             for (int i = 0; i < _todasLasFilas.Count; i++)
             {
                 FilaSelectorUI f = _todasLasFilas[i];
@@ -2575,6 +2960,63 @@ namespace GameStudioDeals.UI.Gameplay
                 f.etiquetaValor.color = bloqueadaPorAno ? p.cardUnlockedDescText : p.topAccentStripColor;
                 EstiloBoton(f.botonAnterior, f.fondoBtnAnterior, f.textoBtnAnterior, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
                 EstiloBoton(f.botonSiguiente, f.fondoBtnSiguiente, f.textoBtnSiguiente, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+                if (f.esBarraGrafica && f.segmentosBarra != null)
+                {
+                    bool bloqueado2D = f.nivelBarraMaximo <= 0 && f.nivelBarraMinimo == 0 && f.claveGrafica == "reflejos";
+                    for (int s = 0; s < f.segmentosBarra.Length; s++)
+                    {
+                        Image segImg = f.segmentosBarra[s];
+                        Button segBtn = f.botonesSegmentoBarra != null && s < f.botonesSegmentoBarra.Length ? f.botonesSegmentoBarra[s] : null;
+                        if (segImg == null) continue;
+
+                        int nivelSeg = s + 1;
+                        bool dentroLimite = !bloqueado2D && nivelSeg <= f.nivelBarraMaximo;
+                        bool activo = dentroLimite && nivelSeg <= f.nivelBarraActual;
+
+                        if (segBtn != null) segBtn.interactable = dentroLimite;
+
+                        if (!dentroLimite)
+                        {
+                            segImg.color = new Color(trackBarColor.r, trackBarColor.g, trackBarColor.b, 0.22f);
+                            continue;
+                        }
+
+                        EstadoDesbloqueoOpcion estSeg = !string.IsNullOrEmpty(f.claveGrafica)
+                            ? ReglasProduccion.EvaluarEstadoGrafico(f.claveGrafica, nivelSeg, anoTema, out _)
+                            : EstadoDesbloqueoOpcion.Desbloqueado;
+
+                        if (activo)
+                        {
+                            if (estSeg == EstadoDesbloqueoOpcion.BloqueadoPorAno)
+                            {
+                                segImg.color = new Color(0.55f, 0.35f, 0.35f, 0.65f);
+                            }
+                            else if (estSeg == EstadoDesbloqueoOpcion.ListoParaInvestigar)
+                            {
+                                segImg.color = PotenciaGraficaHardware.ColorAmarillo;
+                            }
+                            else
+                            {
+                                // Gradiente visual progresivo según el peldaño de la barra
+                                float tSeg = f.segmentosBarra.Length > 1 ? s / (float)(f.segmentosBarra.Length - 1) : 1f;
+                                Color colNivel = tSeg < 0.34f
+                                    ? PotenciaGraficaHardware.ColorVerde
+                                    : (tSeg < 0.68f ? p.topAccentStripColor : new Color(0.96f, 0.45f, 0.18f, 1f));
+                                segImg.color = colNivel;
+                            }
+                        }
+                        else
+                        {
+                            // Inactivo: tenue si está disponible, aún más apagado si pertenece a un año futuro
+                            segImg.color = estSeg == EstadoDesbloqueoOpcion.BloqueadoPorAno
+                                ? new Color(trackBarColor.r, trackBarColor.g, trackBarColor.b, 0.32f)
+                                : (p.isCoffeeCreamTheme
+                                    ? new Color(0.24f, 0.16f, 0.10f, 0.22f)
+                                    : new Color(0.22f, 0.30f, 0.46f, 0.42f));
+                        }
+                    }
+                }
 
                 if (f.botonDesbloquear != null)
                 {

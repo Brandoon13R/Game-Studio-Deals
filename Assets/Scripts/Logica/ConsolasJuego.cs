@@ -71,6 +71,11 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Base Instalada (Unidades Vendidas Máximas en su Vida Útil)")]
         public long baseInstaladaMaxima = 0L;
 
+        [Header("Potencia Gráfica de Hardware (15–100)")]
+        public int potenciaGrafica = 0;
+
+        public int PotenciaGraficaEfectiva => PotenciaGraficaHardware.ObtenerPotenciaConsola(this);
+
         public bool TieneRetiroProgramado => fechaSalidaMercado.EsValida;
 
         public DatosConsola()
@@ -107,6 +112,7 @@ namespace GameStudioDeals.UI.Gameplay
             this.cuotaMercadoBase = cuotaMercadoBase;
             this.baseInstaladaMaxima = Math.Max(0L, baseInstaladaMaxima);
             this.estadoActual = EstadoCicloConsola.NoLanzada;
+            this.potenciaGrafica = PotenciaGraficaHardware.ObtenerPotenciaConsola(this);
         }
 
         /// <summary>
@@ -605,9 +611,14 @@ namespace GameStudioDeals.UI.Gameplay
             if (lista == null) return;
             for (int i = 0; i < lista.Count; i++)
             {
-                if (lista[i] != null && lista[i].baseInstaladaMaxima <= 0L)
+                if (lista[i] == null) continue;
+                if (lista[i].baseInstaladaMaxima <= 0L)
                 {
                     SincronizarBaseInstaladaSiFalta(lista[i]);
+                }
+                if (lista[i].potenciaGrafica <= 0)
+                {
+                    lista[i].potenciaGrafica = PotenciaGraficaHardware.ObtenerPotenciaConsola(lista[i]);
                 }
             }
         }

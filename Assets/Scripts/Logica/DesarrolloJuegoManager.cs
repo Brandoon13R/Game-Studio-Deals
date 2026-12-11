@@ -373,9 +373,16 @@ namespace GameStudioDeals.UI.Gameplay
                     _proyectoActual.idTematica,
                     _proyectoActual.escalaProduccion);
                 multSobrecarga = sc.multiplicadorBugsDesarrollo;
+
+                // Sobrecarga gráfica frente al hardware elegido (Amarillo / Rojo) incrementa el riesgo de bugs
+                int anoBug = timeControlManager != null
+                    ? timeControlManager.CurrentYear
+                    : (_proyectoActual.anoLanzamiento >= 2000 ? _proyectoActual.anoLanzamiento : 2000);
+                var resHw = PotenciaGraficaHardware.EvaluarProyectoCompleto(_proyectoActual, anoBug, consolasJuego);
+                multSobrecarga *= resHw.multiplicadorBugsDesarrollo;
             }
 
-            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.05f, 0.40f);
+            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.05f, 0.45f);
         }
 
         /// <summary>
