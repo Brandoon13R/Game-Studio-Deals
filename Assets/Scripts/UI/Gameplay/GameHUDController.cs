@@ -48,6 +48,9 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Exclusividades & Contratos")]
         [SerializeField] private InterfazExclusividades interfazExclusividades;
 
+        [Header("Estadísticas del Estudio (Pantalla Completa)")]
+        [SerializeField] private InterfazEstadisticasEstudio interfazEstadisticas;
+
         [Header("Guardar Partida & Menú 3 Rayas")]
         [SerializeField] private GuardarPartida guardarPartida;
 
@@ -143,6 +146,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazExclusividades == null)
             {
                 interfazExclusividades = GetComponent<InterfazExclusividades>() ?? FindAnyObjectByType<InterfazExclusividades>();
+            }
+            if (interfazEstadisticas == null)
+            {
+                interfazEstadisticas = GetComponent<InterfazEstadisticasEstudio>() ?? FindAnyObjectByType<InterfazEstadisticasEstudio>(FindObjectsInactive.Include);
             }
             // Asegurar que EmpresasConsolas, ConsolasJuego y Exclusividad existan desde el arranque
             // para que los contactos orgánicos de exclusividad y las consolas reaccionen al calendario desde el día 1.
@@ -607,8 +614,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (statsActionButton != null)
             {
                 statsActionButton.onClick.RemoveAllListeners();
-                statsActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Estadísticas", "Consulta el historial financiero, ventas acumuladas, crecimiento de fans, cuota de mercado y calificaciones de la prensa."));
+                statsActionButton.onClick.AddListener(OnStatsActionButtonClicked);
             }
 
             if (marketingActionButton != null)
@@ -649,6 +655,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazExclusividades.CerrarInterfazExclusividades();
             }
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
+            {
+                interfazEstadisticas.CerrarEstadisticas();
+            }
             if (guardarPartida != null)
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
@@ -678,6 +688,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazEmpleados.CerrarInterfazEmpleados();
             }
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
+            {
+                interfazEstadisticas.CerrarEstadisticas();
+            }
             if (guardarPartida != null)
             {
                 guardarPartida.EstablecerMenuDesplegableAbierto(false);
@@ -696,6 +710,39 @@ namespace GameStudioDeals.UI.Gameplay
             interfazExclusividades.AbrirInterfazExclusividades(fuente);
         }
 
+        public void OnStatsActionButtonClicked()
+        {
+            CloseFeatureModal();
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto)
+            {
+                interfazMenuProyectos.CerrarMenuProyectos();
+            }
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
+            }
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
+
+            if (interfazEstadisticas == null)
+            {
+                interfazEstadisticas = GetComponent<InterfazEstadisticasEstudio>() ?? FindAnyObjectByType<InterfazEstadisticasEstudio>(FindObjectsInactive.Include);
+            }
+            if (interfazEstadisticas == null)
+            {
+                interfazEstadisticas = gameObject.AddComponent<InterfazEstadisticasEstudio>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazEstadisticas.AbrirEstadisticas(fuente);
+        }
+
         public void OnNewGameActionButtonClicked()
         {
             CloseFeatureModal();
@@ -706,6 +753,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
             {
                 interfazExclusividades.CerrarInterfazExclusividades();
+            }
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
+            {
+                interfazEstadisticas.CerrarEstadisticas();
             }
             if (guardarPartida != null)
             {
@@ -742,6 +793,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
             {
                 interfazExclusividades.CerrarInterfazExclusividades();
+            }
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
+            {
+                interfazEstadisticas.CerrarEstadisticas();
             }
             if (guardarPartida != null)
             {

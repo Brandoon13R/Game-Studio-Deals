@@ -28,6 +28,30 @@ namespace GameStudioDeals.UI.Gameplay
     }
 
     /// <summary>
+    /// Punto mensual del historial financiero y de fans del estudio del jugador (para la gráfica de rendimiento).
+    /// </summary>
+    [Serializable]
+    public class PuntoHistorialFinanciero
+    {
+        public int mes = 1;
+        public int ano = 2000;
+        public long dineroUSD = 0L;
+        public long fans = 0L;
+
+        public PuntoHistorialFinanciero() { }
+
+        public PuntoHistorialFinanciero(int mes, int ano, long dineroUSD, long fans)
+        {
+            this.mes = Mathf.Clamp(mes, 1, 12);
+            this.ano = Mathf.Max(2000, ano);
+            this.dineroUSD = dineroUSD;
+            this.fans = Math.Max(0L, fans);
+        }
+
+        public string EtiquetaCorta => $"{mes:00}/{ano % 100:00}";
+    }
+
+    /// <summary>
     /// Modelo POO serializable de la empresa del jugador.
     /// Centraliza identidad, fecha de fundación, economía, puntos, fans,
     /// historial de juegos desarrollados, juego en desarrollo, ciclos de ventas activos (6 meses),
@@ -51,6 +75,7 @@ namespace GameStudioDeals.UI.Gameplay
         public List<CicloVentasActivo> ciclosVentasActivos = new List<CicloVentasActivo>();
         public DatosPersistenciaExclusividades contratosExclusividad = new DatosPersistenciaExclusividades();
         public DatosPersistenciaGoty historialPremiosGoty = new DatosPersistenciaGoty();
+        public List<PuntoHistorialFinanciero> historialFinanciero = new List<PuntoHistorialFinanciero>();
     }
 
     /// <summary>
@@ -105,6 +130,11 @@ namespace GameStudioDeals.UI.Gameplay
             HistorialPremiosGoty.trofeosGoty ?? (HistorialPremiosGoty.trofeosGoty = new List<TrofeoGotyEstudio>());
         public IReadOnlyList<RegistroGoty> RegistrosPodioGoty =>
             HistorialPremiosGoty.registrosGoty ?? (HistorialPremiosGoty.registrosGoty = new List<RegistroGoty>());
+        public IReadOnlyList<PuntoHistorialFinanciero> HistorialFinanciero =>
+            Datos.historialFinanciero ?? (Datos.historialFinanciero = new List<PuntoHistorialFinanciero>());
+
+        private int _ultimoMesRegistradoFinanzas = -1;
+        private int _ultimoAnoRegistradoFinanzas = -1;
 
         public event Action<DatosEmpresaJugador> OnDatosEmpresaActualizados;
 
@@ -200,6 +230,12 @@ namespace GameStudioDeals.UI.Gameplay
                 desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
                 desarrolloManager.OnDesarrolloCancelado += HandleDesarrolloCancelado;
             }
+
+            if (timeControlManager != null)
+            {
+                timeControlManager.OnDateChanged -= HandleFechaCalendarioCambiada;
+                timeControlManager.OnDateChanged += HandleFechaCalendarioCambiada;
+            }
         }
 
         private void DesuscribirEventosConectados()
@@ -225,6 +261,48 @@ namespace GameStudioDeals.UI.Gameplay
                 desarrolloManager.OnDesarrolloIniciado -= HandleDesarrolloCambioProyecto;
                 desarrolloManager.OnPostLanzamientoCompletado -= HandlePostLanzamientoCompletado;
                 desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
+            }
+
+            if (timeControlManager != null)
+            {
+                timeControlManager.OnDateChanged -= HandleFechaCalendarioCambiada;
+            }
+        }
+
+        private void HandleFechaCalendarioCambiada(int day, int month, int year)
+        {
+            if (year < 2000) return;
+            if (month != _ultimoMesRegistradoFinanzas || year != _ultimoAnoRegistradoFinanzas)
+            {
+                RegistrarInstantaneaFinanciera(month, year);
+            }
+        }
+
+        public void RegistrarInstantaneaFinanciera(int mes, int ano)
+        {
+            ResolverReferencias();
+            if (datosEmpresa == null) datosEmpresa = new DatosEmpresaJugador();
+            if (datosEmpresa.historialFinanciero == null) datosEmpresa.historialFinanciero = new List<PuntoHistorialFinanciero>();
+
+            SincronizarEconomiaYCatalogoBasico();
+            int m = Mathf.Clamp(mes, 1, 12);
+            int a = Mathf.Max(2000, ano);
+            _ultimoMesRegistradoFinanzas = m;
+            _ultimoAnoRegistradoFinanzas = a;
+
+            List<PuntoHistorialFinanciero> hist = datosEmpresa.historialFinanciero;
+            if (hist.Count > 0 && hist[hist.Count - 1].mes == m && hist[hist.Count - 1].ano == a)
+            {
+                hist[hist.Count - 1].dineroUSD = datosEmpresa.dineroActualUSD;
+                hist[hist.Count - 1].fans = datosEmpresa.fansTotalesEstudio;
+            }
+            else
+            {
+                hist.Add(new PuntoHistorialFinanciero(m, a, datosEmpresa.dineroActualUSD, datosEmpresa.fansTotalesEstudio));
+                if (hist.Count > 48)
+                {
+                    hist.RemoveRange(0, hist.Count - 48);
+                }
             }
         }
 
@@ -340,8 +418,14 @@ namespace GameStudioDeals.UI.Gameplay
                 juegoEnDesarrollo = new DatosDesarrolloGuardado { tieneProyectoActivo = false },
                 ciclosVentasActivos = new List<CicloVentasActivo>(),
                 contratosExclusividad = new DatosPersistenciaExclusividades(),
-                historialPremiosGoty = new DatosPersistenciaGoty()
+                historialPremiosGoty = new DatosPersistenciaGoty(),
+                historialFinanciero = new List<PuntoHistorialFinanciero>
+                {
+                    new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
+                }
             };
+            _ultimoMesRegistradoFinanzas = fundacionValida.mes;
+            _ultimoAnoRegistradoFinanzas = fundacionValida.ano;
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -521,6 +605,21 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     datosEmpresa.historialPremiosGoty = new DatosPersistenciaGoty();
                 }
+                if (datosEmpresa.historialFinanciero == null)
+                {
+                    datosEmpresa.historialFinanciero = new List<PuntoHistorialFinanciero>();
+                }
+                if (datosEmpresa.historialFinanciero.Count == 0)
+                {
+                    datosEmpresa.historialFinanciero.Add(new PuntoHistorialFinanciero(
+                        datosEmpresa.fechaActualPartida.mes,
+                        datosEmpresa.fechaActualPartida.ano,
+                        datosEmpresa.dineroActualUSD,
+                        datosEmpresa.fansTotalesEstudio));
+                }
+                var ult = datosEmpresa.historialFinanciero[datosEmpresa.historialFinanciero.Count - 1];
+                _ultimoMesRegistradoFinanzas = ult.mes;
+                _ultimoAnoRegistradoFinanzas = ult.ano;
             }
             else
             {
