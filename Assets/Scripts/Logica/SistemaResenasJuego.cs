@@ -304,7 +304,7 @@ namespace GameStudioDeals.UI.Gameplay
             float notaGraficos = EvaluarAreaGraficosRelativoAlAno(proy.calidadGrafica, perfilReglas, ano);
             float notaAudio = EvaluarAreaAudioRelativoAlAno(proy.musicaAudio, ano);
             float notaMecanicas = EvaluarAreaMecanicas(proy);
-            float notaMundo = EvaluarAreaMundo(proy.mundoProgresion, proy.resumenMundoProgresion);
+            float notaMundo = EvaluarAreaMundo(proy.mundoProgresion, proy.resumenMundoProgresion, proy.idGenero, proy.idTematica);
 
             float encajeContenido =
                 (notaHistoria * pesos.historia) +
@@ -803,12 +803,33 @@ namespace GameStudioDeals.UI.Gameplay
             return Mathf.Clamp(baseNota - ev.penalizacionResenaFaltantes, 20f, 100f);
         }
 
-        private static float EvaluarAreaMundo(DatosMundoProgresionProyecto m, ResumenMundoProgresion res)
+        private static float EvaluarAreaMundo(
+            DatosMundoProgresionProyecto m,
+            ResumenMundoProgresion res,
+            string idGenero,
+            string idTematica)
         {
             if (m == null) return 55f;
 
             float rMapa = Mathf.Clamp01((int)m.estructuraMapa / 3f);
-            float rBiomas = Mathf.Clamp01((int)m.variedadBiomas / 2f);
+            float rBiomas = Mathf.Clamp01((int)m.variedadBiomas / 3f);
+
+            // Un entorno cerrado único (ej. nave espacial, mansión o estación) encaja perfecto en géneros/temáticas cerradas
+            if (m.variedadBiomas == VariedadBiomas.EntornoCerradoUnico)
+            {
+                string gen = (idGenero ?? string.Empty).Trim().ToLowerInvariant();
+                string tem = (idTematica ?? string.Empty).Trim().ToLowerInvariant();
+                bool encajaLugarCerrado =
+                    gen.Contains("survival_horror") || gen.Contains("sigilo") || gen.Contains("novela_visual") ||
+                    gen.Contains("aventura_narrativa") || gen.Contains("lucha") || gen.Contains("deport") ||
+                    gen.Contains("puzzle") || gen.Contains("simulador") ||
+                    tem.Contains("terror") || tem.Contains("horror") || tem.Contains("espacial") ||
+                    tem.Contains("misterio") || tem.Contains("detective") || tem.Contains("espionaje") ||
+                    tem.Contains("zombi") || tem.Contains("escolar") || tem.Contains("hospital");
+
+                rBiomas = encajaLugarCerrado ? 0.85f : 0.35f;
+            }
+
             float rNiveles = Mathf.Clamp01((int)m.disenoNiveles / 2f);
             float rSecretos = Mathf.Clamp01((int)m.secretosColeccionables / 2f);
             float extras = (m.activarLogrosTrofeos ? 0.06f : 0f)

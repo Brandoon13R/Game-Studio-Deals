@@ -1752,7 +1752,7 @@ namespace GameStudioDeals.UI.Gameplay
             var m = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.mundoProgresion;
             if (m == null) return;
             _mensajeFeedbackTemporal = "";
-            m.variedadBiomas = (VariedadBiomas)Mathf.Clamp((int)m.variedadBiomas + delta, 0, 2);
+            m.variedadBiomas = (VariedadBiomas)Mathf.Clamp((int)m.variedadBiomas + delta, 0, 3);
             RefrescarDatosYVisual();
         }
 

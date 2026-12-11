@@ -14,9 +14,10 @@ namespace GameStudioDeals.UI.Gameplay
 
     public enum VariedadBiomas
     {
-        UnoADosEntornos = 0,
-        VariadoTresACinco = 1,
-        EcosistemaCompleto = 2
+        EntornoCerradoUnico = 0,
+        UnoADosEntornos = 1,
+        VariadoTresACinco = 2,
+        EcosistemaCompleto = 3
     }
 
     public enum InterioresExplorables
@@ -74,7 +75,7 @@ namespace GameStudioDeals.UI.Gameplay
     {
         [Header("Sub-pestaña 1: Estructura y Diseño del Mundo")]
         public EstructuraMapa estructuraMapa = EstructuraMapa.LinealPorNiveles;
-        public VariedadBiomas variedadBiomas = VariedadBiomas.UnoADosEntornos;
+        public VariedadBiomas variedadBiomas = VariedadBiomas.EntornoCerradoUnico;
         public InterioresExplorables interioresExplorables = InterioresExplorables.SoloFachadas;
         public DisenoNiveles disenoNiveles = DisenoNiveles.DirectoPasillo;
         public SecretosColeccionables secretosColeccionables = SecretosColeccionables.SinColeccionables;
@@ -297,6 +298,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             total += datos.variedadBiomas switch
             {
+                VariedadBiomas.EntornoCerradoUnico => 0f,
+                VariedadBiomas.UnoADosEntornos => 0f,
                 VariedadBiomas.VariadoTresACinco => 210_000f,
                 VariedadBiomas.EcosistemaCompleto => 570_000f,
                 _ => 0f
@@ -365,9 +368,11 @@ namespace GameStudioDeals.UI.Gameplay
                 };
             }
 
-            // Antes 0/2/4 -> ahora 0/1/2
+            // Antes 0/2/4 -> ahora 0/0/1/2 (incluyendo Entorno Cerrado Único gratuito)
             semanas += datos.variedadBiomas switch
             {
+                VariedadBiomas.EntornoCerradoUnico => 0,
+                VariedadBiomas.UnoADosEntornos => 0,
                 VariedadBiomas.VariadoTresACinco => 1,
                 VariedadBiomas.EcosistemaCompleto => 2,
                 _ => 0
@@ -444,6 +449,13 @@ namespace GameStudioDeals.UI.Gameplay
                 res.bonoNotaCritica += 2.5f;
             }
 
+            // Entorno Cerrado Único en géneros de tensión/atmósfera (ej. Alien: Isolation, Sigilo, Narrativa)
+            if (datos.variedadBiomas == VariedadBiomas.EntornoCerradoUnico &&
+                (gen.Contains("survival_horror") || gen.Contains("sigilo") || gen.Contains("aventura_narrativa") || gen.Contains("novela_visual")))
+            {
+                res.bonoNotaCritica += 3f;
+            }
+
             // Dificultad Desafiante con Soulslike / Acción
             if (datos.esquemaDificultad == EsquemaDificultad.DesafianteSoulslike &&
                 (gen.Contains("soulslike") || gen.Contains("accion") || gen.Contains("hack_and_slash")))
@@ -493,9 +505,11 @@ namespace GameStudioDeals.UI.Gameplay
 
         public static string FormatearVariedadBiomas(VariedadBiomas b) => b switch
         {
+            VariedadBiomas.EntornoCerradoUnico => "Entorno Cerrado (1 lugar único • Gratis)",
+            VariedadBiomas.UnoADosEntornos => "1–2 Entornos (Gratis)",
             VariedadBiomas.VariadoTresACinco => "Variado (3–5 Biomas)",
             VariedadBiomas.EcosistemaCompleto => "Ecosistema Completo (6+ Biomas)",
-            _ => "1–2 Entornos (Gratis)"
+            _ => "Entorno Cerrado (1 lugar único • Gratis)"
         };
 
         public static string FormatearInteriores(InterioresExplorables i) => i switch

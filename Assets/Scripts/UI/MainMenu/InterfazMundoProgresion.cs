@@ -103,8 +103,8 @@ namespace GameStudioDeals.UI.MainMenu
             _filaMapa = CrearTarjetaSelector(f1, "Estructura del Mapa",
                 "Escala base. Con Mundo Abierto (Pestaña 5), nivel 3 o 4 da sinergia.",
                 () => onCambiarMapa?.Invoke(-1), () => onCambiarMapa?.Invoke(1), conBotonDesbloqueo: true);
-            _filaBiomas = CrearTarjetaSelector(f1, "Variedad de Biomas",
-                "Evita que el juego se sienta repetitivo; suma semanas de arte y diseño.",
+            _filaBiomas = CrearTarjetaSelector(f1, "Biomas y Entornos",
+                "Desde un lugar cerrado único (ej. nave o mansión) hasta ecosistemas completos.",
                 () => onCambiarBiomas?.Invoke(-1), () => onCambiarBiomas?.Invoke(1), conBotonDesbloqueo: false);
 
             // Fila 2: Interiores Explorables | Diseño de Niveles
@@ -177,7 +177,7 @@ namespace GameStudioDeals.UI.MainMenu
                 tienePuntos != null && tienePuntos(ptsMapa),
                 () => onDesbloquearMapa?.Invoke(mapaCap));
 
-            ActualizarSelector(_filaBiomas, MundoProgresion.FormatearVariedadBiomas(m.variedadBiomas), (int)m.variedadBiomas, 0, 2,
+            ActualizarSelector(_filaBiomas, MundoProgresion.FormatearVariedadBiomas(m.variedadBiomas), (int)m.variedadBiomas, 0, 3,
                 EstadoDesbloqueoOpcion.Desbloqueado, false, "", true, null);
 
             ActualizarSelector(_filaInteriores, MundoProgresion.FormatearInteriores(m.interioresExplorables), (int)m.interioresExplorables, 0, 2,

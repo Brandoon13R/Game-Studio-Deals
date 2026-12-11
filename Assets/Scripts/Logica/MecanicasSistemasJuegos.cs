@@ -33,13 +33,13 @@ namespace GameStudioDeals.UI.Gameplay
 
     public enum TipoMecanicaSistema
     {
-        // Bloque 1: Combate y Acción (9)
+        // Bloque 1: Combate y Acción (11)
         CombateCuerpoACuerpo = 0,
         SistemaEsquive = 1,
         SistemaParry = 2,
         SistemaCobertura = 3,
         DisparosYBalistica = 4,
-        SigiloYAsesinatos = 5,
+        SigiloYDistraccion = 5,
         SistemaMagia = 6,
         PoderesSobrenaturales = 7,
         SistemaCuracion = 8,
@@ -61,7 +61,11 @@ namespace GameStudioDeals.UI.Gameplay
         // Bloque 4: Modos Extra y Comunidad (3)
         MultijugadorCooperativo = 19,
         MultijugadorCompetitivo = 20,
-        MinijuegosYActividades = 21
+        MinijuegosYActividades = 21,
+
+        // Extensiones Bloque 1: Combate y Acción (valores al final para compatibilidad de guardado)
+        AtaquesSilenciosos = 22,
+        AgarreYNoqueo = 23
     }
 
     [Serializable]
@@ -100,7 +104,9 @@ namespace GameStudioDeals.UI.Gameplay
         public bool sistemaParry = false;
         public bool sistemaCobertura = false;
         public bool disparosYBalistica = false;
-        public bool sigiloYAsesinatos = false;
+        public bool sigiloYDistraccion = false;
+        public bool ataquesSilenciosos = false;
+        public bool agarreYNoqueo = false;
         public bool sistemaMagia = false;
         public bool poderesSobrenaturales = false;
         public bool sistemaCuracion = false;
@@ -131,7 +137,9 @@ namespace GameStudioDeals.UI.Gameplay
             TipoMecanicaSistema.SistemaParry => sistemaParry,
             TipoMecanicaSistema.SistemaCobertura => sistemaCobertura,
             TipoMecanicaSistema.DisparosYBalistica => disparosYBalistica,
-            TipoMecanicaSistema.SigiloYAsesinatos => sigiloYAsesinatos,
+            TipoMecanicaSistema.SigiloYDistraccion => sigiloYDistraccion,
+            TipoMecanicaSistema.AtaquesSilenciosos => ataquesSilenciosos,
+            TipoMecanicaSistema.AgarreYNoqueo => agarreYNoqueo,
             TipoMecanicaSistema.SistemaMagia => sistemaMagia,
             TipoMecanicaSistema.PoderesSobrenaturales => poderesSobrenaturales,
             TipoMecanicaSistema.SistemaCuracion => sistemaCuracion,
@@ -160,7 +168,9 @@ namespace GameStudioDeals.UI.Gameplay
                 case TipoMecanicaSistema.SistemaParry: sistemaParry = activa; break;
                 case TipoMecanicaSistema.SistemaCobertura: sistemaCobertura = activa; break;
                 case TipoMecanicaSistema.DisparosYBalistica: disparosYBalistica = activa; break;
-                case TipoMecanicaSistema.SigiloYAsesinatos: sigiloYAsesinatos = activa; break;
+                case TipoMecanicaSistema.SigiloYDistraccion: sigiloYDistraccion = activa; break;
+                case TipoMecanicaSistema.AtaquesSilenciosos: ataquesSilenciosos = activa; break;
+                case TipoMecanicaSistema.AgarreYNoqueo: agarreYNoqueo = activa; break;
                 case TipoMecanicaSistema.SistemaMagia: sistemaMagia = activa; break;
                 case TipoMecanicaSistema.PoderesSobrenaturales: poderesSobrenaturales = activa; break;
                 case TipoMecanicaSistema.SistemaCuracion: sistemaCuracion = activa; break;
@@ -223,7 +233,9 @@ namespace GameStudioDeals.UI.Gameplay
                 sistemaParry = sistemaParry,
                 sistemaCobertura = sistemaCobertura,
                 disparosYBalistica = disparosYBalistica,
-                sigiloYAsesinatos = sigiloYAsesinatos,
+                sigiloYDistraccion = sigiloYDistraccion,
+                ataquesSilenciosos = ataquesSilenciosos,
+                agarreYNoqueo = agarreYNoqueo,
                 sistemaMagia = sistemaMagia,
                 poderesSobrenaturales = poderesSobrenaturales,
                 sistemaCuracion = sistemaCuracion,
@@ -285,11 +297,23 @@ namespace GameStudioDeals.UI.Gameplay
                 "Armas de fuego, apuntado y retroceso.",
                 210_000f, 1),
             new DefinicionMecanicaSistema(
-                TipoMecanicaSistema.SigiloYAsesinatos,
+                TipoMecanicaSistema.SigiloYDistraccion,
                 BloqueMecanica.CombateYAccion,
-                "Sigilo y Asesinatos",
-                "Ocultarse, distraer enemigos y ataques silenciosos.",
-                225_000f, 1),
+                "Sigilo y Distracción",
+                "Ocultarse en sombras, evadir detección y distraer enemigos con ruido u objetos.",
+                165_000f, 1),
+            new DefinicionMecanicaSistema(
+                TipoMecanicaSistema.AtaquesSilenciosos,
+                BloqueMecanica.CombateYAccion,
+                "Ataques Silenciosos (Sigilo)",
+                "Ejecuciones y bajas letales silenciosas desde las sombras o por la espalda.",
+                155_000f, 1),
+            new DefinicionMecanicaSistema(
+                TipoMecanicaSistema.AgarreYNoqueo,
+                BloqueMecanica.CombateYAccion,
+                "Agarre y Noqueo",
+                "Agarrar, inmovilizar o noquear enemigos de forma táctica y no letal.",
+                140_000f, 1),
             new DefinicionMecanicaSistema(
                 TipoMecanicaSistema.SistemaMagia,
                 BloqueMecanica.CombateYAccion,
@@ -570,7 +594,9 @@ namespace GameStudioDeals.UI.Gameplay
                     case TipoMecanicaSistema.ConduccionYRoboVehiculos:
                     case TipoMecanicaSistema.MultijugadorCompetitivo:
                     case TipoMecanicaSistema.MultijugadorCooperativo:
-                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.SigiloYDistraccion:
+                    case TipoMecanicaSistema.AtaquesSilenciosos:
+                    case TipoMecanicaSistema.AgarreYNoqueo:
                         Marcar(EtiquetaRecomendacionMecanica.Sinergia);
                         break;
                 }
@@ -659,10 +685,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 switch (tipo)
                 {
-                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.SigiloYDistraccion:
                     case TipoMecanicaSistema.SistemaCobertura:
                         Marcar(EtiquetaRecomendacionMecanica.Esencial);
                         break;
+                    case TipoMecanicaSistema.AtaquesSilenciosos:
+                    case TipoMecanicaSistema.AgarreYNoqueo:
                     case TipoMecanicaSistema.SistemaCuracion:
                     case TipoMecanicaSistema.IAReactivaPoliciaNPC:
                     case TipoMecanicaSistema.AtracosYRobos:
@@ -701,7 +729,9 @@ namespace GameStudioDeals.UI.Gameplay
                         Marcar(EtiquetaRecomendacionMecanica.Esencial);
                         break;
                     case TipoMecanicaSistema.SistemaEsquive:
-                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.SigiloYDistraccion:
+                    case TipoMecanicaSistema.AtaquesSilenciosos:
+                    case TipoMecanicaSistema.AgarreYNoqueo:
                     case TipoMecanicaSistema.ExploracionMundoAbierto:
                     case TipoMecanicaSistema.SistemaInventarioYLoot:
                     case TipoMecanicaSistema.SistemaParry:
@@ -719,7 +749,9 @@ namespace GameStudioDeals.UI.Gameplay
                     case TipoMecanicaSistema.SistemaCuracion:
                         Marcar(EtiquetaRecomendacionMecanica.Esencial);
                         break;
-                    case TipoMecanicaSistema.SigiloYAsesinatos:
+                    case TipoMecanicaSistema.SigiloYDistraccion:
+                    case TipoMecanicaSistema.AtaquesSilenciosos:
+                    case TipoMecanicaSistema.AgarreYNoqueo:
                     case TipoMecanicaSistema.DisparosYBalistica:
                     case TipoMecanicaSistema.CrafteoYFabricacion:
                         Marcar(EtiquetaRecomendacionMecanica.Sinergia);
@@ -753,6 +785,7 @@ namespace GameStudioDeals.UI.Gameplay
                     case TipoMecanicaSistema.SistemaEsquive:
                         Marcar(EtiquetaRecomendacionMecanica.Esencial);
                         break;
+                    case TipoMecanicaSistema.AgarreYNoqueo:
                     case TipoMecanicaSistema.MultijugadorCompetitivo:
                     case TipoMecanicaSistema.PoderesSobrenaturales:
                         Marcar(EtiquetaRecomendacionMecanica.Sinergia);
@@ -807,7 +840,10 @@ namespace GameStudioDeals.UI.Gameplay
             if ((tem.Contains("pandillas") || tem.Contains("mafia")) &&
                 (tipo == TipoMecanicaSistema.AtracosYRobos || tipo == TipoMecanicaSistema.IAReactivaPoliciaNPC))
                 Marcar(EtiquetaRecomendacionMecanica.Sinergia);
-            if (esSigiloTem && tipo == TipoMecanicaSistema.SigiloYAsesinatos)
+            if (esSigiloTem &&
+                (tipo == TipoMecanicaSistema.SigiloYDistraccion ||
+                 tipo == TipoMecanicaSistema.AtaquesSilenciosos ||
+                 tipo == TipoMecanicaSistema.AgarreYNoqueo))
                 Marcar(EtiquetaRecomendacionMecanica.Sinergia);
             if (tem.Contains("construccion_ciudades") && tipo == TipoMecanicaSistema.ConstruccionBasesAsentamientos)
                 Marcar(EtiquetaRecomendacionMecanica.Esencial);
