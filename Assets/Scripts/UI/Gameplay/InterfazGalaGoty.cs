@@ -957,26 +957,39 @@ namespace GameStudioDeals.UI.Gameplay
             // 1. Encabezado
             GameObject header = new GameObject("Encabezado", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             header.transform.SetParent(layoutObj.transform, false);
-            header.GetComponent<LayoutElement>().preferredHeight = 68f;
+            LayoutElement headerLe = header.GetComponent<LayoutElement>();
+            headerLe.minHeight = 68f;
+            headerLe.preferredHeight = 68f;
+            headerLe.flexibleHeight = 0f;
             VerticalLayoutGroup hVlg = header.GetComponent<VerticalLayoutGroup>();
             hVlg.spacing = 2f;
             hVlg.childControlWidth = true;
             hVlg.childControlHeight = true;
+            hVlg.childForceExpandHeight = false;
 
             _migasPanText = CrearTexto(header.transform, "Migas", "CEREMONIA ANUAL  •  PREMIACIÓN DE LA INDUSTRIA", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _migasPanText.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
             _tituloHeaderText = CrearTexto(header.transform, "Titulo", "GAME AWARDS 2000 — JUEGO DEL AÑO (GOTY)", 22f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _tituloHeaderText.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
             _subtituloHeaderText = CrearTexto(header.transform, "Subtitulo", "", 12.5f, FontStyles.Normal, TextAlignmentOptions.Left);
+            _subtituloHeaderText.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
 
             GameObject div = new GameObject("Divisoria", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(LayoutElement));
             div.transform.SetParent(layoutObj.transform, false);
-            div.GetComponent<LayoutElement>().preferredHeight = 2f;
+            LayoutElement divLe = div.GetComponent<LayoutElement>();
+            divLe.minHeight = 2f;
+            divLe.preferredHeight = 2f;
+            divLe.flexibleHeight = 0f;
             _lineaDivisoriaHeader = div.GetComponent<UnityEngine.UI.Image>();
             _lineaDivisoriaHeader.raycastTarget = false;
 
             // 2. Escenario horizontal de 5 Tarjetas de Nominados (con zona superior de trofeo en cada columna)
             GameObject escenario = new GameObject("EscenarioCincoNominados", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             escenario.transform.SetParent(layoutObj.transform, false);
-            escenario.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement escLe = escenario.GetComponent<LayoutElement>();
+            escLe.minHeight = 360f;
+            escLe.preferredHeight = 400f;
+            escLe.flexibleHeight = 1f;
             HorizontalLayoutGroup eHlg = escenario.GetComponent<HorizontalLayoutGroup>();
             eHlg.padding = new RectOffset(4, 4, 4, 8);
             eHlg.spacing = 14f;
@@ -994,7 +1007,10 @@ namespace GameStudioDeals.UI.Gameplay
             // 3. Panel inferior: Ganador + Recompensas + Botones (Saltar Animación / Continuar)
             _panelInferiorObj = new GameObject("PanelResumenYAcciones", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             _panelInferiorObj.transform.SetParent(layoutObj.transform, false);
-            _panelInferiorObj.GetComponent<LayoutElement>().preferredHeight = 104f;
+            LayoutElement infLe = _panelInferiorObj.GetComponent<LayoutElement>();
+            infLe.minHeight = 104f;
+            infLe.preferredHeight = 104f;
+            infLe.flexibleHeight = 0f;
             _panelInferiorBg = _panelInferiorObj.GetComponent<UnityEngine.UI.Image>();
 
             HorizontalLayoutGroup gHlg = _panelInferiorObj.GetComponent<HorizontalLayoutGroup>();
@@ -1077,6 +1093,7 @@ namespace GameStudioDeals.UI.Gameplay
             LayoutElement zcLe = zonaCorona.GetComponent<LayoutElement>();
             zcLe.preferredHeight = 96f;
             zcLe.minHeight = 96f;
+            zcLe.flexibleHeight = 0f;
 
             GameObject corona = new GameObject("CoronaContenido", typeof(RectTransform), typeof(CanvasGroup));
             corona.transform.SetParent(zonaCorona.transform, false);
@@ -1127,7 +1144,10 @@ namespace GameStudioDeals.UI.Gameplay
             // --- B) CONTENEDOR DE TARJETA (PERMITIENDO ESCALA SIN ROMPER LAYOUT) ---
             GameObject cardSlot = new GameObject("ContenedorTarjeta", typeof(RectTransform), typeof(LayoutElement));
             cardSlot.transform.SetParent(col.transform, false);
-            cardSlot.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement csLe = cardSlot.GetComponent<LayoutElement>();
+            csLe.minHeight = 260f;
+            csLe.preferredHeight = 290f;
+            csLe.flexibleHeight = 1f;
 
             // Halo exterior detrás de la tarjeta (para brillo de Bronce / Plata / Oro)
             GameObject cardGlow = new GameObject("BrilloTarjeta", typeof(RectTransform), typeof(UnityEngine.UI.Image));
@@ -1215,7 +1235,11 @@ namespace GameStudioDeals.UI.Gameplay
             TextMeshProUGUI nomTxt = CrearTexto(inner.transform, "NombreJuego", "Título del Juego", 15f, FontStyles.Bold, TextAlignmentOptions.Center);
             nomTxt.textWrappingMode = TextWrappingModes.Normal;
             nomTxt.overflowMode = TextOverflowModes.Ellipsis;
+            nomTxt.enableAutoSizing = true;
+            nomTxt.fontSizeMin = 11f;
+            nomTxt.fontSizeMax = 15f;
             LayoutElement nomLe = nomTxt.gameObject.AddComponent<LayoutElement>();
+            nomLe.minHeight = 46f;
             nomLe.preferredHeight = 56f;
             nomLe.flexibleHeight = 1f;
 
