@@ -73,6 +73,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         private readonly List<SaveSlotData> _partidasCargadas = new List<SaveSlotData>();
         private readonly List<Image> _barrasTresRayas = new List<Image>();
+        private readonly Dictionary<RectTransform, Vector2> _offsetMaxOriginalDerecha = new Dictionary<RectTransform, Vector2>();
+        private readonly Dictionary<RectTransform, Vector2> _anchoredPosOriginalDerecha = new Dictionary<RectTransform, Vector2>();
         private Image _menuDesplegableFranjaSuperior;
         private TMP_FontAsset _fuenteHud;
         private bool _menuDesplegableAbierto;
@@ -546,14 +548,21 @@ namespace GameStudioDeals.UI.Gameplay
             LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
             delColLe.preferredWidth = 74f;
             delColLe.minWidth = 74f;
+            delColLe.flexibleWidth = 0f;
             VerticalLayoutGroup delVlg = delCol.GetComponent<VerticalLayoutGroup>();
-            delVlg.padding = new RectOffset(0, 0, 7, 7);
+            delVlg.padding = new RectOffset(0, 0, 0, 0);
             delVlg.childAlignment = TextAnchor.MiddleCenter;
             delVlg.childControlWidth = true;
             delVlg.childControlHeight = true;
+            delVlg.childForceExpandWidth = true;
+            delVlg.childForceExpandHeight = false;
 
             CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
                 out Button delBtn, out Image delBg, out TextMeshProUGUI delTxt);
+            LayoutElement delBtnLe = delBtn.gameObject.AddComponent<LayoutElement>();
+            delBtnLe.preferredHeight = 28f;
+            delBtnLe.minHeight = 28f;
+            delBtnLe.flexibleHeight = 0f;
             int idxBorrar = index;
             delBtn.onClick.AddListener(() => SolicitarBorradoRanura(idxBorrar));
             delCol.SetActive(false);
@@ -903,6 +912,7 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     binding.deleteSlotButton.transform.parent.gameObject.SetActive(estaOcupada);
                 }
+                AjustarDesplazamientoDerechoRanura(binding, estaOcupada);
             }
         }
 
@@ -910,25 +920,110 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (binding == null || binding.rowRoot == null || binding.deleteSlotButton != null) return;
 
-            GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            delCol.transform.SetParent(binding.rowRoot.transform, false);
-            LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
-            delColLe.preferredWidth = 74f;
-            delColLe.minWidth = 74f;
-            VerticalLayoutGroup delVlg = delCol.GetComponent<VerticalLayoutGroup>();
-            delVlg.padding = new RectOffset(0, 0, 7, 7);
-            delVlg.childAlignment = TextAnchor.MiddleCenter;
-            delVlg.childControlWidth = true;
-            delVlg.childControlHeight = true;
+            bool usaHorizontalLayout = binding.rowRoot.GetComponent<HorizontalLayoutGroup>() != null;
+            Button delBtn;
+            Image delBg;
+            TextMeshProUGUI delTxt;
 
-            CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
-                out Button delBtn, out Image delBg, out TextMeshProUGUI delTxt);
+            if (usaHorizontalLayout)
+            {
+                GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                delCol.transform.SetParent(binding.rowRoot.transform, false);
+                LayoutElement delColLe = delCol.GetComponent<LayoutElement>();
+                delColLe.preferredWidth = 74f;
+                delColLe.minWidth = 74f;
+                delColLe.flexibleWidth = 0f;
+                VerticalLayoutGroup delVlg = delCol.GetComponent<VerticalLayoutGroup>();
+                delVlg.padding = new RectOffset(0, 0, 0, 0);
+                delVlg.childAlignment = TextAnchor.MiddleCenter;
+                delVlg.childControlWidth = true;
+                delVlg.childControlHeight = true;
+                delVlg.childForceExpandWidth = true;
+                delVlg.childForceExpandHeight = false;
+
+                CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
+                    out delBtn, out delBg, out delTxt);
+                LayoutElement delBtnLe = delBtn.gameObject.AddComponent<LayoutElement>();
+                delBtnLe.preferredHeight = 28f;
+                delBtnLe.minHeight = 28f;
+                delBtnLe.flexibleHeight = 0f;
+            }
+            else
+            {
+                // Ranuras prearmadas en escena (sin HorizontalLayoutGroup): anclar nítidamente al borde derecho
+                GameObject delCol = new GameObject("ColumnaBorrar", typeof(RectTransform));
+                delCol.transform.SetParent(binding.rowRoot.transform, false);
+                RectTransform colRt = delCol.GetComponent<RectTransform>();
+                colRt.anchorMin = new Vector2(1f, 0.5f);
+                colRt.anchorMax = new Vector2(1f, 0.5f);
+                colRt.pivot = new Vector2(1f, 0.5f);
+                colRt.sizeDelta = new Vector2(74f, 28f);
+                colRt.anchoredPosition = new Vector2(-12f, 0f);
+
+                CrearBotonSimple(delCol.transform, "BtnBorrarRanura", "BORRAR", 11f, FontStyles.Bold,
+                    out delBtn, out delBg, out delTxt);
+                RectTransform btnRt = delBtn.GetComponent<RectTransform>();
+                btnRt.anchorMin = Vector2.zero;
+                btnRt.anchorMax = Vector2.one;
+                btnRt.offsetMin = Vector2.zero;
+                btnRt.offsetMax = Vector2.zero;
+            }
+
             int idxBorrar = index;
             delBtn.onClick.AddListener(() => SolicitarBorradoRanura(idxBorrar));
 
             binding.deleteSlotButton = delBtn;
             binding.deleteSlotBgImage = delBg;
             binding.deleteSlotLabel = delTxt;
+        }
+
+        private void AjustarDesplazamientoDerechoRanura(SaveSlotEntryBinding binding, bool reservarEspacioBorrar)
+        {
+            if (binding == null || binding.rowRoot == null) return;
+            if (binding.rowRoot.GetComponent<HorizontalLayoutGroup>() != null) return;
+
+            const float desplazamientoIzq = 86f;
+            HashSet<RectTransform> objetivos = new HashSet<RectTransform>();
+
+            void RegistrarObjetivoTexto(TMP_Text texto)
+            {
+                if (texto == null) return;
+                Transform parent = texto.transform.parent;
+                if (parent != null && parent != binding.rowRoot.transform && parent is RectTransform parentRt)
+                {
+                    objetivos.Add(parentRt);
+                }
+                else if (texto.rectTransform != null)
+                {
+                    objetivos.Add(texto.rectTransform);
+                }
+            }
+
+            RegistrarObjetivoTexto(binding.moneyText);
+            RegistrarObjetivoTexto(binding.researchPointsText);
+
+            foreach (RectTransform rt in objetivos)
+            {
+                bool estiradoHorizontal = !Mathf.Approximately(rt.anchorMin.x, rt.anchorMax.x);
+                if (estiradoHorizontal)
+                {
+                    if (!_offsetMaxOriginalDerecha.TryGetValue(rt, out Vector2 origMax))
+                    {
+                        origMax = rt.offsetMax;
+                        _offsetMaxOriginalDerecha[rt] = origMax;
+                    }
+                    rt.offsetMax = new Vector2(origMax.x - (reservarEspacioBorrar ? desplazamientoIzq : 0f), origMax.y);
+                }
+                else
+                {
+                    if (!_anchoredPosOriginalDerecha.TryGetValue(rt, out Vector2 origPos))
+                    {
+                        origPos = rt.anchoredPosition;
+                        _anchoredPosOriginalDerecha[rt] = origPos;
+                    }
+                    rt.anchoredPosition = new Vector2(origPos.x - (reservarEspacioBorrar ? desplazamientoIzq : 0f), origPos.y);
+                }
+            }
         }
 
         private void AsegurarModalConfirmarBorradoRanura()
