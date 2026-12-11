@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GameStudioDeals.UI.MainMenu;
 using TMPro;
 using UnityEngine;
@@ -18,6 +19,9 @@ namespace GameStudioDeals.UI.Gameplay
         public const int ColumnasPorFila = 4;
         public const int FilasPorColumna = 3;
         public const int MosaicosPorPagina = ColumnasPorFila * FilasPorColumna; // 12 mosaicos por pestaña
+        public const int CantidadGenerosInicialesAleatorios = 10;
+        public const int CostoDesbloqueoGeneroPorDefectoPTS = 10;
+        public const string MarcadorSetCompletoGeneros = "generos_set_completo";
 
         /// <summary>
         /// Estructura de datos para cada género de videojuego.
@@ -39,6 +43,10 @@ namespace GameStudioDeals.UI.Gameplay
             [Header("Costos y Tiempos Base de Desarrollo")]
             public float costoBaseDesarrollo;
             public int semanasBase;
+
+            [Header("Desbloqueo con Puntos de Investigación")]
+            public int costoInvestigacionDesbloqueo = CostoDesbloqueoGeneroPorDefectoPTS;
+            public bool desbloqueadoPorDefecto = true;
 
             public DatosGenero() { }
 
@@ -459,12 +467,13 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Referencias del Sistema")]
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
+        [SerializeField] private StudioHUDController studioHudController;
         [SerializeField] private TematicasJuegos tematicasJuegos;
         [SerializeField] private DimensionEstiloVisual dimensionEstiloVisual;
         [SerializeField] private InterfazDimensionVisual interfazDimensionVisual;
 
         private DatosGenero _generoActualSeleccionado;
-        private int _indiceGeneroSeleccionado = 0;
+        private int _indiceGeneroSeleccionado = -1;
         private int _paginaActual = 0;
 
         public bool TienePanelAsignado => panelGenerosRoot != null;
@@ -493,6 +502,11 @@ namespace GameStudioDeals.UI.Gameplay
                 gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>();
             }
 
+            if (studioHudController == null)
+            {
+                studioHudController = GetComponent<StudioHUDController>() ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+            }
+
             if (tematicasJuegos == null)
             {
                 tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>();
@@ -500,6 +514,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             SincronizarCostosBaseUSD();
             SincronizarSemanasBaseRebalanceadas();
+            OrdenarCatalogoDesbloqueadosPrimero();
             ConfigurarBotonesBase();
             CerrarSelectorGeneros();
         }
@@ -690,10 +705,21 @@ namespace GameStudioDeals.UI.Gameplay
                 panelGenerosCanvasGroup.blocksRaycasts = true;
             }
 
-            if (_generoActualSeleccionado == null && catalogoGeneros != null && catalogoGeneros.Length > 0)
+            OrdenarCatalogoDesbloqueadosPrimero();
+
+            if ((_generoActualSeleccionado == null || !_generoActualSeleccionado.desbloqueadoPorDefecto) && catalogoGeneros != null && catalogoGeneros.Length > 0)
             {
-                _indiceGeneroSeleccionado = 0;
-                _generoActualSeleccionado = catalogoGeneros[0];
+                _indiceGeneroSeleccionado = -1;
+                _generoActualSeleccionado = null;
+                for (int i = 0; i < catalogoGeneros.Length; i++)
+                {
+                    if (catalogoGeneros[i] != null && catalogoGeneros[i].desbloqueadoPorDefecto)
+                    {
+                        _indiceGeneroSeleccionado = i;
+                        _generoActualSeleccionado = catalogoGeneros[i];
+                        break;
+                    }
+                }
             }
 
             IrAPagina(_paginaActual);
@@ -789,7 +815,8 @@ namespace GameStudioDeals.UI.Gameplay
 
                     tile.rootObject.SetActive(true);
                     DatosGenero datos = catalogoGeneros[globalIndex];
-                    bool esSeleccionado = (globalIndex == _indiceGeneroSeleccionado);
+                    bool desbloqueado = datos.desbloqueadoPorDefecto;
+                    bool esSeleccionado = (globalIndex == _indiceGeneroSeleccionado) && desbloqueado;
 
                     if (tile.nombreText != null)
                     {
@@ -807,9 +834,18 @@ namespace GameStudioDeals.UI.Gameplay
                             ? $"${datos.costoBaseDesarrollo / 1_000_000f:0.0}M USD"
                             : $"${datos.costoBaseDesarrollo / 1_000f:0}K USD";
                         string costoStr = $"{montoCorto}  •  {datos.semanasBase} SEM";
-                        tile.estadoCostoSemanasText.text = esSeleccionado
-                            ? $"SELECCIONADO  •  {costoStr}"
-                            : costoStr;
+                        int costoPts = datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : CostoDesbloqueoGeneroPorDefectoPTS;
+
+                        if (!desbloqueado)
+                        {
+                            tile.estadoCostoSemanasText.text = $"COSTE: {costoPts} PTS  •  {costoStr}";
+                        }
+                        else
+                        {
+                            tile.estadoCostoSemanasText.text = esSeleccionado
+                                ? $"SELECCIONADO  •  {costoStr}"
+                                : costoStr;
+                        }
                     }
 
                     MenuThemeController.StyleCreationModalCard(
@@ -822,7 +858,7 @@ namespace GameStudioDeals.UI.Gameplay
                         tile.descripcionText,
                         tile.estadoBadgeFondo,
                         tile.estadoCostoSemanasText,
-                        isUnlocked: true,
+                        isUnlocked: desbloqueado,
                         isSelected: esSeleccionado);
                 }
             }
@@ -845,11 +881,56 @@ namespace GameStudioDeals.UI.Gameplay
         private void OnMosaicoClicked(int localIndex)
         {
             int globalIndex = (_paginaActual * MosaicosPorPagina) + localIndex;
+            if (catalogoGeneros == null || globalIndex < 0 || globalIndex >= catalogoGeneros.Length)
+            {
+                return;
+            }
+
+            DatosGenero datos = catalogoGeneros[globalIndex];
+            if (datos == null) return;
+
+            bool recienDesbloqueado = false;
+            if (!datos.desbloqueadoPorDefecto)
+            {
+                if (studioHudController == null)
+                {
+                    studioHudController = GetComponent<StudioHUDController>()
+                        ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+                }
+
+                int costoPts = datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : CostoDesbloqueoGeneroPorDefectoPTS;
+                if (studioHudController != null && studioHudController.TrySpendResearchPoints(costoPts))
+                {
+                    datos.desbloqueadoPorDefecto = true;
+                    recienDesbloqueado = true;
+                    Debug.Log($"[GenerosJuegos] Género '{datos.nombreGenero}' desbloqueado por {costoPts} PTS de investigación.");
+                }
+                else
+                {
+                    if (generoSeleccionadoText != null)
+                    {
+                        generoSeleccionadoText.text = $"Requiere {costoPts} PTS para desbloquear '{datos.nombreGenero}'";
+                    }
+                    return;
+                }
+            }
+
+            if (recienDesbloqueado)
+            {
+                OrdenarCatalogoDesbloqueadosPrimero();
+                int nuevoIndice = BuscarIndiceDeGenero(datos);
+                if (nuevoIndice >= 0)
+                {
+                    globalIndex = nuevoIndice;
+                    _paginaActual = globalIndex / MosaicosPorPagina;
+                }
+            }
+
             SeleccionarGenero(globalIndex);
         }
 
         /// <summary>
-        /// Selecciona un género del catálogo por su índice global.
+        /// Selecciona un género desbloqueado del catálogo por su índice global.
         /// </summary>
         public void SeleccionarGenero(int indiceGlobal)
         {
@@ -858,13 +939,194 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
+            DatosGenero candidato = catalogoGeneros[indiceGlobal];
+            if (candidato == null || !candidato.desbloqueadoPorDefecto)
+            {
+                return;
+            }
+
             _indiceGeneroSeleccionado = indiceGlobal;
-            _generoActualSeleccionado = catalogoGeneros[indiceGlobal];
+            _generoActualSeleccionado = candidato;
 
             ActualizarResumenSeleccion();
             RefrescarMosaicosDePaginaActual();
 
             Debug.Log($"[GenerosJuegos] Género seleccionado: '{_generoActualSeleccionado.nombreGenero}' (Costo: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} USD, {_generoActualSeleccionado.semanasBase} semanas).");
+        }
+
+        private int BuscarIndiceDeGenero(DatosGenero objetivo)
+        {
+            if (catalogoGeneros == null || objetivo == null) return -1;
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                if (catalogoGeneros[i] == objetivo ||
+                    (catalogoGeneros[i] != null && string.Equals(catalogoGeneros[i].idGenero, objetivo.idGenero, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Ordena el catálogo colocando SIEMPRE primero los géneros desbloqueados (1..N)
+        /// y después los bloqueados, para evitar que aparezcan dispersos entre pestañas.
+        /// </summary>
+        public void OrdenarCatalogoDesbloqueadosPrimero()
+        {
+            if (catalogoGeneros == null || catalogoGeneros.Length <= 1) return;
+
+            DatosGenero prevSel = _generoActualSeleccionado;
+
+            Array.Sort(catalogoGeneros, (a, b) =>
+            {
+                if (ReferenceEquals(a, b)) return 0;
+                if (a == null) return 1;
+                if (b == null) return -1;
+
+                int cmpDesb = b.desbloqueadoPorDefecto.CompareTo(a.desbloqueadoPorDefecto);
+                if (cmpDesb != 0) return cmpDesb;
+
+                return string.Compare(a.nombreGenero, b.nombreGenero, StringComparison.CurrentCultureIgnoreCase);
+            });
+
+            if (prevSel != null)
+            {
+                int idx = BuscarIndiceDeGenero(prevSel);
+                _indiceGeneroSeleccionado = idx;
+                _generoActualSeleccionado = idx >= 0 ? catalogoGeneros[idx] : null;
+            }
+        }
+
+        /// <summary>
+        /// Para cada partida nueva selecciona aleatoriamente 10 géneros desbloqueados,
+        /// bloquea los demás (requieren PTS para desbloquearse) y los ordena dejando
+        /// los 10 desbloqueados primero (posiciones 1 a 10 en la Pestaña 1).
+        /// </summary>
+        public void GenerarDesbloqueosAleatoriosNuevaPartida(int cantidadInicial = CantidadGenerosInicialesAleatorios)
+        {
+            if (catalogoGeneros == null || catalogoGeneros.Length == 0) return;
+
+            int total = catalogoGeneros.Length;
+            int objetivo = Mathf.Clamp(cantidadInicial, 1, total);
+
+            int[] indices = new int[total];
+            for (int i = 0; i < total; i++)
+            {
+                indices[i] = i;
+                if (catalogoGeneros[i] != null)
+                {
+                    catalogoGeneros[i].desbloqueadoPorDefecto = false;
+                    if (catalogoGeneros[i].costoInvestigacionDesbloqueo <= 0)
+                    {
+                        catalogoGeneros[i].costoInvestigacionDesbloqueo = CostoDesbloqueoGeneroPorDefectoPTS;
+                    }
+                }
+            }
+
+            System.Random rng = new System.Random(Guid.NewGuid().GetHashCode());
+            for (int i = total - 1; i > 0; i--)
+            {
+                int j = rng.Next(0, i + 1);
+                int tmp = indices[i];
+                indices[i] = indices[j];
+                indices[j] = tmp;
+            }
+
+            for (int i = 0; i < objetivo; i++)
+            {
+                DatosGenero g = catalogoGeneros[indices[i]];
+                if (g != null)
+                {
+                    g.desbloqueadoPorDefecto = true;
+                }
+            }
+
+            _indiceGeneroSeleccionado = -1;
+            _generoActualSeleccionado = null;
+            _paginaActual = 0;
+
+            OrdenarCatalogoDesbloqueadosPrimero();
+            if (EstaAbierto)
+            {
+                RefrescarMosaicosDePaginaActual();
+            }
+        }
+
+        public List<string> ObtenerIdsGenerosDesbloqueados()
+        {
+            List<string> ids = new List<string>();
+            if (catalogoGeneros == null) return ids;
+
+            ids.Add(MarcadorSetCompletoGeneros);
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                if (catalogoGeneros[i] != null && catalogoGeneros[i].desbloqueadoPorDefecto &&
+                    !string.IsNullOrWhiteSpace(catalogoGeneros[i].idGenero))
+                {
+                    ids.Add($"genero_{catalogoGeneros[i].idGenero}");
+                }
+            }
+            return ids;
+        }
+
+        public void CargarGenerosDesbloqueados(IEnumerable<string> ids)
+        {
+            if (catalogoGeneros == null) return;
+
+            bool esSetCompleto = false;
+            HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (ids != null)
+            {
+                foreach (string id in ids)
+                {
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    string limpio = id.Trim();
+                    if (string.Equals(limpio, MarcadorSetCompletoGeneros, StringComparison.OrdinalIgnoreCase))
+                    {
+                        esSetCompleto = true;
+                    }
+                    else if (limpio.StartsWith("genero_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        set.Add(limpio.Substring("genero_".Length));
+                    }
+                }
+            }
+
+            if (esSetCompleto && set.Count > 0)
+            {
+                for (int i = 0; i < catalogoGeneros.Length; i++)
+                {
+                    if (catalogoGeneros[i] != null)
+                    {
+                        catalogoGeneros[i].desbloqueadoPorDefecto = set.Contains(catalogoGeneros[i].idGenero);
+                        if (catalogoGeneros[i].costoInvestigacionDesbloqueo <= 0)
+                        {
+                            catalogoGeneros[i].costoInvestigacionDesbloqueo = CostoDesbloqueoGeneroPorDefectoPTS;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Retrocompatibilidad para partidas antiguas sin set completo de géneros
+                for (int i = 0; i < catalogoGeneros.Length; i++)
+                {
+                    if (catalogoGeneros[i] != null)
+                    {
+                        catalogoGeneros[i].desbloqueadoPorDefecto = true;
+                        if (catalogoGeneros[i].costoInvestigacionDesbloqueo <= 0)
+                        {
+                            catalogoGeneros[i].costoInvestigacionDesbloqueo = CostoDesbloqueoGeneroPorDefectoPTS;
+                        }
+                    }
+                }
+            }
+
+            _indiceGeneroSeleccionado = -1;
+            _generoActualSeleccionado = null;
+            _paginaActual = 0;
+            OrdenarCatalogoDesbloqueadosPrimero();
         }
 
         private void ActualizarResumenSeleccion()

@@ -1488,6 +1488,16 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
+            GenerosJuegos generos = FindAnyObjectByType<GenerosJuegos>(FindObjectsInactive.Include);
+            if (generos != null)
+            {
+                List<string> genIds = generos.ObtenerIdsGenerosDesbloqueados();
+                for (int i = 0; i < genIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(genIds[i])) conjunto.Add(genIds[i]);
+                }
+            }
+
             DimensionEstiloVisual dimEst = FindAnyObjectByType<DimensionEstiloVisual>(FindObjectsInactive.Include);
             if (dimEst != null)
             {
@@ -1514,6 +1524,12 @@ namespace GameStudioDeals.UI.Gameplay
             if (tematicas != null)
             {
                 tematicas.CargarTematicasDesbloqueadasExtra(lista);
+            }
+
+            GenerosJuegos generos = FindAnyObjectByType<GenerosJuegos>(FindObjectsInactive.Include);
+            if (generos != null)
+            {
+                generos.CargarGenerosDesbloqueados(lista);
             }
 
             DimensionEstiloVisual dimEst = FindAnyObjectByType<DimensionEstiloVisual>(FindObjectsInactive.Include);

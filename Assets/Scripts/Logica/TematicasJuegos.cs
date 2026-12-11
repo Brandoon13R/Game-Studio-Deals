@@ -20,6 +20,8 @@ namespace GameStudioDeals.UI.Gameplay
         public const int ColumnasPorFila = 4;
         public const int FilasPorColumna = 3;
         public const int MosaicosPorPagina = ColumnasPorFila * FilasPorColumna; // 12 mosaicos por pestaña
+        public const int CantidadTematicasInicialesAleatorias = 10;
+        public const string MarcadorSetCompletoTematicas = "tematicas_set_completo";
 
         [Serializable]
         public class DatosTematica
@@ -407,8 +409,6 @@ namespace GameStudioDeals.UI.Gameplay
         /// </summary>
         public event Action<DatosTematica> OnTematicaConfirmada;
 
-        private bool[] _estadoDesbloqueoInicial;
-
         private void Awake()
         {
             CapturarEstadoDesbloqueoInicial();
@@ -432,6 +432,7 @@ namespace GameStudioDeals.UI.Gameplay
                 generosJuegos = GetComponent<GenerosJuegos>() ?? FindAnyObjectByType<GenerosJuegos>();
             }
 
+            OrdenarCatalogoDesbloqueadasPrimero();
             ConfigurarBotonesBase();
             CerrarSelectorTematicas();
         }
@@ -528,9 +529,13 @@ namespace GameStudioDeals.UI.Gameplay
                 panelTematicasCanvasGroup.blocksRaycasts = true;
             }
 
-            // Si no hay temática seleccionada aún, preseleccionar la primera desbloqueada
-            if (_tematicaActualSeleccionada == null && catalogoTematicas != null)
+            OrdenarCatalogoDesbloqueadasPrimero();
+
+            // Si no hay temática seleccionada o quedó bloqueada, preseleccionar la primera desbloqueada
+            if ((_tematicaActualSeleccionada == null || !_tematicaActualSeleccionada.desbloqueadaPorDefecto) && catalogoTematicas != null)
             {
+                _indiceTematicaSeleccionada = -1;
+                _tematicaActualSeleccionada = null;
                 for (int i = 0; i < catalogoTematicas.Length; i++)
                 {
                     if (catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto)
@@ -699,12 +704,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DatosTematica datos = catalogoTematicas[globalIndex];
+            bool recienDesbloqueada = false;
             if (!datos.desbloqueadaPorDefecto)
             {
-                int costo = Mathf.Max(0, datos.costoInvestigacionDesbloqueo);
+                if (studioHudController == null)
+                {
+                    studioHudController = GetComponent<StudioHUDController>()
+                        ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+                }
+
+                int costo = Mathf.Max(0, datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : 10);
                 if (studioHudController != null && studioHudController.TrySpendResearchPoints(costo))
                 {
                     datos.desbloqueadaPorDefecto = true;
+                    recienDesbloqueada = true;
                     Debug.Log($"[TematicasJuegos] Temática '{datos.nombreTematica}' desbloqueada por {costo} PTS de investigación.");
                 }
                 else
@@ -714,6 +727,17 @@ namespace GameStudioDeals.UI.Gameplay
                         tematicaSeleccionadaText.text = $"Requiere {costo} PTS para desbloquear '{datos.nombreTematica}'";
                     }
                     return;
+                }
+            }
+
+            if (recienDesbloqueada)
+            {
+                OrdenarCatalogoDesbloqueadasPrimero();
+                int nuevoIndice = BuscarIndiceDeTematica(datos);
+                if (nuevoIndice >= 0)
+                {
+                    globalIndex = nuevoIndice;
+                    _paginaActual = globalIndex / MosaicosPorPagina;
                 }
             }
 
@@ -765,39 +789,154 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private Dictionary<string, bool> _estadoDesbloqueoInicialPorId;
+
         private void CapturarEstadoDesbloqueoInicial()
         {
-            if (_estadoDesbloqueoInicial != null || catalogoTematicas == null) return;
-            _estadoDesbloqueoInicial = new bool[catalogoTematicas.Length];
+            if (_estadoDesbloqueoInicialPorId != null || catalogoTematicas == null) return;
+            _estadoDesbloqueoInicialPorId = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < catalogoTematicas.Length; i++)
             {
-                _estadoDesbloqueoInicial[i] = catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto;
+                if (catalogoTematicas[i] != null && !string.IsNullOrWhiteSpace(catalogoTematicas[i].idTematica))
+                {
+                    _estadoDesbloqueoInicialPorId[catalogoTematicas[i].idTematica] = catalogoTematicas[i].desbloqueadaPorDefecto;
+                }
+            }
+        }
+
+        private int BuscarIndiceDeTematica(DatosTematica objetivo)
+        {
+            if (catalogoTematicas == null || objetivo == null) return -1;
+            for (int i = 0; i < catalogoTematicas.Length; i++)
+            {
+                if (catalogoTematicas[i] == objetivo ||
+                    (catalogoTematicas[i] != null && string.Equals(catalogoTematicas[i].idTematica, objetivo.idTematica, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Ordena el catálogo colocando SIEMPRE primero las temáticas desbloqueadas (1..N)
+        /// y después las bloqueadas, evitando que aparezcan dispersas entre pestañas.
+        /// No modifica ningún ID ni rompe sinergias o compatibilidades.
+        /// </summary>
+        public void OrdenarCatalogoDesbloqueadasPrimero()
+        {
+            if (catalogoTematicas == null || catalogoTematicas.Length <= 1) return;
+
+            DatosTematica prevSel = _tematicaActualSeleccionada;
+
+            Array.Sort(catalogoTematicas, (a, b) =>
+            {
+                if (ReferenceEquals(a, b)) return 0;
+                if (a == null) return 1;
+                if (b == null) return -1;
+
+                int cmpDesb = b.desbloqueadaPorDefecto.CompareTo(a.desbloqueadaPorDefecto);
+                if (cmpDesb != 0) return cmpDesb;
+
+                return string.Compare(a.nombreTematica, b.nombreTematica, StringComparison.CurrentCultureIgnoreCase);
+            });
+
+            if (prevSel != null)
+            {
+                int idx = BuscarIndiceDeTematica(prevSel);
+                _indiceTematicaSeleccionada = idx;
+                _tematicaActualSeleccionada = idx >= 0 ? catalogoTematicas[idx] : null;
+            }
+        }
+
+        /// <summary>
+        /// Para cada partida nueva selecciona aleatoriamente 10 temáticas desbloqueadas,
+        /// bloquea las demás (requieren PTS para desbloquearse) y las ordena poniendo
+        /// las 10 desbloqueadas primero (posiciones 1 a 10 en la Pestaña 1).
+        /// </summary>
+        public void GenerarDesbloqueosAleatoriosNuevaPartida(int cantidadInicial = CantidadTematicasInicialesAleatorias)
+        {
+            CapturarEstadoDesbloqueoInicial();
+            if (catalogoTematicas == null || catalogoTematicas.Length == 0) return;
+
+            int total = catalogoTematicas.Length;
+            int objetivo = Mathf.Clamp(cantidadInicial, 1, total);
+
+            int[] indices = new int[total];
+            for (int i = 0; i < total; i++)
+            {
+                indices[i] = i;
+                if (catalogoTematicas[i] != null)
+                {
+                    catalogoTematicas[i].desbloqueadaPorDefecto = false;
+                    if (catalogoTematicas[i].costoInvestigacionDesbloqueo <= 0)
+                    {
+                        catalogoTematicas[i].costoInvestigacionDesbloqueo = 10;
+                    }
+                }
+            }
+
+            // Fisher-Yates con semilla única por partida nueva
+            System.Random rng = new System.Random(Guid.NewGuid().GetHashCode());
+            for (int i = total - 1; i > 0; i--)
+            {
+                int j = rng.Next(0, i + 1);
+                int tmp = indices[i];
+                indices[i] = indices[j];
+                indices[j] = tmp;
+            }
+
+            for (int i = 0; i < objetivo; i++)
+            {
+                DatosTematica t = catalogoTematicas[indices[i]];
+                if (t != null)
+                {
+                    t.desbloqueadaPorDefecto = true;
+                }
+            }
+
+            _indiceTematicaSeleccionada = -1;
+            _tematicaActualSeleccionada = null;
+            _paginaActual = 0;
+
+            OrdenarCatalogoDesbloqueadasPrimero();
+            if (EstaAbierto)
+            {
+                RefrescarMosaicosDePaginaActual();
             }
         }
 
         public void ReiniciarDesbloqueosPorDefecto()
         {
             CapturarEstadoDesbloqueoInicial();
-            if (catalogoTematicas == null || _estadoDesbloqueoInicial == null) return;
-            for (int i = 0; i < catalogoTematicas.Length && i < _estadoDesbloqueoInicial.Length; i++)
+            if (catalogoTematicas == null || _estadoDesbloqueoInicialPorId == null) return;
+            for (int i = 0; i < catalogoTematicas.Length; i++)
             {
-                if (catalogoTematicas[i] != null)
+                DatosTematica t = catalogoTematicas[i];
+                if (t != null && !string.IsNullOrWhiteSpace(t.idTematica) &&
+                    _estadoDesbloqueoInicialPorId.TryGetValue(t.idTematica, out bool inicial))
                 {
-                    catalogoTematicas[i].desbloqueadaPorDefecto = _estadoDesbloqueoInicial[i];
+                    t.desbloqueadaPorDefecto = inicial;
                 }
             }
             _indiceTematicaSeleccionada = -1;
             _tematicaActualSeleccionada = null;
+            _paginaActual = 0;
+            OrdenarCatalogoDesbloqueadasPrimero();
         }
 
         public List<string> ObtenerIdsTematicasDesbloqueadasExtra()
         {
             CapturarEstadoDesbloqueoInicial();
             List<string> ids = new List<string>();
-            if (catalogoTematicas == null || _estadoDesbloqueoInicial == null) return ids;
-            for (int i = 0; i < catalogoTematicas.Length && i < _estadoDesbloqueoInicial.Length; i++)
+            if (catalogoTematicas == null) return ids;
+
+            // Guardar el conjunto completo de temáticas desbloqueadas de esta partida (10 aleatorias + investigadas)
+            ids.Add(MarcadorSetCompletoTematicas);
+            for (int i = 0; i < catalogoTematicas.Length; i++)
             {
-                if (catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto && !_estadoDesbloqueoInicial[i])
+                if (catalogoTematicas[i] != null && catalogoTematicas[i].desbloqueadaPorDefecto &&
+                    !string.IsNullOrWhiteSpace(catalogoTematicas[i].idTematica))
                 {
                     ids.Add($"tematica_{catalogoTematicas[i].idTematica}");
                 }
@@ -807,23 +946,54 @@ namespace GameStudioDeals.UI.Gameplay
 
         public void CargarTematicasDesbloqueadasExtra(IEnumerable<string> ids)
         {
-            ReiniciarDesbloqueosPorDefecto();
-            if (ids == null || catalogoTematicas == null) return;
+            CapturarEstadoDesbloqueoInicial();
+            if (catalogoTematicas == null) return;
+
+            bool esSetCompleto = false;
             HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string id in ids)
+            if (ids != null)
             {
-                if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("tematica_", StringComparison.OrdinalIgnoreCase))
+                foreach (string id in ids)
                 {
-                    set.Add(id.Trim().Substring("tematica_".Length));
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    string limpio = id.Trim();
+                    if (string.Equals(limpio, MarcadorSetCompletoTematicas, StringComparison.OrdinalIgnoreCase))
+                    {
+                        esSetCompleto = true;
+                    }
+                    else if (limpio.StartsWith("tematica_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        set.Add(limpio.Substring("tematica_".Length));
+                    }
                 }
             }
-            for (int i = 0; i < catalogoTematicas.Length; i++)
+
+            if (esSetCompleto && set.Count > 0)
             {
-                if (catalogoTematicas[i] != null && set.Contains(catalogoTematicas[i].idTematica))
+                for (int i = 0; i < catalogoTematicas.Length; i++)
                 {
-                    catalogoTematicas[i].desbloqueadaPorDefecto = true;
+                    if (catalogoTematicas[i] != null)
+                    {
+                        catalogoTematicas[i].desbloqueadaPorDefecto = set.Contains(catalogoTematicas[i].idTematica);
+                    }
                 }
             }
+            else
+            {
+                ReiniciarDesbloqueosPorDefecto();
+                for (int i = 0; i < catalogoTematicas.Length; i++)
+                {
+                    if (catalogoTematicas[i] != null && set.Contains(catalogoTematicas[i].idTematica))
+                    {
+                        catalogoTematicas[i].desbloqueadaPorDefecto = true;
+                    }
+                }
+            }
+
+            _indiceTematicaSeleccionada = -1;
+            _tematicaActualSeleccionada = null;
+            _paginaActual = 0;
+            OrdenarCatalogoDesbloqueadasPrimero();
         }
 
         /// <summary>

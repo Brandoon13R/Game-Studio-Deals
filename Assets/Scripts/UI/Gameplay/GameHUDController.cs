@@ -111,6 +111,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         public bool IsFeatureModalOpen => baseFeatureModalRoot != null && baseFeatureModalRoot.activeSelf;
         public string ActiveModalSectionName => _activeModalSectionName;
+        public Button BotonDockReferencia => floorsActionButton != null ? floorsActionButton : marketingActionButton;
+        public Transform ContenedorDockInferior => BotonDockReferencia != null ? BotonDockReferencia.transform.parent : null;
 
         private void Awake()
         {

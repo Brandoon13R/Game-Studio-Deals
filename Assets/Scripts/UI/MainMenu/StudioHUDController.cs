@@ -105,6 +105,19 @@ namespace GameStudioDeals.UI.MainMenu
             LimpiarDesarrolloYSesionActiva(pausarReloj: false);
             GuardarPartida.ReiniciarTodosLosDesbloqueos();
 
+            // Generar 10 temáticas y 10 géneros desbloqueados aleatoriamente y ordenados primero para cada nueva partida
+            TematicasJuegos gestorTematicas = FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
+            if (gestorTematicas != null)
+            {
+                gestorTematicas.GenerarDesbloqueosAleatoriosNuevaPartida();
+            }
+
+            GenerosJuegos gestorGeneros = FindAnyObjectByType<GenerosJuegos>(FindObjectsInactive.Include);
+            if (gestorGeneros != null)
+            {
+                gestorGeneros.GenerarDesbloqueosAleatoriosNuevaPartida();
+            }
+
             VideoJuegos gestorVideoJuegos = FindAnyObjectByType<VideoJuegos>(FindObjectsInactive.Include);
             if (gestorVideoJuegos != null)
             {
