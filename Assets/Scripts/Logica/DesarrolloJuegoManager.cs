@@ -380,9 +380,15 @@ namespace GameStudioDeals.UI.Gameplay
                     : (_proyectoActual.anoLanzamiento >= 2000 ? _proyectoActual.anoLanzamiento : 2000);
                 var resHw = PotenciaGraficaHardware.EvaluarProyectoCompleto(_proyectoActual, anoBug, consolasJuego);
                 multSobrecarga *= resHw.multiplicadorBugsDesarrollo;
+
+                // Madurez y optimización del Motor Gráfico seleccionado (v1.0: +35% bugs; Nv. 5: -45% bugs)
+                if (!string.IsNullOrWhiteSpace(_proyectoActual.idMotorGrafico))
+                {
+                    multSobrecarga *= MotoresGraficos.ObtenerMultiplicadorBugs(_proyectoActual.nivelOptimizacionMotor);
+                }
             }
 
-            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.05f, 0.45f);
+            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.04f, 0.52f);
         }
 
         /// <summary>
@@ -399,6 +405,14 @@ namespace GameStudioDeals.UI.Gameplay
                     break;
 
                 case TipoBurbuja.Tecnologia:
+                    if (_proyectoActual != null && !string.IsNullOrWhiteSpace(_proyectoActual.idMotorGrafico))
+                    {
+                        float bonoTech = MotoresGraficos.ObtenerBonoTecnologiaPorcentaje(_proyectoActual.nivelTecnologiasMotor) / 100f;
+                        if (bonoTech > 0f && UnityEngine.Random.value < bonoTech)
+                        {
+                            cant += 1;
+                        }
+                    }
                     puntosTecnologia += cant;
                     break;
 

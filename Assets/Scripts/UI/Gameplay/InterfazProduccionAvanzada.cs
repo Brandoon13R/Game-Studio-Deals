@@ -2633,9 +2633,19 @@ namespace GameStudioDeals.UI.Gameplay
             bool buenaOpt = datos.calidadTecnica != null &&
                             datos.calidadTecnica.optimizacionHardware != NivelOptimizacionHardware.Estandar;
 
+            int topeMotor = !string.IsNullOrWhiteSpace(datos.idMotorGrafico)
+                ? MotoresGraficos.ObtenerTopePotenciaGrafica(datos.nivelPotenciaMotor)
+                : 100;
+            bool excedeMotor = ex.exigenciaTotal > topeMotor;
+
             if (_txtExigenciaTitulo != null)
             {
-                _txtExigenciaTitulo.text = $"EXIGENCIA GRÁFICA: {ex.exigenciaTotal} / 100  •  {ex.etiquetaCategoriaCarga}";
+                string avisoMotor = !string.IsNullOrWhiteSpace(datos.nombreMotorGrafico)
+                    ? (excedeMotor
+                        ? $"  •  <color=#E64742>Excede {datos.nombreMotorGrafico} (máx {topeMotor})</color>"
+                        : $"  •  Motor: {datos.nombreMotorGrafico} (máx {topeMotor})")
+                    : "";
+                _txtExigenciaTitulo.text = $"EXIGENCIA GRÁFICA: {ex.exigenciaTotal} / 100  •  {ex.etiquetaCategoriaCarga}{avisoMotor}";
             }
             if (_txtExigenciaEstilo != null)
             {
@@ -2667,8 +2677,15 @@ namespace GameStudioDeals.UI.Gameplay
                     int limite = Mathf.Min(activas.Count, 4);
                     for (int i = 0; i < limite; i++)
                     {
-                        EvaluacionHardwarePlataforma evC = PotenciaGraficaHardware.EvaluarConsola(activas[i], ex.exigenciaTotal, buenaOpt);
-                        chips.Add(FormatearChipSemaforoRichText(activas[i].nombreConsola, evC));
+                        if (!MotoresGraficos.EvaluarCompatibilidadConsolaConProyecto(datos, activas[i], out _))
+                        {
+                            chips.Add($"<color=#E64742>✕ {activas[i].nombreConsola} (Motor)</color>");
+                        }
+                        else
+                        {
+                            EvaluacionHardwarePlataforma evC = PotenciaGraficaHardware.EvaluarConsola(activas[i], ex.exigenciaTotal, buenaOpt);
+                            chips.Add(FormatearChipSemaforoRichText(activas[i].nombreConsola, evC));
+                        }
                     }
                     if (activas.Count > limite)
                     {

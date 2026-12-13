@@ -76,6 +76,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaExclusividades contratosExclusividad = new DatosPersistenciaExclusividades();
         public DatosPersistenciaGoty historialPremiosGoty = new DatosPersistenciaGoty();
         public List<PuntoHistorialFinanciero> historialFinanciero = new List<PuntoHistorialFinanciero>();
+        public DatosMotorPropio motorGraficoPropio = new DatosMotorPropio();
     }
 
     /// <summary>
@@ -97,6 +98,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private VentasMensualesJuego ventasMensualesManager;
         [SerializeField] private Exclusividad exclusividadManager;
         [SerializeField] private GotyJuego gotyManager;
+        [SerializeField] private MotoresGraficos motoresGraficosManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -197,6 +199,12 @@ namespace GameStudioDeals.UI.Gameplay
                 gotyManager = GetComponent<GotyJuego>()
                     ?? FindAnyObjectByType<GotyJuego>(FindObjectsInactive.Include);
             }
+
+            if (motoresGraficosManager == null)
+            {
+                motoresGraficosManager = GetComponent<MotoresGraficos>()
+                    ?? FindAnyObjectByType<MotoresGraficos>(FindObjectsInactive.Include);
+            }
         }
 
         private void SuscribirEventosConectados()
@@ -219,6 +227,12 @@ namespace GameStudioDeals.UI.Gameplay
                 gotyManager.OnGalaGotyCelebrada += HandleGotyActualizado;
                 gotyManager.OnTrofeoGotyObtenido -= HandleTrofeoGotyObtenido;
                 gotyManager.OnTrofeoGotyObtenido += HandleTrofeoGotyObtenido;
+            }
+
+            if (motoresGraficosManager != null)
+            {
+                motoresGraficosManager.OnMotorPropioActualizado -= HandleMotorPropioActualizado;
+                motoresGraficosManager.OnMotorPropioActualizado += HandleMotorPropioActualizado;
             }
 
             if (desarrolloManager != null)
@@ -254,6 +268,11 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gotyManager.OnGalaGotyCelebrada -= HandleGotyActualizado;
                 gotyManager.OnTrofeoGotyObtenido -= HandleTrofeoGotyObtenido;
+            }
+
+            if (motoresGraficosManager != null)
+            {
+                motoresGraficosManager.OnMotorPropioActualizado -= HandleMotorPropioActualizado;
             }
 
             if (desarrolloManager != null)
@@ -387,6 +406,22 @@ namespace GameStudioDeals.UI.Gameplay
             return gotyManager;
         }
 
+        private MotoresGraficos AsegurarMotoresGraficosManager()
+        {
+            ResolverReferencias();
+            if (motoresGraficosManager != null) return motoresGraficosManager;
+
+            motoresGraficosManager = gameObject.GetComponent<MotoresGraficos>()
+                ?? gameObject.AddComponent<MotoresGraficos>();
+            return motoresGraficosManager;
+        }
+
+        private void HandleMotorPropioActualizado(DatosMotorPropio _)
+        {
+            SincronizarMotorGraficoPropio();
+            OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
+        }
+
         /// <summary>
         /// Inicializa los datos de la empresa al fundar una nueva partida (incluyendo ventas, exclusividades y GOTY limpios).
         /// </summary>
@@ -419,6 +454,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ciclosVentasActivos = new List<CicloVentasActivo>(),
                 contratosExclusividad = new DatosPersistenciaExclusividades(),
                 historialPremiosGoty = new DatosPersistenciaGoty(),
+                motorGraficoPropio = new DatosMotorPropio(),
                 historialFinanciero = new List<PuntoHistorialFinanciero>
                 {
                     new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
@@ -426,6 +462,12 @@ namespace GameStudioDeals.UI.Gameplay
             };
             _ultimoMesRegistradoFinanzas = fundacionValida.mes;
             _ultimoAnoRegistradoFinanzas = fundacionValida.ano;
+
+            MotoresGraficos gestorMotores = AsegurarMotoresGraficosManager();
+            if (gestorMotores != null)
+            {
+                gestorMotores.ReiniciarParaNuevaPartida();
+            }
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -521,6 +563,21 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        public void SincronizarMotorGraficoPropio()
+        {
+            ResolverReferencias();
+            if (datosEmpresa == null) datosEmpresa = new DatosEmpresaJugador();
+
+            if (motoresGraficosManager != null)
+            {
+                datosEmpresa.motorGraficoPropio = motoresGraficosManager.ExportarDatos();
+            }
+            else if (datosEmpresa.motorGraficoPropio == null)
+            {
+                datosEmpresa.motorGraficoPropio = new DatosMotorPropio();
+            }
+        }
+
         /// <summary>
         /// Sincroniza la fotografía completa de la empresa desde todos los módulos conectados:
         /// StudioHUDController, TimeControlManager, VideoJuegos, DesarrolloJuegoManager,
@@ -542,6 +599,7 @@ namespace GameStudioDeals.UI.Gameplay
             SincronizarCiclosVentasActivos();
             SincronizarContratosExclusividad();
             SincronizarHistorialPremiosGoty();
+            SincronizarMotorGraficoPropio();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -758,6 +816,13 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gestorGoty.ReiniciarParaNuevaPartida();
                 gestorGoty.HistorialTrofeos.ImportarDatos(datosEmpresa.historialPremiosGoty);
+            }
+
+            // 6. Restaurar Motor Gráfico Propio (módulos Nv. 1..5, versión, vigencia y licenciamiento a terceros)
+            MotoresGraficos gestorMotores = AsegurarMotoresGraficosManager();
+            if (gestorMotores != null)
+            {
+                gestorMotores.ImportarDatos(datosEmpresa.motorGraficoPropio);
             }
 
             SuscribirEventosConectados();

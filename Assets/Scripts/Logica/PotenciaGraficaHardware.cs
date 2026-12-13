@@ -496,7 +496,11 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 reduccionOpt += 0.08f;
             }
-            reduccionOpt = Mathf.Clamp(reduccionOpt, 0f, 0.24f);
+            if (!string.IsNullOrWhiteSpace(proyecto.idMotorGrafico))
+            {
+                reduccionOpt += MotoresGraficos.ObtenerReduccionCargaHardware(proyecto.nivelOptimizacionMotor) / 100f;
+            }
+            reduccionOpt = Mathf.Clamp(reduccionOpt, 0f, 0.35f);
 
             float bruta = (graficosEscalado * multEstilo) + extraTecnico;
             int total = Mathf.Clamp(Mathf.RoundToInt(bruta * (1f - reduccionOpt)), 6, 100);

@@ -29,6 +29,8 @@ namespace GameStudioDeals.UI.Gameplay
         public long ventasAcumuladas = 0L;
         public long ingresosNetosAcumulados = 0L;
         public long comisionPlataformaAcumulada = 0L;
+        public float porcentajeRegaliaMotor = 0f;
+        public long regaliasMotorAcumuladas = 0L;
 
         public float precioVenta = 30f;
         public float multiplicadorImpulsoPendiente = 0f;
@@ -253,6 +255,7 @@ namespace GameStudioDeals.UI.Gameplay
                 preReservasBase = preReservasValidas,
                 ventasMes1Base = 1L,
                 precioVenta = precioEfectivo,
+                porcentajeRegaliaMotor = Mathf.Clamp(proyecto.porcentajeRegaliaMotor, 0f, 30f),
                 multiplicadorImpulsoPendiente = 0f,
                 ultimoMesLiquidadoCalendario = indiceCalendario,
                 finalizado = false,
@@ -460,8 +463,11 @@ namespace GameStudioDeals.UI.Gameplay
 
             float precioEfectivo = ObtenerPrecioConOferta(ciclo);
             double bruto = deltaCopias * (double)Mathf.Max(1f, precioEfectivo);
-            long neto = Math.Max(0L, (long)Math.Round(bruto * FactorIngresoNeto));
-            long comision = Math.Max(0L, (long)Math.Round(bruto) - neto);
+            float factorRegaliaMotor = Mathf.Clamp(ciclo.porcentajeRegaliaMotor, 0f, 30f) / 100f;
+            float factorNetoReal = Mathf.Clamp(FactorIngresoNeto - factorRegaliaMotor, 0.35f, FactorIngresoNeto);
+            long neto = Math.Max(0L, (long)Math.Round(bruto * factorNetoReal));
+            long regaliaMotor = factorRegaliaMotor > 0f ? Math.Max(0L, (long)Math.Round(bruto * factorRegaliaMotor)) : 0L;
+            long comision = Math.Max(0L, (long)Math.Round(bruto) - neto - regaliaMotor);
 
             ciclo.copiasEntregadasMesActual += deltaCopias;
             ciclo.netoEntregadoMesActual += neto;
@@ -470,6 +476,7 @@ namespace GameStudioDeals.UI.Gameplay
             ciclo.ventasAcumuladas += deltaCopias;
             ciclo.ingresosNetosAcumulados += neto;
             ciclo.comisionPlataformaAcumulada += comision;
+            ciclo.regaliasMotorAcumuladas += regaliaMotor;
 
             int idx = ciclo.historialCopiasMensuales.Count - 1;
             if (idx >= 0)

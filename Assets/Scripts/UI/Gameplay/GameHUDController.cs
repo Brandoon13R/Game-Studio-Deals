@@ -199,6 +199,14 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<InterfazGraficaVentas>();
             }
+            if (FindAnyObjectByType<MotoresGraficos>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<MotoresGraficos>();
+            }
+            if (FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<InterfazMotoresGraficos>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

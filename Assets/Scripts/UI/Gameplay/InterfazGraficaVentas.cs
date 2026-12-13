@@ -879,7 +879,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             string estadoPlat = string.IsNullOrWhiteSpace(ciclo.etiquetaEstadoCiclo) ? "En Venta" : ciclo.etiquetaEstadoCiclo;
             string ofertaTag = ciclo.porcentajeOfertaActiva > 0 ? $" • −{ciclo.porcentajeOfertaActiva}%" : "";
-            _notaComisionText.text = $"{estadoPlat}{ofertaTag}  •  Mes: +{FormatearDineroCorto(ciclo.ingresosNetosUltimoMes)} (−30%)";
+            string regMotorTag = ciclo.porcentajeRegaliaMotor > 0.05f ? $" −{ciclo.porcentajeRegaliaMotor:0.#}% motor" : "";
+            _notaComisionText.text = $"{estadoPlat}{ofertaTag}  •  Mes: +{FormatearDineroCorto(ciclo.ingresosNetosUltimoMes)} (−30%{regMotorTag})";
         }
 
         private void ActualizarObjetivosGrafica(CicloVentasActivo ciclo)

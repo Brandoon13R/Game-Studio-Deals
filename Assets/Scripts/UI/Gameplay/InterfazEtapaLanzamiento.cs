@@ -398,6 +398,14 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
+            if (plat != PlataformaLanzamiento.PC &&
+                !MotoresGraficos.EvaluarCompatibilidadMovilConProyecto(logicaVideoJuegos.ProyectoActualEnConfiguracion, out string motivoMovil))
+            {
+                _mensajeFeedback = motivoMovil;
+                RefrescarDatosYVisual();
+                return;
+            }
+
             bool estabaActiva = l.EstaPlataformaActiva(plat);
             if (estabaActiva && l.ContarPlataformasTotalesActivas(consolasJuego != null) <= 1)
             {
@@ -420,6 +428,13 @@ namespace GameStudioDeals.UI.Gameplay
             if (!LanzamientosJuegos.EstaConsolaAbiertaOConDevKit(idConsola, consolasJuego, fecha, exclusividadManager, out DatosConsola consola, out _))
             {
                 _mensajeFeedback = "Esta consola ya cerró para nuevos lanzamientos o aún no ha salido al mercado.";
+                RefrescarDatosYVisual();
+                return;
+            }
+
+            if (!MotoresGraficos.EvaluarCompatibilidadConsolaConProyecto(logicaVideoJuegos.ProyectoActualEnConfiguracion, consola, out string motivoMotor))
+            {
+                _mensajeFeedback = motivoMotor;
                 RefrescarDatosYVisual();
                 return;
             }
@@ -887,7 +902,21 @@ namespace GameStudioDeals.UI.Gameplay
                             ? c.CoincideId(contratoExcl.idConsolaObjetivo)
                             : c.PerteneceAEmpresa(empExcl));
 
-                    if (tieneExcl)
+                    bool compatibleMotor = MotoresGraficos.EvaluarCompatibilidadConsolaConProyecto(datosProy, c, out string motivoIncompMotor);
+                    if (!compatibleMotor && l.EstaConsolaSeleccionada(c.idConsola))
+                    {
+                        l.EstablecerConsolaSeleccionada(c.idConsola, false);
+                    }
+
+                    if (!compatibleMotor)
+                    {
+                        sw.descripcion.text = motivoIncompMotor;
+                        sw.bloqueado = true;
+                        sw.activo = false;
+                        sw.boton.interactable = false;
+                        sw.txtBoton.text = "INCOMPATIBLE POR MOTOR";
+                    }
+                    else if (tieneExcl)
                     {
                         sw.bloqueado = !esDeExclusiva;
                         sw.activo = esDeExclusiva && l.EstaConsolaSeleccionada(c.idConsola);
@@ -921,7 +950,23 @@ namespace GameStudioDeals.UI.Gameplay
                         ? $"Ecosistema abierto sin licencia de consola. Mercado potencial: x{def.multiplicadorMercado:0.00}."
                         : $"Tienda móvil disponible. Multiplica mercado potencial en +x{def.multiplicadorMercado:0.00}.";
 
-                    if (tieneExcl)
+                    string motivoMovilCard = "";
+                    bool esMovilIncomp = e.platFija != PlataformaLanzamiento.PC &&
+                        !MotoresGraficos.EvaluarCompatibilidadMovilConProyecto(datosProy, out motivoMovilCard);
+                    if (esMovilIncomp && l.EstaPlataformaActiva(e.platFija))
+                    {
+                        l.EstablecerPlataformaActiva(e.platFija, false);
+                    }
+
+                    if (esMovilIncomp)
+                    {
+                        sw.descripcion.text = motivoMovilCard;
+                        sw.bloqueado = true;
+                        sw.activo = false;
+                        sw.boton.interactable = false;
+                        sw.txtBoton.text = "INCOMPATIBLE POR MOTOR";
+                    }
+                    else if (tieneExcl)
                     {
                         sw.bloqueado = true;
                         sw.activo = false;

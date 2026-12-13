@@ -41,6 +41,19 @@ namespace GameStudioDeals.UI.Gameplay
             public string nombreVideojuego;
             public TipoProyectoHype tipoProyecto = TipoProyectoHype.NuevaIP;
 
+            [Header("0. Motor Gráfico Seleccionado")]
+            public string idMotorGrafico = "";
+            public string nombreMotorGrafico = "";
+            public string versionMotorGrafico = "";
+            public bool esMotorPropio = false;
+            public float costoLicenciaMotorUSD = 0f;
+            public float porcentajeRegaliaMotor = 0f;
+            public int nivelPotenciaMotor = 1;
+            public int nivelOptimizacionMotor = 2;
+            public int nivelTecnologiasMotor = 1;
+            public int nivelConsolasMotor = 1;
+            public int nivelProductividadMotor = 1;
+
             [Header("1. Temática y 2. Género")]
             public string idTematica;
             public string nombreTematica;
@@ -419,7 +432,8 @@ namespace GameStudioDeals.UI.Gameplay
                     ? sinMusica.bonoHypePorcentaje
                     : 0f;
 
-            costoTotalProduccionUSD = Mathf.Round(costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo + costoLanzamiento);
+            float costoMotor = proyectoActualEnConfiguracion != null ? Mathf.Max(0f, proyectoActualEnConfiguracion.costoLicenciaMotorUSD) : 0f;
+            costoTotalProduccionUSD = Mathf.Round(costoMotor + costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo + costoLanzamiento);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
             return costoTotalProduccionUSD;
@@ -483,7 +497,30 @@ namespace GameStudioDeals.UI.Gameplay
                 ? LanzamientosJuegos.CalcularSemanasLanzamiento(proyectoActualEnConfiguracion.lanzamiento, exclusividadManager, AnoActualJuego, consolasJuego, FechaActualJuego)
                 : 0;
 
-            return semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo + semanasLanzamiento;
+            // Aplicar ahorro de porteo y productividad del Motor Gráfico seleccionado
+            if (proyectoActualEnConfiguracion != null && !string.IsNullOrWhiteSpace(proyectoActualEnConfiguracion.idMotorGrafico))
+            {
+                if (proyectoActualEnConfiguracion.nivelConsolasMotor >= 5 && semanasLanzamiento > 0)
+                {
+                    semanasLanzamiento = Mathf.Max(1, Mathf.RoundToInt(semanasLanzamiento * 0.60f));
+                }
+                else if (proyectoActualEnConfiguracion.nivelConsolasMotor >= 4 && semanasLanzamiento > 0)
+                {
+                    semanasLanzamiento = Mathf.Max(1, Mathf.RoundToInt(semanasLanzamiento * 0.85f));
+                }
+            }
+
+            int totalBruto = semanasBase + semanasHistoria + semanasGraficos + semanasMusicaAudio + semanasDoblaje + semanasMecanicas + semanasServicio + semanasTecnica + semanasMundo + semanasLanzamiento;
+            if (proyectoActualEnConfiguracion != null && !string.IsNullOrWhiteSpace(proyectoActualEnConfiguracion.idMotorGrafico))
+            {
+                float redProd = MotoresGraficos.ObtenerReduccionSemanasPorcentaje(proyectoActualEnConfiguracion.nivelProductividadMotor) / 100f;
+                if (redProd > 0f)
+                {
+                    totalBruto = Mathf.Max(4, Mathf.RoundToInt(totalBruto * (1f - redProd)));
+                }
+            }
+
+            return totalBruto;
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -600,6 +637,15 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.nombreVideojuego = string.IsNullOrWhiteSpace(nombreVideojuegoActual)
                 ? "Proyecto Sin Nombre"
                 : nombreVideojuegoActual.Trim();
+
+            if (string.IsNullOrWhiteSpace(proyectoActualEnConfiguracion.idMotorGrafico))
+            {
+                DatosMotorGrafico motorDef = MotoresGraficos.ObtenerMotorPorDefectoEnAno(anoActual);
+                if (motorDef != null)
+                {
+                    AplicarDatosMotorAProyecto(proyectoActualEnConfiguracion, motorDef);
+                }
+            }
 
             proyectoActualEnConfiguracion.idTematica = idTematicaActual;
             proyectoActualEnConfiguracion.nombreTematica = tematica != null ? tematica.nombreTematica : "Ciberpunk";
@@ -780,6 +826,34 @@ namespace GameStudioDeals.UI.Gameplay
                     historialVideojuegosCreados.Add(proyectoActivo);
                 }
             }
+        }
+
+        public static void AplicarDatosMotorAProyecto(DatosProyectoVideojuego proyecto, DatosMotorGrafico motor)
+        {
+            if (proyecto == null || motor == null) return;
+            proyecto.idMotorGrafico = motor.idMotor ?? "";
+            proyecto.nombreMotorGrafico = motor.nombre ?? "";
+            proyecto.versionMotorGrafico = motor.versionTexto ?? "v1.0";
+            proyecto.esMotorPropio = motor.esMotorPropio;
+            proyecto.costoLicenciaMotorUSD = motor.esMotorPropio ? 0f : Mathf.Max(0f, motor.costoLicenciaFijaUSD);
+            proyecto.porcentajeRegaliaMotor = motor.esMotorPropio ? 0f : Mathf.Clamp(motor.porcentajeRegaliaVentas, 0f, 30f);
+            proyecto.nivelPotenciaMotor = Mathf.Clamp(motor.nivelPotenciaGrafica, 1, 5);
+            proyecto.nivelOptimizacionMotor = Mathf.Clamp(motor.nivelOptimizacion, 1, 5);
+            proyecto.nivelTecnologiasMotor = Mathf.Clamp(motor.nivelTecnologias, 1, 5);
+            proyecto.nivelConsolasMotor = Mathf.Clamp(motor.nivelSoporteConsolas, 1, 5);
+            proyecto.nivelProductividadMotor = Mathf.Clamp(motor.nivelProductividad, 1, 5);
+        }
+
+        public void EstablecerMotorGraficoProyecto(DatosMotorGrafico motor)
+        {
+            if (motor == null) return;
+            if (proyectoActualEnConfiguracion == null)
+            {
+                proyectoActualEnConfiguracion = new DatosProyectoVideojuego();
+            }
+
+            AplicarDatosMotorAProyecto(proyectoActualEnConfiguracion, motor);
+            SincronizarDatosProyectoEnConfiguracion();
         }
 
         /// <summary>
@@ -1176,6 +1250,17 @@ namespace GameStudioDeals.UI.Gameplay
                 desgloseHype = proyectoActualEnConfiguracion.desgloseHype,
                 costoExtraClasificacionUSD = proyectoActualEnConfiguracion.costoExtraClasificacionUSD,
                 costoExtraEscalaUSD = proyectoActualEnConfiguracion.costoExtraEscalaUSD,
+                idMotorGrafico = proyectoActualEnConfiguracion.idMotorGrafico,
+                nombreMotorGrafico = proyectoActualEnConfiguracion.nombreMotorGrafico,
+                versionMotorGrafico = proyectoActualEnConfiguracion.versionMotorGrafico,
+                esMotorPropio = proyectoActualEnConfiguracion.esMotorPropio,
+                costoLicenciaMotorUSD = proyectoActualEnConfiguracion.costoLicenciaMotorUSD,
+                porcentajeRegaliaMotor = proyectoActualEnConfiguracion.porcentajeRegaliaMotor,
+                nivelPotenciaMotor = proyectoActualEnConfiguracion.nivelPotenciaMotor,
+                nivelOptimizacionMotor = proyectoActualEnConfiguracion.nivelOptimizacionMotor,
+                nivelTecnologiasMotor = proyectoActualEnConfiguracion.nivelTecnologiasMotor,
+                nivelConsolasMotor = proyectoActualEnConfiguracion.nivelConsolasMotor,
+                nivelProductividadMotor = proyectoActualEnConfiguracion.nivelProductividadMotor,
                 costoTotalEstimadoUSD = proyectoActualEnConfiguracion.costoTotalEstimadoUSD,
                 semanasTotalesEstimadas = proyectoActualEnConfiguracion.semanasTotalesEstimadas,
                 anoInicioDesarrollo = proyectoActualEnConfiguracion.anoInicioDesarrollo,

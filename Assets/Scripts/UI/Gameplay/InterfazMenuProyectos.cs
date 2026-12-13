@@ -34,6 +34,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         [Header("Referencias del Sistema")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
+        [SerializeField] private InterfazMotoresGraficos interfazMotoresGraficos;
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
 
@@ -53,6 +54,9 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnCerrar;
         private Image _bgBtnCerrar;
         private TextMeshProUGUI _txtBtnCerrar;
+        private Button _btnGestionarMotor;
+        private Image _bgBtnGestionarMotor;
+        private TextMeshProUGUI _txtBtnGestionarMotor;
 
         private readonly TarjetaProyectoUI[] _tarjetas = new TarjetaProyectoUI[4];
 
@@ -103,6 +107,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void ResolverReferencias()
         {
             if (tematicasJuegos == null) tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
+            if (interfazMotoresGraficos == null) interfazMotoresGraficos = GetComponent<InterfazMotoresGraficos>() ?? FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include);
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
             if (gameHudController == null) gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>(FindObjectsInactive.Include);
         }
@@ -169,6 +174,27 @@ namespace GameStudioDeals.UI.Gameplay
             }
             CerrarMenuProyectos();
 
+            if (interfazMotoresGraficos == null)
+            {
+                interfazMotoresGraficos = gameObject.AddComponent<InterfazMotoresGraficos>();
+            }
+
+            if (interfazMotoresGraficos != null)
+            {
+                interfazMotoresGraficos.AbrirParaNuevoProyecto(() =>
+                {
+                    if (tematicasJuegos != null && tematicasJuegos.TienePanelAsignado)
+                    {
+                        tematicasJuegos.AbrirSelectorTematicas();
+                    }
+                    else if (gameHudController != null)
+                    {
+                        gameHudController.OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto.");
+                    }
+                }, _fuenteUI);
+                return;
+            }
+
             if (tematicasJuegos != null && tematicasJuegos.TienePanelAsignado)
             {
                 tematicasJuegos.AbrirSelectorTematicas();
@@ -178,6 +204,20 @@ namespace GameStudioDeals.UI.Gameplay
             if (gameHudController != null)
             {
                 gameHudController.OpenFeatureModal("Nuevo Juego", "Configura el título, género, plataforma objetivo, motor gráfico y presupuesto de desarrollo para iniciar un nuevo proyecto.");
+            }
+        }
+
+        private void OnGestionarMotorSeleccionado()
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            if (interfazMotoresGraficos == null)
+            {
+                interfazMotoresGraficos = gameObject.AddComponent<InterfazMotoresGraficos>();
+            }
+            if (interfazMotoresGraficos != null)
+            {
+                interfazMotoresGraficos.AbrirGestionMotorPropio(_fuenteUI);
             }
         }
 
@@ -287,7 +327,7 @@ namespace GameStudioDeals.UI.Gameplay
                 titulo: "Nuevo Juego / Nueva IP",
                 badge: "PASO 1 • DISPONIBLE",
                 descripcion: "Crea una franquicia original desde cero eligiendo temática, género, dimensión, narrativa, gráficos, audio y doblaje. Arranca con Hype base estándar.",
-                accionInferior: "COMENZAR EN PASO 1 (TEMÁTICAS)  >",
+                accionInferior: "ELEGIR MOTOR GRÁFICO Y COMENZAR  >",
                 habilitada: true,
                 onClick: OnNuevoJuegoSeleccionado);
 
@@ -337,13 +377,19 @@ namespace GameStudioDeals.UI.Gameplay
 
             CrearBotonSimple(footerObj.transform, "BtnCerrar", "<  CERRAR", 13.5f, FontStyles.Bold, out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
             LayoutElement cerrarLe = _btnCerrar.gameObject.AddComponent<LayoutElement>();
-            cerrarLe.preferredWidth = 150f;
-            cerrarLe.minWidth = 150f;
+            cerrarLe.preferredWidth = 140f;
+            cerrarLe.minWidth = 140f;
             _btnCerrar.onClick.AddListener(CerrarMenuProyectos);
 
+            CrearBotonSimple(footerObj.transform, "BtnGestionarMotor", "MI MOTOR GRÁFICO", 13f, FontStyles.Bold, out _btnGestionarMotor, out _bgBtnGestionarMotor, out _txtBtnGestionarMotor);
+            LayoutElement motorLe = _btnGestionarMotor.gameObject.AddComponent<LayoutElement>();
+            motorLe.preferredWidth = 205f;
+            motorLe.minWidth = 205f;
+            _btnGestionarMotor.onClick.AddListener(OnGestionarMotorSeleccionado);
+
             _notaFooterText = CrearTexto(footerObj.transform, "NotaFooter",
-                "Selecciona \"Nuevo Juego / Nueva IP\" para abrir el Paso 1 (Temáticas). Las demás modalidades se habilitarán en futuras fases.",
-                12f, FontStyles.Italic, TextAlignmentOptions.Right);
+                "Selecciona \"Nuevo Juego\" para elegir motor y comenzar, o gestiona y actualiza tu Motor Gráfico Propio.",
+                11.5f, FontStyles.Italic, TextAlignmentOptions.Right);
             LayoutElement notaLe = _notaFooterText.gameObject.AddComponent<LayoutElement>();
             notaLe.flexibleWidth = 1f;
         }
@@ -551,6 +597,11 @@ namespace GameStudioDeals.UI.Gameplay
 
             EstiloBoton(_btnCerrar, _bgBtnCerrar, _txtBtnCerrar,
                 p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            if (_btnGestionarMotor != null)
+            {
+                EstiloBoton(_btnGestionarMotor, _bgBtnGestionarMotor, _txtBtnGestionarMotor,
+                    p.paginationActiveBg, p.cardUnlockedHoverBg, p.cardUnlockedPressedBg, p.paginationActiveText);
+            }
         }
 
         // =====================================================================

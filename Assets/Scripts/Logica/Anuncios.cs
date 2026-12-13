@@ -579,6 +579,40 @@ namespace GameStudioDeals.UI.Gameplay
             return reg;
         }
 
+        /// <summary>
+        /// Emite un anuncio personalizado único (con control anti-spam por idAnuncio),
+        /// utilizado por subsistemas modulares como MotoresGraficos (creación y licenciamiento de motor propio).
+        /// </summary>
+        public RegistroAnuncio EmitirAnuncioPersonalizado(
+            string idAnuncio,
+            string categoriaTexto,
+            string titular,
+            string mensaje,
+            string nombreEmpresa,
+            string nombreObjetivo,
+            FechaCalendario fecha)
+        {
+            if (string.IsNullOrWhiteSpace(idAnuncio) || !_idsAnunciosDisparados.Add(idAnuncio))
+            {
+                return null;
+            }
+
+            RegistroAnuncio reg = new RegistroAnuncio
+            {
+                idAnuncio = idAnuncio,
+                tipo = TipoAnuncioSistema.DesarrolloJuego,
+                categoriaTexto = string.IsNullOrWhiteSpace(categoriaTexto) ? "INDUSTRIA" : categoriaTexto,
+                titular = string.IsNullOrWhiteSpace(titular) ? "Noticia de la Industria" : titular,
+                mensaje = mensaje ?? "",
+                nombreEmpresa = nombreEmpresa ?? "",
+                nombreObjetivo = nombreObjetivo ?? "",
+                fecha = fecha
+            };
+
+            RegistrarYNotificar(reg, TipoAnuncioEvento.AnuncioNuevoJuego);
+            return reg;
+        }
+
         private void EvaluarAnunciosJuegos(
             FechaCalendario fechaActual,
             FechaCalendario desde,
