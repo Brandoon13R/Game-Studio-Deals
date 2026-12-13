@@ -380,8 +380,8 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject headerBox = new GameObject("Encabezado", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             headerBox.transform.SetParent(mainLayout.transform, false);
             LayoutElement headerLe = headerBox.GetComponent<LayoutElement>();
-            headerLe.minHeight = 76f;
-            headerLe.preferredHeight = 76f;
+            headerLe.minHeight = 86f;
+            headerLe.preferredHeight = 86f;
             headerLe.flexibleHeight = 0f;
             _headerBgImage = headerBox.GetComponent<Image>();
 
@@ -405,11 +405,22 @@ namespace GameStudioDeals.UI.Gameplay
             htVlg.childForceExpandHeight = false;
 
             _migasText = CrearTexto(headerTextos.transform, "Migas", "CENTRO DE ANALÍTICA, PREMIOS Y MERCADO GLOBAL", 10.5f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _migasText.gameObject.AddComponent<LayoutElement>().preferredHeight = 14f;
+            LayoutElement migLe = _migasText.gameObject.AddComponent<LayoutElement>();
+            migLe.minHeight = 15f;
+            migLe.preferredHeight = 15f;
+
             _tituloHeaderText = CrearTexto(headerTextos.transform, "Titulo", "ESTADÍSTICAS DEL ESTUDIO", 22f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _tituloHeaderText.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+            _tituloHeaderText.enableAutoSizing = true;
+            _tituloHeaderText.fontSizeMin = 15f;
+            _tituloHeaderText.fontSizeMax = 22f;
+            LayoutElement titLe = _tituloHeaderText.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 28f;
+            titLe.preferredHeight = 28f;
+
             _subtituloHeaderText = CrearTexto(headerTextos.transform, "Subtitulo", "", 12f, FontStyles.Normal, TextAlignmentOptions.Left);
-            _subtituloHeaderText.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
+            LayoutElement subLe = _subtituloHeaderText.gameObject.AddComponent<LayoutElement>();
+            subLe.minHeight = 17f;
+            subLe.preferredHeight = 17f;
 
             CrearBoton(headerBox.transform, "BtnCerrarEstadisticas", "VOLVER AL JUEGO (ESC)", 12.5f, FontStyles.Bold,
                 out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
@@ -1335,12 +1346,26 @@ namespace GameStudioDeals.UI.Gameplay
             Image bg = row.GetComponent<Image>();
             if (e.esJugador)
             {
-                bg.color = p.isCoffeeCreamTheme
-                    ? new Color(0.86f, 0.56f, 0.24f, 0.28f)
-                    : new Color(0.95f, 0.68f, 0.14f, 0.22f);
-                Outline outl = row.AddComponent<Outline>();
-                outl.effectColor = p.topAccentStripColor;
-                outl.effectDistance = new Vector2(1.5f, -1.5f);
+                // Fondo sólido sutilmente tintado (SIN Outline sobre alpha) + franja lateral izquierda para máxima legibilidad
+                Color fondoDestacado = Color.Lerp(p.cardUnlockedBg, p.topAccentStripColor, p.isCoffeeCreamTheme ? 0.14f : 0.20f);
+                fondoDestacado.a = 1f;
+                bg.color = fondoDestacado;
+
+                GameObject franjaIzq = new GameObject("FranjaJugador", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                franjaIzq.transform.SetParent(row.transform, false);
+                LayoutElement fiLe = franjaIzq.GetComponent<LayoutElement>();
+                fiLe.preferredWidth = 5f;
+                fiLe.minWidth = 5f;
+                fiLe.ignoreLayout = true;
+                RectTransform fiRt = franjaIzq.GetComponent<RectTransform>();
+                fiRt.anchorMin = new Vector2(0f, 0f);
+                fiRt.anchorMax = new Vector2(0f, 1f);
+                fiRt.pivot = new Vector2(0f, 0.5f);
+                fiRt.sizeDelta = new Vector2(5f, 0f);
+                fiRt.anchoredPosition = Vector2.zero;
+                Image fiImg = franjaIzq.GetComponent<Image>();
+                fiImg.color = p.topAccentStripColor;
+                fiImg.raycastTarget = false;
             }
             else
             {
@@ -1356,23 +1381,30 @@ namespace GameStudioDeals.UI.Gameplay
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
+            Color colorOroLegible = p.moneyGoldAccentColor;
+            Color colorDineroLegible = p.isCoffeeCreamTheme ? new Color32(15, 118, 70, 255) : ColorVerdePos;
+            string hexSecundario = ColorUtility.ToHtmlStringRGB(p.cardUnlockedDescText);
+
             // Posición
             TextMeshProUGUI colPos = AgregarColumnaTabla(row.transform, $"#{e.posicion}", 52f, false, TextAlignmentOptions.Center, false);
             colPos.fontStyle = FontStyles.Bold;
-            colPos.color = e.posicion == 1 ? ColorOro : (e.posicion == 2 ? ColorPlata : (e.posicion == 3 ? ColorBronce : (e.esJugador ? p.topAccentStripColor : p.cardUnlockedDescText)));
+            colPos.color = e.posicion == 1
+                ? colorOroLegible
+                : (e.posicion == 2 ? (p.isCoffeeCreamTheme ? new Color32(71, 85, 105, 255) : ColorPlata)
+                    : (e.posicion == 3 ? ColorBronce : (e.esJugador ? p.topAccentStripColor : p.cardUnlockedDescText)));
 
             // Nombre + País / CEO
             string etiquetaEstudio = e.esJugador
-                ? $"★  {e.nombreEmpresa}  (TU ESTUDIO)"
-                : $"{e.nombreEmpresa}  <size=10><color=#9FB3C8>• {e.pais} ({e.anoFundacion})</color></size>";
+                ? $"★  {e.nombreEmpresa}  <size=10><color=#{ColorUtility.ToHtmlStringRGB(p.topAccentStripColor)}>(TU ESTUDIO)</color></size>"
+                : $"{e.nombreEmpresa}  <size=10><color=#{hexSecundario}>• {e.pais} ({e.anoFundacion})</color></size>";
             TextMeshProUGUI colNom = AgregarColumnaTabla(row.transform, etiquetaEstudio, 0f, true, TextAlignmentOptions.Left, false);
             colNom.fontStyle = e.esJugador ? FontStyles.Bold : FontStyles.Normal;
-            colNom.color = e.esJugador ? p.topAccentStripColor : p.cardUnlockedTitleText;
+            colNom.color = p.cardUnlockedTitleText;
 
             // Dinero
             TextMeshProUGUI colDin = AgregarColumnaTabla(row.transform, EstadisticasEstudio.FormatearDineroCorto(e.dineroEstimadoUSD), 155f, false, TextAlignmentOptions.Right, false);
             colDin.fontStyle = FontStyles.Bold;
-            colDin.color = e.esJugador ? p.topAccentStripColor : ColorVerdePos;
+            colDin.color = e.esJugador ? colorOroLegible : colorDineroLegible;
 
             // Fans
             TextMeshProUGUI colFans = AgregarColumnaTabla(row.transform, SistemaHype.FormatearFansCorto(e.fansEstimados), 115f, false, TextAlignmentOptions.Right, false);
@@ -1387,7 +1419,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ? $"{e.premiosGotyOro} GOTY ({e.podiosTop3} Pod.)"
                 : (e.podiosTop3 > 0 ? $"{e.podiosTop3} Podios" : "—");
             TextMeshProUGUI colPre = AgregarColumnaTabla(row.transform, premiosTxt, 125f, false, TextAlignmentOptions.Center, false);
-            colPre.color = e.premiosGotyOro > 0 ? ColorOro : p.cardUnlockedDescText;
+            colPre.color = e.premiosGotyOro > 0 ? colorOroLegible : p.cardUnlockedDescText;
 
             // Nota media
             string notaTxt = e.notaPromedio > 0f ? $"{e.notaPromedio:0.0}" : "—";
@@ -1414,13 +1446,12 @@ namespace GameStudioDeals.UI.Gameplay
             MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
-            _fondoPantallaImage.color = p.isCoffeeCreamTheme
-                ? new Color(0.14f, 0.09f, 0.06f, 0.99f)
-                : new Color(0.05f, 0.08f, 0.14f, 0.99f);
+            Color fondoBase = theme != null ? theme.primary60Background : new Color32(10, 15, 26, 255);
+            _fondoPantallaImage.color = new Color(fondoBase.r, fondoBase.g, fondoBase.b, 0.99f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _headerBgImage.color = p.modalPanelBackground;
 
-            _migasText.color = p.breadcrumbStepColor;
+            _migasText.color = p.topAccentStripColor;
             _tituloHeaderText.color = p.headerTitleColor;
             _subtituloHeaderText.color = p.headerSubtitleColor;
             EstiloBoton(_btnCerrar, _bgBtnCerrar, _txtBtnCerrar, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
@@ -1440,9 +1471,9 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 if (_tarjetasKpi[i] == null) continue;
                 _tarjetasKpi[i].fondo.color = p.modalPanelBackground;
-                _tarjetasKpi[i].franjaTop.color = i == 2 ? ColorOro : p.topAccentStripColor;
+                _tarjetasKpi[i].franjaTop.color = (i == 0 || i == 2) ? p.moneyGoldAccentColor : p.topAccentStripColor;
                 _tarjetasKpi[i].etiqueta.color = p.cardUnlockedDescText;
-                _tarjetasKpi[i].valor.color = i == 0 ? p.topAccentStripColor : p.cardUnlockedTitleText;
+                _tarjetasKpi[i].valor.color = i == 0 ? p.moneyGoldAccentColor : p.cardUnlockedTitleText;
                 _tarjetasKpi[i].detalle.color = p.cardUnlockedDescText;
             }
             if (_bgPanelGrafica != null) _bgPanelGrafica.color = p.modalPanelBackground;

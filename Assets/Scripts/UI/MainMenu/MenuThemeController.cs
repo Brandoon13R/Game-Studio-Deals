@@ -48,6 +48,7 @@ namespace GameStudioDeals.UI.MainMenu
         public const float StandardLockedVisualOpacity = 0.65f;
 
         public bool isCoffeeCreamTheme;
+        public Color moneyGoldAccentColor;
 
         // 1. Backdrop Veil & Main Modal Container
         public Color backdropVeilColor;
@@ -174,10 +175,12 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void Awake()
         {
+            AsegurarTemasProfesionalesYDropdown();
             if (PlayerPrefs.HasKey(ThemePrefKey))
             {
                 activeThemeIndex = PlayerPrefs.GetInt(ThemePrefKey, activeThemeIndex);
             }
+            activeThemeIndex = Mathf.Clamp(activeThemeIndex, 0, Mathf.Max(0, ThemeCount - 1));
             WireDropdownControls();
         }
 
@@ -188,7 +191,193 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 activeThemeIndex = PlayerPrefs.GetInt(ThemePrefKey, activeThemeIndex);
             }
+            activeThemeIndex = Mathf.Clamp(activeThemeIndex, 0, Mathf.Max(0, ThemeCount - 1));
             ApplyTheme(activeThemeIndex);
+        }
+
+        /// <summary>
+        /// Carga el catálogo profesional de 3 temas 60-30-10 con contraste WCAG garantizado
+        /// (1. Midgar Tech, 2. Obsidian Studio, 3. Marfil & Cobalto) y sincroniza el dropdown de Ajustes.
+        /// </summary>
+        private void AsegurarTemasProfesionalesYDropdown()
+        {
+            themes = CrearTemasProfesionalesPorDefecto();
+            SincronizarOpcionesDropdownConTemas();
+        }
+
+        public static MenuColorTheme[] CrearTemasProfesionalesPorDefecto()
+        {
+            return new MenuColorTheme[]
+            {
+                // 1. Midgar Tech — Estilo FFVII Remake (Azul Grafito + Cian Mako + Oro para economía)
+                new MenuColorTheme
+                {
+                    themeId = "theme_midgar_tech",
+                    displayName = "1. Midgar Tech (Cian & Oro)",
+                    primary60Background = new Color32(10, 15, 26, 255),
+                    primary60Band = new Color32(14, 21, 37, 255),
+                    textOnPrimary60 = new Color32(168, 186, 209, 255),
+
+                    secondary30Panel = new Color32(19, 28, 46, 255),
+                    secondary30Surface = new Color32(27, 39, 63, 255),
+                    secondary30Hover = new Color32(36, 52, 84, 255),
+                    secondary30Pressed = new Color32(12, 18, 31, 255),
+                    secondary30Disabled = new Color32(16, 24, 40, 200),
+                    secondary30Border = new Color32(45, 65, 104, 255),
+                    textOnSecondary30Primary = new Color32(241, 245, 249, 255),
+                    textOnSecondary30Muted = new Color32(148, 163, 184, 255),
+
+                    tertiary10Accent = new Color32(56, 189, 248, 255),
+                    tertiary10Hover = new Color32(103, 211, 255, 255),
+                    tertiary10Pressed = new Color32(14, 165, 233, 255),
+                    tertiary10HeroLeftStrip = new Color32(8, 16, 29, 255),
+                    textOnTertiary10Primary = new Color32(8, 16, 29, 255),
+                    textOnTertiary10Subtitle = new Color32(19, 28, 46, 240)
+                },
+
+                // 2. Obsidian Studio — Oscuro elegante estilo Gala de Premios / Ejecutivo
+                new MenuColorTheme
+                {
+                    themeId = "theme_obsidian_studio",
+                    displayName = "2. Obsidian Studio (Carbón & Oro)",
+                    primary60Background = new Color32(14, 16, 21, 255),
+                    primary60Band = new Color32(19, 22, 30, 255),
+                    textOnPrimary60 = new Color32(166, 173, 186, 255),
+
+                    secondary30Panel = new Color32(24, 28, 36, 255),
+                    secondary30Surface = new Color32(34, 40, 52, 255),
+                    secondary30Hover = new Color32(45, 53, 70, 255),
+                    secondary30Pressed = new Color32(15, 18, 24, 255),
+                    secondary30Disabled = new Color32(20, 23, 30, 200),
+                    secondary30Border = new Color32(57, 67, 87, 255),
+                    textOnSecondary30Primary = new Color32(248, 250, 252, 255),
+                    textOnSecondary30Muted = new Color32(156, 163, 175, 255),
+
+                    tertiary10Accent = new Color32(234, 179, 8, 255),
+                    tertiary10Hover = new Color32(250, 204, 21, 255),
+                    tertiary10Pressed = new Color32(202, 138, 4, 255),
+                    tertiary10HeroLeftStrip = new Color32(14, 16, 21, 255),
+                    textOnTertiary10Primary = new Color32(14, 16, 21, 255),
+                    textOnTertiary10Subtitle = new Color32(28, 32, 42, 240)
+                },
+
+                // 3. Marfil & Cobalto — Tema Claro Profesional de alto contraste
+                new MenuColorTheme
+                {
+                    themeId = "theme_ivory_cobalt",
+                    displayName = "3. Marfil & Cobalto (Claro)",
+                    primary60Background = new Color32(239, 236, 228, 255),
+                    primary60Band = new Color32(229, 224, 213, 255),
+                    textOnPrimary60 = new Color32(63, 63, 70, 255),
+
+                    secondary30Panel = new Color32(247, 245, 240, 255),
+                    secondary30Surface = new Color32(255, 255, 255, 255),
+                    secondary30Hover = new Color32(234, 230, 220, 255),
+                    secondary30Pressed = new Color32(218, 213, 202, 255),
+                    secondary30Disabled = new Color32(226, 222, 214, 210),
+                    secondary30Border = new Color32(198, 191, 176, 255),
+                    textOnSecondary30Primary = new Color32(24, 24, 27, 255),
+                    textOnSecondary30Muted = new Color32(82, 82, 91, 255),
+
+                    tertiary10Accent = new Color32(29, 78, 216, 255),
+                    tertiary10Hover = new Color32(37, 99, 235, 255),
+                    tertiary10Pressed = new Color32(30, 64, 175, 255),
+                    tertiary10HeroLeftStrip = new Color32(255, 255, 255, 255),
+                    textOnTertiary10Primary = new Color32(255, 255, 255, 255),
+                    textOnTertiary10Subtitle = new Color32(224, 236, 255, 245)
+                }
+            };
+        }
+
+        private void SincronizarOpcionesDropdownConTemas()
+        {
+            if (themes == null || themes.Length == 0 || dropdownOptionButtons == null || dropdownOptionButtons.Length == 0)
+            {
+                return;
+            }
+
+            // Si la escena solo tenía 2 botones en el dropdown, clonar el último botón para agregar los temas faltantes
+            if (dropdownOptionButtons.Length < themes.Length)
+            {
+                Button plantilla = dropdownOptionButtons[dropdownOptionButtons.Length - 1];
+                if (plantilla != null && plantilla.transform.parent != null)
+                {
+                    var listaBtns = new System.Collections.Generic.List<Button>(dropdownOptionButtons);
+                    var listaInds = new System.Collections.Generic.List<Image>(dropdownOptionIndicators ?? Array.Empty<Image>());
+                    var listaSecBtns = new System.Collections.Generic.List<Button>(secondary30Buttons ?? Array.Empty<Button>());
+                    var listaSecLbls = new System.Collections.Generic.List<TextMeshProUGUI>(textOnSecondary30PrimaryLabels ?? Array.Empty<TextMeshProUGUI>());
+
+                    RectTransform plantRt = plantilla.GetComponent<RectTransform>();
+                    float altoOpcion = plantRt != null && plantRt.rect.height > 10f ? plantRt.rect.height : 40f;
+
+                    while (listaBtns.Count < themes.Length)
+                    {
+                        int nuevoIdx = listaBtns.Count;
+                        GameObject clonObj = Instantiate(plantilla.gameObject, plantilla.transform.parent);
+                        clonObj.name = $"ThemeOptionButton_{nuevoIdx + 1}";
+                        Button clonBtn = clonObj.GetComponent<Button>();
+                        listaBtns.Add(clonBtn);
+                        if (!listaSecBtns.Contains(clonBtn)) listaSecBtns.Add(clonBtn);
+
+                        // Encontrar indicador (Image hija que no sea el fondo del botón) y texto
+                        Image indClon = null;
+                        Image[] imgs = clonObj.GetComponentsInChildren<Image>(true);
+                        for (int k = 0; k < imgs.Length; k++)
+                        {
+                            if (imgs[k] != null && imgs[k].gameObject != clonObj)
+                            {
+                                indClon = imgs[k];
+                                break;
+                            }
+                        }
+                        listaInds.Add(indClon);
+
+                        TextMeshProUGUI txtClon = clonObj.GetComponentInChildren<TextMeshProUGUI>(true);
+                        if (txtClon != null && !listaSecLbls.Contains(txtClon))
+                        {
+                            listaSecLbls.Add(txtClon);
+                        }
+                    }
+
+                    // Expandir ligeramente el contenedor del dropdown si tiene tamaño fijo y no usa ContentSizeFitter
+                    if (dropdownMenuListRoot != null && dropdownMenuListRoot.GetComponent<ContentSizeFitter>() == null)
+                    {
+                        RectTransform listRt = dropdownMenuListRoot.GetComponent<RectTransform>();
+                        if (listRt != null)
+                        {
+                            int extras = themes.Length - dropdownOptionButtons.Length;
+                            listRt.sizeDelta = new Vector2(listRt.sizeDelta.x, listRt.sizeDelta.y + (extras * (altoOpcion + 6f)));
+                        }
+                    }
+
+                    dropdownOptionButtons = listaBtns.ToArray();
+                    dropdownOptionIndicators = listaInds.ToArray();
+                    secondary30Buttons = listaSecBtns.ToArray();
+                    textOnSecondary30PrimaryLabels = listaSecLbls.ToArray();
+                }
+            }
+
+            // Actualizar etiquetas de texto de cada botón del dropdown
+            for (int i = 0; i < dropdownOptionButtons.Length && i < themes.Length; i++)
+            {
+                if (dropdownOptionButtons[i] == null || themes[i] == null) continue;
+                TextMeshProUGUI lbl = dropdownOptionButtons[i].GetComponentInChildren<TextMeshProUGUI>(true);
+                if (lbl != null)
+                {
+                    lbl.text = themes[i].displayName;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Devuelve automáticamente texto oscuro o blanco hielo con máximo contraste W3C sobre cualquier color de fondo.
+        /// </summary>
+        public static Color ObtenerTextoContrastado(Color fondo)
+        {
+            float lum = (0.2126f * fondo.r) + (0.7152f * fondo.g) + (0.0722f * fondo.b);
+            return lum > 0.48f
+                ? new Color32(14, 18, 28, 255)
+                : new Color32(248, 250, 252, 255);
         }
 
         private void WireDropdownControls()
@@ -328,12 +517,12 @@ namespace GameStudioDeals.UI.MainMenu
             ApplyTextColors(textOnTertiary10PrimaryLabels, theme.textOnTertiary10Primary);
             ApplyTextColors(textOnTertiary10SubtitleLabels, theme.textOnTertiary10Subtitle);
 
-            // Update rich-text "&" accent color in GAME STUDIO & DEALS (sits directly over the dark 60% backdrop)
+            // Update rich-text "&" accent color in GAME STUDIO & DEALS (contrastado sobre el fondo 60%)
             if (gameTitleRichTextLabel != null)
             {
                 string hexAccent = ColorUtility.ToHtmlStringRGB(theme.tertiary10Accent);
                 gameTitleRichTextLabel.text = $"GAME STUDIO <color=#{hexAccent}>&</color> DEALS";
-                gameTitleRichTextLabel.color = new Color32(248, 250, 252, 255);
+                gameTitleRichTextLabel.color = ObtenerTextoContrastado(theme.primary60Background);
             }
 
             // Update dropdown caption & active checkmarks
@@ -467,72 +656,68 @@ namespace GameStudioDeals.UI.MainMenu
         /// </summary>
         public static GameCreationModalPalette BuildCreationModalPalette(MenuColorTheme theme)
         {
-            bool isCream = theme != null &&
+            bool isLightTheme = theme != null &&
                 ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
 
-            Color accent = theme != null ? theme.tertiary10Accent : new Color32(245, 158, 11, 255);
-            Color accentHover = theme != null ? theme.tertiary10Hover : new Color32(251, 191, 36, 255);
-            Color accentPressed = theme != null ? theme.tertiary10Pressed : new Color32(217, 119, 6, 255);
-            Color textOnAccent = theme != null ? theme.textOnTertiary10Primary : new Color32(13, 19, 33, 255);
+            Color accent = theme != null ? theme.tertiary10Accent : new Color32(56, 189, 248, 255);
+            Color accentHover = theme != null ? theme.tertiary10Hover : new Color32(103, 211, 255, 255);
+            Color accentPressed = theme != null ? theme.tertiary10Pressed : new Color32(14, 165, 233, 255);
+            Color textOnAccent = theme != null ? theme.textOnTertiary10Primary : ObtenerTextoContrastado(accent);
 
-            Color panelBase = isCream
-                ? new Color(0.902f, 0.835f, 0.722f, GameCreationModalPalette.StandardModalPanelAlpha)
-                : new Color(0.090f, 0.141f, 0.220f, GameCreationModalPalette.StandardModalPanelAlpha);
+            // Derivar superficies directamente del tema activo (soportando Midgar Tech, Obsidian y Marfil & Cobalto)
+            Color basePanel = theme != null ? theme.secondary30Panel : new Color32(19, 28, 46, 255);
+            Color panelBase = new Color(basePanel.r, basePanel.g, basePanel.b, isLightTheme ? 0.96f : 0.94f);
 
-            Color titleCol = isCream
-                ? new Color32(38, 23, 16, 255)
-                : new Color32(248, 250, 252, 255);
+            Color titleCol = theme != null
+                ? theme.textOnSecondary30Primary
+                : (isLightTheme ? new Color32(24, 24, 27, 255) : new Color32(241, 245, 249, 255));
 
-            Color subtitleCol = isCream
-                ? new Color32(96, 68, 49, 240)
-                : new Color32(163, 184, 208, 240);
+            Color subtitleCol = theme != null
+                ? theme.textOnSecondary30Muted
+                : (isLightTheme ? new Color32(82, 82, 91, 245) : new Color32(148, 163, 184, 245));
 
-            Color dividerCol = isCream
-                ? new Color(0.38f, 0.25f, 0.18f, 0.35f)
-                : new Color(0.35f, 0.50f, 0.68f, 0.38f);
+            Color borderBase = theme != null ? theme.secondary30Border : new Color32(45, 65, 104, 255);
+            Color dividerCol = new Color(borderBase.r, borderBase.g, borderBase.b, isLightTheme ? 0.60f : 0.52f);
 
-            // Unlocked card: one tone lighter than the main modal panel (subtle tonal alternation, no loud border)
-            Color unlockedBg = isCream
-                ? new Color32(243, 230, 211, 255)
-                : new Color32(34, 53, 82, 255);
+            Color unlockedBg = theme != null ? theme.secondary30Surface : new Color32(27, 39, 63, 255);
+            Color unlockedHover = theme != null ? theme.secondary30Hover : new Color32(36, 52, 84, 255);
+            Color unlockedPressed = theme != null ? theme.secondary30Pressed : new Color32(12, 18, 31, 255);
 
-            Color unlockedHover = isCream
-                ? new Color32(249, 238, 222, 255)
-                : new Color32(46, 71, 107, 255);
+            Color unlockedBadgeBg = isLightTheme
+                ? new Color(0.10f, 0.12f, 0.18f, 0.08f)
+                : new Color(0.03f, 0.05f, 0.10f, 0.55f);
 
-            Color unlockedPressed = isCream
-                ? new Color32(224, 206, 184, 255)
-                : new Color32(22, 34, 54, 255);
+            Color selectedBg = isLightTheme
+                ? Color.Lerp(unlockedBg, accent, 0.10f)
+                : Color.Lerp(unlockedBg, accent, 0.16f);
+            selectedBg.a = 1f;
 
-            Color unlockedBadgeBg = isCream
-                ? new Color(0.20f, 0.12f, 0.08f, 0.14f)
-                : new Color(0.05f, 0.08f, 0.14f, 0.52f);
-
-            // Selected card: slightly brighter fill + full accent border/strip + bright accent badge
-            Color selectedBg = isCream
-                ? new Color32(252, 244, 233, 255)
-                : new Color32(43, 68, 102, 255);
-
-            // Locked card: attenuated (~65% visual opacity) with discreet badge
-            Color lockedBg = isCream
-                ? new Color(0.81f, 0.73f, 0.63f, 0.62f)
-                : new Color(0.07f, 0.11f, 0.18f, 0.62f);
+            Color lockedBase = theme != null ? theme.primary60Band : new Color32(14, 21, 37, 255);
+            Color lockedBg = isLightTheme
+                ? new Color(lockedBase.r, lockedBase.g, lockedBase.b, 0.82f)
+                : new Color(lockedBase.r, lockedBase.g, lockedBase.b, 0.78f);
 
             Color lockedTitle = new Color(titleCol.r, titleCol.g, titleCol.b, 0.58f);
-            Color lockedDesc = new Color(subtitleCol.r, subtitleCol.g, subtitleCol.b, 0.52f);
-            Color lockedBadgeBg = isCream
-                ? new Color(0.18f, 0.11f, 0.07f, 0.16f)
-                : new Color(0.03f, 0.05f, 0.09f, 0.42f);
-            Color lockedBadgeText = isCream
-                ? new Color(0.45f, 0.30f, 0.20f, 0.78f)
-                : new Color(0.64f, 0.73f, 0.84f, 0.72f);
+            Color lockedDesc = new Color(subtitleCol.r, subtitleCol.g, subtitleCol.b, 0.62f);
+            Color lockedBadgeBg = isLightTheme
+                ? new Color(0.12f, 0.12f, 0.16f, 0.12f)
+                : new Color(0.03f, 0.05f, 0.09f, 0.50f);
+            Color lockedBadgeText = isLightTheme
+                ? new Color(0.32f, 0.34f, 0.40f, 0.85f)
+                : new Color(0.64f, 0.73f, 0.84f, 0.78f);
+
+            // Oro de economía/premios (contraste perfecto en modo oscuro y tono dorado-ámbar profundo en modo claro)
+            Color moneyGold = isLightTheme
+                ? new Color32(180, 108, 12, 255)
+                : new Color32(245, 178, 32, 255);
 
             return new GameCreationModalPalette
             {
-                isCoffeeCreamTheme = isCream,
-                backdropVeilColor = isCream
-                    ? new Color(0.05f, 0.03f, 0.02f, GameCreationModalPalette.StandardVeilAlpha)
-                    : new Color(0.02f, 0.04f, 0.08f, GameCreationModalPalette.StandardVeilAlpha),
+                isCoffeeCreamTheme = isLightTheme,
+                moneyGoldAccentColor = moneyGold,
+                backdropVeilColor = isLightTheme
+                    ? new Color(0.08f, 0.09f, 0.12f, 0.52f)
+                    : new Color(0.02f, 0.03f, 0.06f, GameCreationModalPalette.StandardVeilAlpha),
                 modalPanelBackground = panelBase,
                 topAccentStripColor = accent,
                 headerDividerColor = dividerCol,
@@ -546,7 +731,7 @@ namespace GameStudioDeals.UI.MainMenu
                 cardUnlockedTitleText = titleCol,
                 cardUnlockedDescText = subtitleCol,
                 cardUnlockedBadgeBg = unlockedBadgeBg,
-                cardUnlockedBadgeText = isCream ? new Color32(115, 68, 38, 255) : new Color32(196, 214, 235, 255),
+                cardUnlockedBadgeText = isLightTheme ? new Color32(30, 58, 138, 255) : new Color32(203, 219, 238, 255),
 
                 cardSelectedBg = selectedBg,
                 cardSelectedBorder = accent,

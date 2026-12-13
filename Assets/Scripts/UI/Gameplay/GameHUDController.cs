@@ -426,28 +426,14 @@ namespace GameStudioDeals.UI.Gameplay
                 return;
             }
 
-            bool isCoffeeCreamTheme =
-                ((0.2126f * theme.secondary30Panel.r) + (0.7152f * theme.secondary30Panel.g) + (0.0722f * theme.secondary30Panel.b)) > 0.5f;
+            GameCreationModalPalette palette = MenuThemeController.BuildCreationModalPalette(theme);
+            bool isLightTheme = palette.isCoffeeCreamTheme;
 
-            Color evenBlockColor = isCoffeeCreamTheme
-                ? new Color(0.137f, 0.082f, 0.055f, 0.88f)
-                : new Color(0.067f, 0.106f, 0.180f, 0.88f);
-
-            Color oddBlockColor = isCoffeeCreamTheme
-                ? new Color(0.243f, 0.157f, 0.110f, 0.88f)
-                : new Color(0.122f, 0.200f, 0.314f, 0.88f);
-
-            Color topHeaderColor = isCoffeeCreamTheme
-                ? new Color32(214, 194, 170, 240)
-                : new Color32(163, 188, 214, 240);
-
-            Color topValueColor = isCoffeeCreamTheme
-                ? new Color32(252, 245, 236, 255)
-                : new Color32(248, 250, 252, 255);
-
-            Color moneyAccentColor = isCoffeeCreamTheme
-                ? new Color32(242, 148, 84, 255)
-                : theme.tertiary10Accent;
+            Color evenBlockColor = new Color(theme.primary60Band.r, theme.primary60Band.g, theme.primary60Band.b, 0.94f);
+            Color oddBlockColor = new Color(theme.secondary30Panel.r, theme.secondary30Panel.g, theme.secondary30Panel.b, 0.94f);
+            Color topHeaderColor = theme.textOnSecondary30Muted;
+            Color topValueColor = theme.textOnSecondary30Primary;
+            Color moneyAccentColor = palette.moneyGoldAccentColor;
 
             if (topBarEvenBlockImages != null)
             {
@@ -513,27 +499,21 @@ namespace GameStudioDeals.UI.Gameplay
                 projectProgressFillImage.color = theme.tertiary10Accent;
             }
 
-            Color secondaryCircleFill = isCoffeeCreamTheme
-                ? new Color(0.235f, 0.153f, 0.106f, 0.95f)
-                : new Color(0.145f, 0.227f, 0.345f, 0.95f);
+            Color secondaryCircleFill = new Color(theme.secondary30Surface.r, theme.secondary30Surface.g, theme.secondary30Surface.b, 0.96f);
 
-            _normalSecondaryRingColor = isCoffeeCreamTheme
-                ? new Color(0.86f, 0.75f, 0.62f, 0.44f)
-                : new Color(0.56f, 0.71f, 0.88f, 0.44f);
-
-            _normalPrimaryRingColor = new Color(1f, 1f, 1f, 0.42f);
+            _normalSecondaryRingColor = new Color(theme.secondary30Border.r, theme.secondary30Border.g, theme.secondary30Border.b, isLightTheme ? 0.85f : 0.60f);
+            _normalPrimaryRingColor = new Color(theme.textOnTertiary10Primary.r, theme.textOnTertiary10Primary.g, theme.textOnTertiary10Primary.b, 0.36f);
             _hoverRingAccentColor = theme.tertiary10Accent;
-            _hoverPrimaryRingAccentColor = new Color32(254, 243, 199, 255);
+            _hoverPrimaryRingAccentColor = theme.tertiary10Hover;
 
-            Color tooltipBgColor = isCoffeeCreamTheme
-                ? new Color(0.14f, 0.09f, 0.06f, 0.92f)
-                : new Color(0.06f, 0.09f, 0.16f, 0.92f);
-
-            Color whiteIconCol = new Color32(248, 250, 252, 255);
+            Color tooltipBgColor = new Color(theme.primary60Background.r, theme.primary60Background.g, theme.primary60Background.b, 0.95f);
+            Color tooltipTextCol = MenuThemeController.ObtenerTextoContrastado(tooltipBgColor);
+            Color secondaryIconCol = MenuThemeController.ObtenerTextoContrastado(secondaryCircleFill);
+            Color primaryIconCol = theme.textOnTertiary10Primary;
 
             if (newGameButtonIcon != null)
             {
-                newGameButtonIcon.color = whiteIconCol;
+                newGameButtonIcon.color = primaryIconCol;
             }
 
             if (secondaryActionButtonIcons != null)
@@ -542,7 +522,7 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     if (secondaryActionButtonIcons[i] != null)
                     {
-                        secondaryActionButtonIcons[i].color = whiteIconCol;
+                        secondaryActionButtonIcons[i].color = secondaryIconCol;
                     }
                 }
             }
@@ -554,6 +534,7 @@ namespace GameStudioDeals.UI.Gameplay
                     CircularHudButtonBinding item = circularHudButtons[i];
                     if (item == null) continue;
 
+                    Color iconCol = item.isHeroPrimary ? primaryIconCol : secondaryIconCol;
                     if (item.circleFillImage != null)
                     {
                         item.circleFillImage.color = item.isHeroPrimary
@@ -563,12 +544,12 @@ namespace GameStudioDeals.UI.Gameplay
 
                     if (item.iconImage != null)
                     {
-                        item.iconImage.color = whiteIconCol;
+                        item.iconImage.color = iconCol;
                     }
 
                     if (item.symbolText != null)
                     {
-                        item.symbolText.color = whiteIconCol;
+                        item.symbolText.color = iconCol;
                     }
 
                     if (item.circleRingImage != null)
@@ -585,7 +566,7 @@ namespace GameStudioDeals.UI.Gameplay
 
                     if (item.tooltipText != null)
                     {
-                        item.tooltipText.color = whiteIconCol;
+                        item.tooltipText.color = tooltipTextCol;
                     }
                 }
             }

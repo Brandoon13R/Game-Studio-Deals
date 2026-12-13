@@ -103,7 +103,7 @@ namespace GameStudioDeals.UI.MainMenu
         private RectTransform _narrativeBoxRect;
         private TMP_InputField _hiddenInlineInput;
         private UnityEngine.UI.Image _inlineSlotHighlightBg;
-        private UnityEngine.UI.Outline _inlineSlotHighlightOutline;
+        private UnityEngine.UI.Image _inlineSlotUnderline;
         private RectTransform _inlineSlotHighlightRect;
         private TextMeshProUGUI _inlineHintText;
         private CanvasGroup _inlineHintCg;
@@ -208,7 +208,14 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void Update()
         {
-            if (!IsWaitingForInlineInput()) return;
+            if (!IsWaitingForInlineInput())
+            {
+                if (_inlineSlotHighlightBg != null && _inlineSlotHighlightBg.gameObject.activeSelf)
+                {
+                    _inlineSlotHighlightBg.gameObject.SetActive(false);
+                }
+                return;
+            }
 
             // Parpadeo suave del cursor mientras el usuario escribe inline
             if (_isEditingInline)
@@ -299,6 +306,7 @@ namespace GameStudioDeals.UI.MainMenu
 
         private bool IsWaitingForInlineInput()
         {
+            if (_inputSubmittedFlag) return false;
             return _currentPhase == IntroPhase.Part2_WaitingForOwnerInput ||
                    _currentPhase == IntroPhase.Part2_WaitingForCompanyInput;
         }
@@ -547,7 +555,9 @@ namespace GameStudioDeals.UI.MainMenu
             {
                 TMP_CharacterInfo ch = ti.characterInfo[c];
                 if (firstLine < 0) firstLine = ch.lineNumber;
-                // Si el nombre largo envuelve a una segunda línea, abarcar todo el bloque suavemente
+                // Limitar el resaltado a la línea principal del slot para evitar rectángulos gigantes al hacer salto de línea
+                if (ch.lineNumber != firstLine) continue;
+
                 float x0 = Mathf.Min(ch.bottomLeft.x, ch.topLeft.x);
                 float x1 = Mathf.Max(ch.bottomRight.x, ch.topRight.x);
                 float y0 = Mathf.Min(ch.descender, ch.bottomLeft.y);
@@ -595,29 +605,26 @@ namespace GameStudioDeals.UI.MainMenu
 
         private void UpdateInlineHighlightVisuals()
         {
-            if (_inlineSlotHighlightBg == null || _inlineSlotHighlightOutline == null) return;
+            if (_inlineSlotHighlightBg == null) return;
 
             Color accent = GetActiveAccentColor();
             bool pulse = _inlineNudgeTimer > 0f;
-            float pulseBoost = pulse ? (0.14f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f))) : 0f;
+            float pulseBoost = pulse ? (0.12f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f))) : 0f;
 
             if (_isEditingInline)
             {
-                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.22f + pulseBoost);
-                _inlineSlotHighlightOutline.effectColor = new Color(accent.r, accent.g, accent.b, 0.95f);
-                _inlineSlotHighlightOutline.effectDistance = new Vector2(2f, -2f);
+                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.20f + pulseBoost);
+                if (_inlineSlotUnderline != null) _inlineSlotUnderline.color = new Color(accent.r, accent.g, accent.b, 0.95f);
             }
             else if (_isHoveringInlineSlot)
             {
-                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.18f + pulseBoost);
-                _inlineSlotHighlightOutline.effectColor = new Color(accent.r, accent.g, accent.b, 0.85f);
-                _inlineSlotHighlightOutline.effectDistance = new Vector2(1.8f, -1.8f);
+                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.15f + pulseBoost);
+                if (_inlineSlotUnderline != null) _inlineSlotUnderline.color = new Color(accent.r, accent.g, accent.b, 0.80f);
             }
             else
             {
-                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.10f + pulseBoost);
-                _inlineSlotHighlightOutline.effectColor = new Color(accent.r, accent.g, accent.b, 0.55f + pulseBoost);
-                _inlineSlotHighlightOutline.effectDistance = new Vector2(1.4f, -1.4f);
+                _inlineSlotHighlightBg.color = new Color(accent.r, accent.g, accent.b, 0.08f + pulseBoost);
+                if (_inlineSlotUnderline != null) _inlineSlotUnderline.color = new Color(accent.r, accent.g, accent.b, 0.52f + pulseBoost);
             }
         }
 
@@ -813,6 +820,7 @@ namespace GameStudioDeals.UI.MainMenu
                 yield return null;
             }
 
+            DeactivateInlineEditing();
             SetInlineHint("");
 
             // =================================================================
@@ -844,6 +852,7 @@ namespace GameStudioDeals.UI.MainMenu
                 yield return null;
             }
 
+            DeactivateInlineEditing();
             SetInlineHint("");
 
             // Mostrar la oración completa de Parte 2 ya personalizada
@@ -983,8 +992,8 @@ namespace GameStudioDeals.UI.MainMenu
                 Transform textParent = narrativeBodyText.transform.parent;
                 if (textParent != null)
                 {
-                    // Píldora de resaltado detrás del texto interactivo (PROPIETARIO / EMPRESA)
-                    GameObject hlObj = new GameObject("InlineSlotHighlight", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Outline));
+                    // Píldora sutil de resaltado + subrayado inferior detrás del texto interactivo (SIN Outline sobre alpha)
+                    GameObject hlObj = new GameObject("InlineSlotHighlight", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                     hlObj.transform.SetParent(textParent, false);
                     hlObj.transform.SetSiblingIndex(narrativeBodyText.transform.GetSiblingIndex());
                     _inlineSlotHighlightRect = hlObj.GetComponent<RectTransform>();
@@ -993,8 +1002,17 @@ namespace GameStudioDeals.UI.MainMenu
                     _inlineSlotHighlightRect.pivot = new Vector2(0.5f, 0.5f);
                     _inlineSlotHighlightBg = hlObj.GetComponent<UnityEngine.UI.Image>();
                     _inlineSlotHighlightBg.raycastTarget = false;
-                    _inlineSlotHighlightOutline = hlObj.GetComponent<UnityEngine.UI.Outline>();
-                    _inlineSlotHighlightOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+                    GameObject ulObj = new GameObject("Underline", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    ulObj.transform.SetParent(hlObj.transform, false);
+                    RectTransform ulRt = ulObj.GetComponent<RectTransform>();
+                    ulRt.anchorMin = new Vector2(0f, 0f);
+                    ulRt.anchorMax = new Vector2(1f, 0f);
+                    ulRt.pivot = new Vector2(0.5f, 0f);
+                    ulRt.sizeDelta = new Vector2(0f, 2.5f);
+                    ulRt.anchoredPosition = Vector2.zero;
+                    _inlineSlotUnderline = ulObj.GetComponent<UnityEngine.UI.Image>();
+                    _inlineSlotUnderline.raycastTarget = false;
                     hlObj.SetActive(false);
 
                     // Micro-hint discreto en la base del cuadro narrativo
@@ -1385,29 +1403,25 @@ namespace GameStudioDeals.UI.MainMenu
 
         private string GetActiveAccentHex()
         {
-            if (menuThemeController != null && menuThemeController.ActiveThemeIndex == 1)
-            {
-                return "C85A32"; // Terracotta Copper en Tema 2 (Café & Crema)
-            }
-            return "F59E0B"; // Executive Amber Gold en Tema 1 (Azul Noche & Ámbar)
+            return ColorUtility.ToHtmlStringRGB(GetActiveAccentColor());
         }
 
         private string GetActiveHighlightAccentHex()
         {
-            if (menuThemeController != null && menuThemeController.ActiveThemeIndex == 1)
+            if (menuThemeController != null && menuThemeController.ActiveTheme != null)
             {
-                return "E06D43";
+                return ColorUtility.ToHtmlStringRGB(menuThemeController.ActiveTheme.tertiary10Hover);
             }
-            return "FCD34D";
+            return "67D3FF";
         }
 
         private Color GetActiveAccentColor()
         {
-            if (menuThemeController != null && menuThemeController.ActiveThemeIndex == 1)
+            if (menuThemeController != null && menuThemeController.ActiveTheme != null)
             {
-                return new Color32(0xC8, 0x5A, 0x32, 255);
+                return menuThemeController.ActiveTheme.tertiary10Accent;
             }
-            return new Color32(0xF5, 0x9E, 0x0B, 255);
+            return new Color32(56, 189, 248, 255);
         }
 
         private Camera GetCanvasEventCamera()

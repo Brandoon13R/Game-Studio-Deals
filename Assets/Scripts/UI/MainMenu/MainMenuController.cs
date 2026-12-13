@@ -117,10 +117,46 @@ namespace GameStudioDeals.UI.MainMenu
 
             WireButtons();
             InitializeLeftMenuOptions();
+            ActualizarEncabezadoMenuPrincipal();
 
             if (saveSlotChecker != null)
             {
                 saveSlotChecker.SetSlotSelectedCallback(OnSaveSlotSelected);
+            }
+        }
+
+        private void ActualizarEncabezadoMenuPrincipal()
+        {
+            TextMeshProUGUI[] textos = FindObjectsByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            for (int i = 0; i < textos.Length; i++)
+            {
+                TextMeshProUGUI tmp = textos[i];
+                if (tmp == null) continue;
+
+                string contenido = tmp.text ?? string.Empty;
+
+                // 1. Ocultar la pastilla superior derecha "ERA 2000 - 2026"
+                if (string.Equals(tmp.gameObject.name, "EraPillText", System.StringComparison.OrdinalIgnoreCase) ||
+                    contenido.IndexOf("ERA 2000 - 2026", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (tmp.transform.parent != null &&
+                        tmp.transform.parent.name.IndexOf("Era", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        tmp.transform.parent.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        tmp.gameObject.SetActive(false);
+                    }
+                    continue;
+                }
+
+                // 2. Simplificar el título superior izquierdo a "SIMULADOR DE ESTUDIO INDEPENDIENTE"
+                if (contenido.IndexOf("ESTUDIO INDEPENDIENTE", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    contenido.IndexOf("SIMULADOR DE DESARROLLO", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    tmp.text = "SIMULADOR DE ESTUDIO INDEPENDIENTE";
+                }
             }
         }
 
