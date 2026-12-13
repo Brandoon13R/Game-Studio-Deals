@@ -7,13 +7,12 @@ using UnityEngine.UI;
 namespace GameStudioDeals.UI.Gameplay
 {
     /// <summary>
-    /// Panel flotante compacto en la esquina superior derecha (justo debajo de la barra de calendario/fechas).
-    /// - Solo visible cuando existe al menos 1 juego en su ciclo activo de ventas de 6 meses.
-    /// - Si hay varios juegos activos, permite alternar entre ellos con flechas compactas (< >).
-    /// - Muestra gráfica en vivo (barras + curva conectada) de M1 a M6 partiendo de 100,
-    ///   con línea de referencia 100 y escalado dinámico si un impulso supera 100.
-    /// - Muestra resumen compacto debajo: copias del último mes, acumuladas e ingresos netos (−30% comisión).
-    /// - Respeta ambos temas 60-30-10 de MenuThemeController.cs.
+    /// Panel flotante dinámico en la esquina superior derecha (debajo del calendario).
+    /// - Muestra juegos en Estreno (M1–M6) y en Cola Larga (M7+ hasta el retiro de sus consolas).
+    /// - Ventana deslizante de 6 meses con animación fluida en tiempo real: cada mes nace en 0
+    ///   y crece progresivamente día a día hasta su objetivo mensual (o se dispara con Parches/Ofertas).
+    /// - Incluye botones interactivos de PARCHE post-lanzamiento y OFERTA -35% temporal.
+    /// - Respeta los 3 temas profesionales de MenuThemeController.cs.
     /// </summary>
     public class InterfazGraficaVentas : MonoBehaviour
     {
@@ -43,14 +42,13 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private Canvas canvasDestino;
 
-        private const float AnchoPanel = 356f;
-        private const float AnchoAreaPlot = 286f;
+        private const float AnchoPanel = 362f;
+        private const float AnchoAreaPlot = 290f;
         private const float AltoAreaPlot = 104f;
         private const int TotalMeses = VentasMensualesJuego.DuracionCicloMeses;
 
         private GameObject _panelRoot;
         private Image _fondoTarjeta;
-        private Outline _bordeTarjeta;
         private Image _franjaSuperior;
 
         private TextMeshProUGUI _nombreJuegoText;
@@ -83,11 +81,32 @@ namespace GameStudioDeals.UI.Gameplay
         private CeldaResumenUI _celdaUltimoMes;
         private CeldaResumenUI _celdaAcumuladas;
         private CeldaResumenUI _celdaIngresoNeto;
+
+        // Controles interactivos de Parche y Oferta
+        private Button _btnParche;
+        private Image _bgBtnParche;
+        private TextMeshProUGUI _txtBtnParche;
+        private Button _btnOferta;
+        private Image _bgBtnOferta;
+        private TextMeshProUGUI _txtBtnOferta;
+
         private TextMeshProUGUI _notaComisionText;
 
         private TMP_FontAsset _fuenteUI;
         private bool _uiConstruida;
         private int _indiceCicloVisible = 0;
+
+        // Estado de animación en vivo
+        private string _ultimoIdJuegoAnimado = "";
+        private int _ultimoInicioVentanaAnimado = -1;
+        private int _puntosVisiblesActuales = 0;
+        private readonly float[] _valoresVisuales = new float[TotalMeses];
+        private readonly float[] _valoresObjetivo = new float[TotalMeses];
+        private float _maxEscalaVisual = 112f;
+        private float _maxEscalaObjetivo = 112f;
+        private string _mensajeFeedbackTemporal = "";
+        private float _tiempoFeedbackRestante = 0f;
+        private float _pulsoAnimacion = 0f;
 
         private static Sprite _spritePuntoCache;
 
@@ -128,6 +147,40 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DesuscribirEventosVentas();
+        }
+
+        private void Update()
+        {
+            if (!_uiConstruida || _panelRoot == null || !_panelRoot.activeSelf) return;
+
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.05f);
+            _pulsoAnimacion += dt * 4.5f;
+
+            // Temporizador de feedback corto tras aplicar Parche u Oferta
+            if (_tiempoFeedbackRestante > 0f)
+            {
+                _tiempoFeedbackRestante -= dt;
+                if (_tiempoFeedbackRestante <= 0f)
+                {
+                    _mensajeFeedbackTemporal = "";
+                    RefrescarTextoPie();
+                }
+            }
+
+            // Interpolar suavemente escala Y y alturas de cada barra para movimiento vivo y orgánico
+            float factorLerp = 1f - Mathf.Exp(-9.5f * dt);
+            _maxEscalaVisual = Mathf.Lerp(_maxEscalaVisual, _maxEscalaObjetivo, factorLerp);
+
+            for (int i = 0; i < TotalMeses; i++)
+            {
+                _valoresVisuales[i] = Mathf.Lerp(_valoresVisuales[i], _valoresObjetivo[i], factorLerp);
+                if (Mathf.Abs(_valoresVisuales[i] - _valoresObjetivo[i]) < 0.05f)
+                {
+                    _valoresVisuales[i] = _valoresObjetivo[i];
+                }
+            }
+
+            RenderizarGeometriaAnimada();
         }
 
         private void ResolverReferencias()
@@ -177,11 +230,13 @@ namespace GameStudioDeals.UI.Gameplay
             if (ventasManager == null) return;
             ventasManager.OnCicloVentasIniciado -= HandleCicloIniciado;
             ventasManager.OnMesLiquidado -= HandleMesLiquidado;
+            ventasManager.OnProgresoDiarioActualizado -= HandleProgresoDiario;
             ventasManager.OnCicloVentasFinalizado -= HandleCicloFinalizado;
             ventasManager.OnListaCiclosActualizada -= HandleListaActualizada;
 
             ventasManager.OnCicloVentasIniciado += HandleCicloIniciado;
             ventasManager.OnMesLiquidado += HandleMesLiquidado;
+            ventasManager.OnProgresoDiarioActualizado += HandleProgresoDiario;
             ventasManager.OnCicloVentasFinalizado += HandleCicloFinalizado;
             ventasManager.OnListaCiclosActualizada += HandleListaActualizada;
         }
@@ -191,6 +246,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (ventasManager == null) return;
             ventasManager.OnCicloVentasIniciado -= HandleCicloIniciado;
             ventasManager.OnMesLiquidado -= HandleMesLiquidado;
+            ventasManager.OnProgresoDiarioActualizado -= HandleProgresoDiario;
             ventasManager.OnCicloVentasFinalizado -= HandleCicloFinalizado;
             ventasManager.OnListaCiclosActualizada -= HandleListaActualizada;
         }
@@ -204,15 +260,24 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (ventasManager != null && ventasManager.CiclosActivos != null && ventasManager.CiclosActivos.Count > 0)
             {
-                // Mostrar el juego recién lanzado automáticamente
                 _indiceCicloVisible = ventasManager.CiclosActivos.Count - 1;
             }
+            ReiniciarValoresAnimadosACero();
             ActualizarVisibilidadYDatos();
         }
 
         private void HandleMesLiquidado(CicloVentasActivo ciclo, int mes, long copias, long neto) => ActualizarVisibilidadYDatos();
+        private void HandleProgresoDiario(CicloVentasActivo ciclo) => ActualizarVisibilidadYDatos(esTickDiario: true);
         private void HandleCicloFinalizado(CicloVentasActivo ciclo) => ActualizarVisibilidadYDatos();
         private void HandleListaActualizada() => ActualizarVisibilidadYDatos();
+
+        private void ReiniciarValoresAnimadosACero()
+        {
+            for (int i = 0; i < TotalMeses; i++)
+            {
+                _valoresVisuales[i] = 0f;
+            }
+        }
 
         private void CambiarJuegoVisible(int delta)
         {
@@ -223,7 +288,45 @@ namespace GameStudioDeals.UI.Gameplay
 
             int total = ventasManager.CiclosActivos.Count;
             _indiceCicloVisible = (_indiceCicloVisible + delta + total) % total;
+            _mensajeFeedbackTemporal = "";
+            _tiempoFeedbackRestante = 0f;
+            ReiniciarValoresAnimadosACero();
             ActualizarVisibilidadYDatos();
+        }
+
+        private void OnClickParche()
+        {
+            CicloVentasActivo ciclo = ObtenerCicloVisibleActual();
+            if (ciclo == null || ventasManager == null) return;
+
+            ventasManager.AplicarParchePostLanzamiento(ciclo.idJuego, out string msg);
+            MostrarFeedbackTemporal(msg);
+            ActualizarVisibilidadYDatos();
+        }
+
+        private void OnClickOferta()
+        {
+            CicloVentasActivo ciclo = ObtenerCicloVisibleActual();
+            if (ciclo == null || ventasManager == null) return;
+
+            ventasManager.ActivarOfertaTemporal(ciclo.idJuego, VentasMensualesJuego.PorcentajeDescuentoOfertaEstandar, out string msg);
+            MostrarFeedbackTemporal(msg);
+            ActualizarVisibilidadYDatos();
+        }
+
+        private void MostrarFeedbackTemporal(string msg)
+        {
+            if (string.IsNullOrWhiteSpace(msg)) return;
+            _mensajeFeedbackTemporal = msg;
+            _tiempoFeedbackRestante = 4.2f;
+            RefrescarTextoPie();
+        }
+
+        private CicloVentasActivo ObtenerCicloVisibleActual()
+        {
+            if (ventasManager == null || ventasManager.CiclosActivos == null || ventasManager.CiclosActivos.Count == 0) return null;
+            _indiceCicloVisible = Mathf.Clamp(_indiceCicloVisible, 0, ventasManager.CiclosActivos.Count - 1);
+            return ventasManager.CiclosActivos[_indiceCicloVisible];
         }
 
         public void OcultarPanel()
@@ -244,10 +347,9 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
             if (canvasDestino == null) return;
 
-            _panelRoot = new GameObject("PanelGraficaVentasHUD_Card", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panelRoot = new GameObject("PanelGraficaVentasHUD_Card", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             _panelRoot.transform.SetParent(canvasDestino.transform, false);
 
-            // Esquina superior derecha, justo debajo de la barra de calendario/fechas (simétrico a PanelDesarrolloHUD)
             RectTransform rt = _panelRoot.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(1f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
@@ -256,8 +358,6 @@ namespace GameStudioDeals.UI.Gameplay
             rt.sizeDelta = new Vector2(AnchoPanel, 0f);
 
             _fondoTarjeta = _panelRoot.GetComponent<Image>();
-            _bordeTarjeta = _panelRoot.GetComponent<Outline>();
-            _bordeTarjeta.effectDistance = new Vector2(1.5f, -1.5f);
 
             ContentSizeFitter csf = _panelRoot.GetComponent<ContentSizeFitter>();
             csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -282,13 +382,13 @@ namespace GameStudioDeals.UI.Gameplay
             cuerpo.transform.SetParent(_panelRoot.transform, false);
             VerticalLayoutGroup cuerpoVlg = cuerpo.GetComponent<VerticalLayoutGroup>();
             cuerpoVlg.padding = new RectOffset(14, 14, 2, 0);
-            cuerpoVlg.spacing = 8f;
+            cuerpoVlg.spacing = 7f;
             cuerpoVlg.childControlWidth = true;
             cuerpoVlg.childControlHeight = true;
             cuerpoVlg.childForceExpandWidth = true;
             cuerpoVlg.childForceExpandHeight = false;
 
-            // Fila 1: Cabecera (Nombre del juego + Badge Mes X/6 + flechas opcionales)
+            // Fila 1: Cabecera (Nombre del juego + Badge Mes / Estado + flechas)
             GameObject filaCabecera = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             filaCabecera.transform.SetParent(cuerpo.transform, false);
             filaCabecera.GetComponent<LayoutElement>().preferredHeight = 26f;
@@ -300,28 +400,31 @@ namespace GameStudioDeals.UI.Gameplay
             hCab.childForceExpandWidth = false;
             hCab.childForceExpandHeight = false;
 
-            _nombreJuegoText = CrearTexto(filaCabecera.transform, "NombreJuego", "Juego", 14.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            _nombreJuegoText = CrearTexto(filaCabecera.transform, "NombreJuego", "Juego", 14f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             _nombreJuegoText.overflowMode = TextOverflowModes.Ellipsis;
             _nombreJuegoText.textWrappingMode = TextWrappingModes.NoWrap;
             LayoutElement leNom = _nombreJuegoText.gameObject.AddComponent<LayoutElement>();
             leNom.flexibleWidth = 1f;
-            leNom.minWidth = 80f;
+            leNom.minWidth = 72f;
             leNom.preferredHeight = 24f;
 
-            // Badge Mes X / 6
+            // Badge Mes X • Estreno / Cola Larga
             GameObject badgeObj = new GameObject("BadgeMes", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             badgeObj.transform.SetParent(filaCabecera.transform, false);
             _fondoBadgeMes = badgeObj.GetComponent<Image>();
             LayoutElement leBadge = badgeObj.GetComponent<LayoutElement>();
-            leBadge.preferredWidth = 72f;
+            leBadge.preferredWidth = 104f;
             leBadge.preferredHeight = 22f;
             HorizontalLayoutGroup hBadge = badgeObj.GetComponent<HorizontalLayoutGroup>();
             hBadge.padding = new RectOffset(6, 6, 2, 2);
             hBadge.childControlWidth = true;
             hBadge.childControlHeight = true;
-            _badgeMesText = CrearTexto(badgeObj.transform, "TextoMes", "Mes 1 / 6", 10.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _badgeMesText = CrearTexto(badgeObj.transform, "TextoMes", "Mes 1 • Estreno", 9.8f, FontStyles.Bold, TextAlignmentOptions.Center);
+            _badgeMesText.enableAutoSizing = true;
+            _badgeMesText.fontSizeMin = 8f;
+            _badgeMesText.fontSizeMax = 10f;
 
-            // Navegación compacta (< 1/2 >) cuando hay múltiples juegos activos
+            // Navegación compacta (< 1/2 >)
             _contenedorNavegacion = new GameObject("NavegacionMultiJuego", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             _contenedorNavegacion.transform.SetParent(filaCabecera.transform, false);
             _contenedorNavegacion.GetComponent<LayoutElement>().preferredHeight = 22f;
@@ -337,13 +440,12 @@ namespace GameStudioDeals.UI.Gameplay
             CrearBotonFlecha(_contenedorNavegacion.transform, "BtnNext", ">", () => CambiarJuegoVisible(1), out _btnSiguiente, out _bgBtnSiguiente, out _txtBtnSiguiente);
             _contenedorNavegacion.SetActive(false);
 
-            // Fila 2: Caja de la Gráfica en Vivo (M1..M6)
+            // Fila 2: Caja de la Gráfica Viva (ventana deslizante de 6 meses)
             GameObject cajaGrafica = new GameObject("CajaGraficaVentas", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             cajaGrafica.transform.SetParent(cuerpo.transform, false);
             _fondoGrafica = cajaGrafica.GetComponent<Image>();
             cajaGrafica.GetComponent<LayoutElement>().preferredHeight = 136f;
 
-            // Etiquetas del Eje Y (izquierda)
             _ejeYMaxText = CrearTextoPosicionFija(cajaGrafica.transform, "EjeYMax", "", 8.5f, FontStyles.Bold, TextAlignmentOptions.MidlineRight,
                 new Vector2(4f, AltoAreaPlot + 14f), new Vector2(30f, 14f));
             _ejeY100Text = CrearTextoPosicionFija(cajaGrafica.transform, "EjeY100", "100", 8.5f, FontStyles.Bold, TextAlignmentOptions.MidlineRight,
@@ -351,7 +453,6 @@ namespace GameStudioDeals.UI.Gameplay
             _ejeY0Text = CrearTextoPosicionFija(cajaGrafica.transform, "EjeY0", "0", 8.5f, FontStyles.Normal, TextAlignmentOptions.MidlineRight,
                 new Vector2(4f, 18f), new Vector2(30f, 14f));
 
-            // Área de trazado (Plot) con dimensiones exactas
             GameObject plotObj = new GameObject("AreaPlot", typeof(RectTransform));
             plotObj.transform.SetParent(cajaGrafica.transform, false);
             _areaPlotRect = plotObj.GetComponent<RectTransform>();
@@ -361,19 +462,16 @@ namespace GameStudioDeals.UI.Gameplay
             _areaPlotRect.anchoredPosition = new Vector2(38f, 22f);
             _areaPlotRect.sizeDelta = new Vector2(AnchoAreaPlot, AltoAreaPlot);
 
-            // Líneas horizontales de guía (0, 50 y 100 base)
             _lineaRef0Img = CrearLineaGuia(_areaPlotRect, "Linea0", 0f, 1.2f, out _);
             _lineaRef50Img = CrearLineaGuia(_areaPlotRect, "Linea50", AltoAreaPlot * 0.5f, 1f, out _);
             _lineaRef100Img = CrearLineaGuia(_areaPlotRect, "Linea100", AltoAreaPlot * 0.90f, 1.2f, out _lineaRef100Rect);
 
-            // 6 columnas (pista + barra + etiqueta M1..M6)
             float anchoCol = AnchoAreaPlot / TotalMeses;
             float anchoBarra = 22f;
             for (int i = 0; i < TotalMeses; i++)
             {
                 float centroX = (i + 0.5f) * anchoCol;
 
-                // Pista de fondo (placeholder para meses futuros)
                 GameObject pistaObj = new GameObject($"Pista_M{i + 1}", typeof(RectTransform), typeof(Image));
                 pistaObj.transform.SetParent(_areaPlotRect, false);
                 RectTransform pRt = pistaObj.GetComponent<RectTransform>();
@@ -383,7 +481,6 @@ namespace GameStudioDeals.UI.Gameplay
                 pRt.anchoredPosition = new Vector2(centroX, 0f);
                 pRt.sizeDelta = new Vector2(anchoBarra, AltoAreaPlot);
 
-                // Barra de valor del mes
                 GameObject barraObj = new GameObject($"Barra_M{i + 1}", typeof(RectTransform), typeof(Image));
                 barraObj.transform.SetParent(_areaPlotRect, false);
                 RectTransform bRt = barraObj.GetComponent<RectTransform>();
@@ -393,9 +490,8 @@ namespace GameStudioDeals.UI.Gameplay
                 bRt.anchoredPosition = new Vector2(centroX, 0f);
                 bRt.sizeDelta = new Vector2(anchoBarra, 0f);
 
-                // Etiqueta M1..M6 debajo del eje X
                 TextMeshProUGUI lblMes = CrearTextoPosicionFija(cajaGrafica.transform, $"LblM{i + 1}", $"M{i + 1}", 9.5f, FontStyles.Bold, TextAlignmentOptions.Center,
-                    new Vector2(38f + centroX - 16f, 4f), new Vector2(32f, 15f));
+                    new Vector2(38f + centroX - 18f, 4f), new Vector2(36f, 15f));
 
                 _columnasMes[i] = new ColumnaMesUI
                 {
@@ -407,7 +503,6 @@ namespace GameStudioDeals.UI.Gameplay
                 };
             }
 
-            // 5 segmentos de línea conectando M_i -> M_{i+1} (encima de barras, debajo de puntos)
             for (int i = 0; i < TotalMeses - 1; i++)
             {
                 GameObject segObj = new GameObject($"LineaSeg_{i + 1}_{i + 2}", typeof(RectTransform), typeof(Image));
@@ -425,7 +520,6 @@ namespace GameStudioDeals.UI.Gameplay
                 _segmentosLineaImg[i] = sImg;
             }
 
-            // Puntos circulares + etiquetas numéricas (siempre por encima de la línea)
             Sprite spritePunto = ObtenerSpriteCirculo();
             for (int i = 0; i < TotalMeses; i++)
             {
@@ -449,7 +543,7 @@ namespace GameStudioDeals.UI.Gameplay
                 vRt.anchorMin = new Vector2(0f, 0f);
                 vRt.anchorMax = new Vector2(0f, 0f);
                 vRt.pivot = new Vector2(0.5f, 0f);
-                vRt.sizeDelta = new Vector2(42f, 14f);
+                vRt.sizeDelta = new Vector2(44f, 14f);
                 valTxt.gameObject.SetActive(false);
 
                 _columnasMes[i].puntoRect = ptRt;
@@ -457,10 +551,10 @@ namespace GameStudioDeals.UI.Gameplay
                 _columnasMes[i].valorTexto = valTxt;
             }
 
-            // Fila 3: 3 celdas compactas de resumen (Último Mes | Acumuladas | Ingreso Neto)
+            // Fila 3: 3 celdas compactas de resumen (Mes Actual | Acumuladas | Ingreso Neto)
             GameObject filaMetricas = new GameObject("ResumenMetricas", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             filaMetricas.transform.SetParent(cuerpo.transform, false);
-            filaMetricas.GetComponent<LayoutElement>().preferredHeight = 48f;
+            filaMetricas.GetComponent<LayoutElement>().preferredHeight = 46f;
             HorizontalLayoutGroup hMet = filaMetricas.GetComponent<HorizontalLayoutGroup>();
             hMet.spacing = 6f;
             hMet.childControlWidth = true;
@@ -468,18 +562,62 @@ namespace GameStudioDeals.UI.Gameplay
             hMet.childForceExpandWidth = true;
             hMet.childForceExpandHeight = true;
 
-            _celdaUltimoMes = CrearCeldaResumen(filaMetricas.transform, "ÚLT. MES", "0");
+            _celdaUltimoMes = CrearCeldaResumen(filaMetricas.transform, "ESTE MES", "0");
             _celdaAcumuladas = CrearCeldaResumen(filaMetricas.transform, "ACUMULADAS", "0");
             _celdaIngresoNeto = CrearCeldaResumen(filaMetricas.transform, "NETO (−30%)", "$0");
 
-            // Fila 4: Pie informativo de comisión de plataforma y detalle del último mes
-            _notaComisionText = CrearTexto(cuerpo.transform, "NotaComision", "Comisión plataforma −30% aplicada cada mes", 9.5f, FontStyles.Italic, TextAlignmentOptions.Center);
+            // Fila 4: Botones interactivos PARCHE y OFERTA -35%
+            GameObject filaAcciones = new GameObject("AccionesPostLanzamiento", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            filaAcciones.transform.SetParent(cuerpo.transform, false);
+            filaAcciones.GetComponent<LayoutElement>().preferredHeight = 28f;
+            HorizontalLayoutGroup hAcc = filaAcciones.GetComponent<HorizontalLayoutGroup>();
+            hAcc.spacing = 6f;
+            hAcc.childControlWidth = true;
+            hAcc.childControlHeight = true;
+            hAcc.childForceExpandWidth = true;
+            hAcc.childForceExpandHeight = true;
+
+            CrearBotonAccion(filaAcciones.transform, "BtnParche", "PARCHE", OnClickParche, out _btnParche, out _bgBtnParche, out _txtBtnParche);
+            CrearBotonAccion(filaAcciones.transform, "BtnOferta", $"OFERTA -{VentasMensualesJuego.PorcentajeDescuentoOfertaEstandar}%", OnClickOferta, out _btnOferta, out _bgBtnOferta, out _txtBtnOferta);
+
+            // Fila 5: Pie informativo dinámico (estado de consolas / oferta / feedback temporal)
+            _notaComisionText = CrearTexto(cuerpo.transform, "NotaComision", "Comisión plataforma −30%", 9.5f, FontStyles.Italic, TextAlignmentOptions.Center);
+            _notaComisionText.enableAutoSizing = true;
+            _notaComisionText.fontSizeMin = 8f;
+            _notaComisionText.fontSizeMax = 9.8f;
             LayoutElement leNota = _notaComisionText.gameObject.AddComponent<LayoutElement>();
-            leNota.preferredHeight = 14f;
+            leNota.preferredHeight = 16f;
 
             _panelRoot.SetActive(false);
             _uiConstruida = true;
             AplicarTemaVisual();
+        }
+
+        private void CrearBotonAccion(
+            Transform parent,
+            string nombre,
+            string etiqueta,
+            Action onClick,
+            out Button btn,
+            out Image bg,
+            out TextMeshProUGUI txt)
+        {
+            GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(parent, false);
+            bg = obj.GetComponent<Image>();
+            btn = obj.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            txt = CrearTexto(obj.transform, "Lbl", etiqueta, 10f, FontStyles.Bold, TextAlignmentOptions.Center);
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 8.2f;
+            txt.fontSizeMax = 10.2f;
+            RectTransform tRt = txt.GetComponent<RectTransform>();
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = new Vector2(4f, 0f);
+            tRt.offsetMax = new Vector2(-4f, 0f);
         }
 
         private void CrearBotonFlecha(
@@ -530,7 +668,7 @@ namespace GameStudioDeals.UI.Gameplay
             LayoutElement le = card.GetComponent<LayoutElement>();
             le.minWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 48f;
+            le.preferredHeight = 46f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(4, 4, 0, 4);
@@ -544,11 +682,11 @@ namespace GameStudioDeals.UI.Gameplay
             topBar.transform.SetParent(card.transform, false);
             topBar.GetComponent<LayoutElement>().preferredHeight = 3f;
 
-            TextMeshProUGUI lbl = CrearTexto(card.transform, "Lbl", titulo, 8.8f, FontStyles.Bold, TextAlignmentOptions.Center);
-            TextMeshProUGUI val = CrearTexto(card.transform, "Val", valorInicial, 13f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI lbl = CrearTexto(card.transform, "Lbl", titulo, 8.6f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI val = CrearTexto(card.transform, "Val", valorInicial, 12.8f, FontStyles.Bold, TextAlignmentOptions.Center);
             val.enableAutoSizing = true;
             val.fontSizeMin = 9.5f;
-            val.fontSizeMax = 13.5f;
+            val.fontSizeMax = 13f;
 
             return new CeldaResumenUI
             {
@@ -618,10 +756,10 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         // =====================================================================
-        // ACTUALIZACIÓN EN VIVO DE LA GRÁFICA Y TEMA 60-30-10
+        // ACTUALIZACIÓN EN VIVO DE DATOS, VENTANA DESLIZANTE Y ANIMACIÓN
         // =====================================================================
 
-        public void ActualizarVisibilidadYDatos()
+        public void ActualizarVisibilidadYDatos(bool esTickDiario = false)
         {
             ResolverReferencias();
             AsegurarUIConstruida();
@@ -645,7 +783,9 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Cabecera
             _nombreJuegoText.text = string.IsNullOrWhiteSpace(ciclo.nombreJuego) ? "Juego Lanzado" : ciclo.nombreJuego;
-            _badgeMesText.text = $"Mes {Mathf.Clamp(ciclo.mesActual, 1, TotalMeses)} / {TotalMeses}";
+            _badgeMesText.text = ciclo.mesActual <= TotalMeses
+                ? $"Mes {Mathf.Max(1, ciclo.mesActual)} • Estreno"
+                : $"Mes {ciclo.mesActual} • Cola Larga";
 
             bool multiJuego = ciclos.Count > 1;
             _contenedorNavegacion.SetActive(multiJuego);
@@ -654,48 +794,184 @@ namespace GameStudioDeals.UI.Gameplay
                 _indicadorPaginaText.text = $"{_indiceCicloVisible + 1}/{ciclos.Count}";
             }
 
-            // Redibujar gráfica en vivo
-            RedibujarGrafica(ciclo);
+            // Sincronizar objetivos de la ventana deslizante de 6 meses
+            ActualizarObjetivosGrafica(ciclo);
 
-            // Resumen inferior
+            // Resumen inferior en vivo
             _celdaUltimoMes.valor.text = SistemaHype.FormatearFansCorto(ciclo.ventasUltimoMes);
             _celdaAcumuladas.valor.text = SistemaHype.FormatearFansCorto(ciclo.ventasAcumuladas);
             _celdaIngresoNeto.valor.text = FormatearDineroCorto(ciclo.ingresosNetosAcumulados);
 
-            _notaComisionText.text = $"Últ. mes neto: +{FormatearDineroCorto(ciclo.ingresosNetosUltimoMes)}  •  −30% comisión plataforma";
+            // Actualizar estado de botones Parche y Oferta
+            ActualizarBotonesPostLanzamiento(ciclo);
+            RefrescarTextoPie();
 
-            AplicarTemaVisual();
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_panelRoot.GetComponent<RectTransform>());
+            if (!esTickDiario)
+            {
+                AplicarTemaVisual();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_panelRoot.GetComponent<RectTransform>());
+            }
+            else
+            {
+                RenderizarGeometriaAnimada();
+            }
         }
 
-        private void RedibujarGrafica(CicloVentasActivo ciclo)
+        private void ActualizarBotonesPostLanzamiento(CicloVentasActivo ciclo)
+        {
+            if (ciclo == null || ventasManager == null) return;
+
+            bool puedeParche = ventasManager.PuedeAplicarParche(ciclo, out _);
+            long costoParche = ventasManager.ObtenerCostoParcheUSD(ciclo);
+            if (_btnParche != null)
+            {
+                _btnParche.interactable = puedeParche;
+                if (ciclo.parchesAplicados >= VentasMensualesJuego.MaxParchesPorJuego)
+                {
+                    _txtBtnParche.text = $"PARCHES ({ciclo.parchesAplicados}/{VentasMensualesJuego.MaxParchesPorJuego})";
+                }
+                else if (puedeParche)
+                {
+                    _txtBtnParche.text = $"PARCHE v1.{ciclo.parchesAplicados + 1} ({FormatearDineroCorto(costoParche)})";
+                }
+                else
+                {
+                    int rest = VentasMensualesJuego.CooldownMesesParche - (ciclo.mesActual - ciclo.ultimoMesParche);
+                    _txtBtnParche.text = rest > 0 ? $"PARCHE ({rest}m)" : $"PARCHE ({FormatearDineroCorto(costoParche)})";
+                }
+            }
+
+            bool puedeOferta = ventasManager.PuedeActivarOferta(ciclo, out _);
+            if (_btnOferta != null)
+            {
+                _btnOferta.interactable = puedeOferta;
+                if (ciclo.porcentajeOfertaActiva > 0)
+                {
+                    _txtBtnOferta.text = $"OFERTA -{ciclo.porcentajeOfertaActiva}% ACTIVA";
+                }
+                else if (puedeOferta)
+                {
+                    _txtBtnOferta.text = $"OFERTA -{VentasMensualesJuego.PorcentajeDescuentoOfertaEstandar}%";
+                }
+                else if (ciclo.precioVenta <= 9f)
+                {
+                    _txtBtnOferta.text = "OFERTA (F2P)";
+                }
+                else
+                {
+                    int rest = VentasMensualesJuego.CooldownMesesOferta - (ciclo.mesActual - ciclo.ultimoMesOferta);
+                    _txtBtnOferta.text = $"OFERTA ({Mathf.Max(1, rest)}m)";
+                }
+            }
+        }
+
+        private void RefrescarTextoPie()
+        {
+            if (_notaComisionText == null) return;
+            if (!string.IsNullOrEmpty(_mensajeFeedbackTemporal))
+            {
+                _notaComisionText.text = _mensajeFeedbackTemporal;
+                return;
+            }
+
+            CicloVentasActivo ciclo = ObtenerCicloVisibleActual();
+            if (ciclo == null) return;
+
+            string estadoPlat = string.IsNullOrWhiteSpace(ciclo.etiquetaEstadoCiclo) ? "En Venta" : ciclo.etiquetaEstadoCiclo;
+            string ofertaTag = ciclo.porcentajeOfertaActiva > 0 ? $" • −{ciclo.porcentajeOfertaActiva}%" : "";
+            _notaComisionText.text = $"{estadoPlat}{ofertaTag}  •  Mes: +{FormatearDineroCorto(ciclo.ingresosNetosUltimoMes)} (−30%)";
+        }
+
+        private void ActualizarObjetivosGrafica(CicloVentasActivo ciclo)
+        {
+            int totalPuntos = ciclo.historialCurva != null ? ciclo.historialCurva.Count : 0;
+            int inicioVentana = Math.Max(0, totalPuntos - TotalMeses);
+            int visibles = Math.Min(totalPuntos, TotalMeses);
+
+            bool cambioJuego = !string.Equals(_ultimoIdJuegoAnimado, ciclo.idJuego, StringComparison.OrdinalIgnoreCase);
+            bool deslizoVentana = inicioVentana != _ultimoInicioVentanaAnimado;
+
+            if (cambioJuego)
+            {
+                _ultimoIdJuegoAnimado = ciclo.idJuego;
+                _ultimoInicioVentanaAnimado = inicioVentana;
+                ReiniciarValoresAnimadosACero();
+            }
+            else if (deslizoVentana)
+            {
+                // Desplazar suavemente los valores visuales hacia la izquierda cuando entra M7, M8...
+                int shift = Math.Clamp(inicioVentana - _ultimoInicioVentanaAnimado, 1, TotalMeses);
+                for (int i = 0; i < TotalMeses; i++)
+                {
+                    _valoresVisuales[i] = (i + shift < TotalMeses) ? _valoresVisuales[i + shift] : 0f;
+                }
+                _ultimoInicioVentanaAnimado = inicioVentana;
+            }
+            else if (visibles > _puntosVisiblesActuales && visibles >= 1 && visibles <= TotalMeses)
+            {
+                // Nuevo mes dentro de M1..M6: asegurar que su barra arranque desde 0 y crezca progresivamente!
+                _valoresVisuales[visibles - 1] = 0f;
+            }
+
+            _puntosVisiblesActuales = visibles;
+
+            float picoVentana = 0f;
+            for (int i = 0; i < TotalMeses; i++)
+            {
+                int numeroMesReal = inicioVentana + i + 1;
+                _columnasMes[i].etiquetaMes.text = $"M{numeroMesReal}";
+
+                if (i < visibles)
+                {
+                    float val = Mathf.Max(0f, ciclo.historialCurva[inicioVentana + i]);
+                    _valoresObjetivo[i] = val;
+                    if (val > picoVentana) picoVentana = val;
+                }
+                else
+                {
+                    _valoresObjetivo[i] = 0f;
+                }
+            }
+
+            // Zoom dinámico: en Estreno (M1..M6) referencia en 100 (o más si un impulso supera 100);
+            // en Cola Larga (cuando los 6 meses visibles están por debajo de 60) hace zoom para que la curva siga siendo muy legible.
+            if (inicioVentana == 0)
+            {
+                _maxEscalaObjetivo = picoVentana > 100.5f
+                    ? Mathf.Ceil((picoVentana * 1.15f) / 10f) * 10f
+                    : 112f;
+            }
+            else
+            {
+                float techoCola = Mathf.Max(20f, Mathf.Ceil((picoVentana * 1.25f) / 5f) * 5f);
+                _maxEscalaObjetivo = techoCola;
+            }
+        }
+
+        private void RenderizarGeometriaAnimada()
         {
             MenuColorTheme tema = themeController != null ? themeController.ActiveTheme : null;
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(tema);
 
-            int puntosCount = ciclo.historialCurva != null ? Mathf.Min(ciclo.historialCurva.Count, TotalMeses) : 0;
+            float maxEscalaY = Mathf.Max(15f, _maxEscalaVisual);
+            bool mostrarRef100 = maxEscalaY >= 100f;
 
-            float picoMaximo = 100f;
-            for (int i = 0; i < puntosCount; i++)
+            if (mostrarRef100)
             {
-                if (ciclo.historialCurva[i] > picoMaximo)
-                {
-                    picoMaximo = ciclo.historialCurva[i];
-                }
+                float yLinea100 = Mathf.Clamp01(100f / maxEscalaY) * AltoAreaPlot;
+                _lineaRef100Rect.gameObject.SetActive(true);
+                _lineaRef100Rect.anchoredPosition = new Vector2(0f, yLinea100);
+                _ejeY100Text.gameObject.SetActive(true);
+                _ejeY100Text.text = "100";
+                _ejeY100Text.GetComponent<RectTransform>().anchoredPosition = new Vector2(4f, 22f + yLinea100 - 7f);
+            }
+            else
+            {
+                _lineaRef100Rect.gameObject.SetActive(false);
+                _ejeY100Text.gameObject.SetActive(false);
             }
 
-            // Escala dinámica: normalmente techo en 112 (para dejar aire sobre 100),
-            // y se expande automáticamente si un impulso supera 100.
-            float maxEscalaY = picoMaximo > 100.5f ? Mathf.Ceil((picoMaximo * 1.15f) / 10f) * 10f : 112f;
-
-            // Posicionar la línea de referencia 100 proporcionalmente a la escala Y actual
-            float yLinea100 = Mathf.Clamp01(100f / maxEscalaY) * AltoAreaPlot;
-            _lineaRef100Rect.anchoredPosition = new Vector2(0f, yLinea100);
-
-            RectTransform rtEje100 = _ejeY100Text.GetComponent<RectTransform>();
-            rtEje100.anchoredPosition = new Vector2(4f, 22f + yLinea100 - 7f);
-
-            if (picoMaximo > 100.5f)
+            if (maxEscalaY > 114f || !mostrarRef100)
             {
                 _ejeYMaxText.gameObject.SetActive(true);
                 _ejeYMaxText.text = Mathf.RoundToInt(maxEscalaY).ToString();
@@ -714,25 +990,30 @@ namespace GameStudioDeals.UI.Gameplay
                 ColumnaMesUI col = _columnasMes[i];
                 float centroX = (i + 0.5f) * anchoCol;
 
-                if (i < puntosCount)
+                if (i < _puntosVisiblesActuales)
                 {
-                    float valorIndice = Mathf.Max(0f, ciclo.historialCurva[i]);
-                    float alturaPx = Mathf.Clamp((valorIndice / maxEscalaY) * AltoAreaPlot, 3f, AltoAreaPlot);
-                    bool superaBase100 = valorIndice > 100.5f;
+                    float valorVis = Mathf.Max(0f, _valoresVisuales[i]);
+                    float alturaPx = Mathf.Clamp((valorVis / maxEscalaY) * AltoAreaPlot, 2.5f, AltoAreaPlot);
+                    bool esMesActualVivo = (i == _puntosVisiblesActuales - 1);
+                    bool superaBase100 = valorVis > 100.5f;
 
                     col.barraRect.sizeDelta = new Vector2(22f, alturaPx);
                     Color colorBarra = superaBase100 ? ColorPicoSobreCien : p.topAccentStripColor;
-                    colorBarra.a = (i == puntosCount - 1) ? 0.58f : 0.34f;
+                    colorBarra.a = esMesActualVivo ? 0.68f : 0.34f;
                     col.barraImg.color = colorBarra;
 
                     Vector2 posPunto = new Vector2(centroX, alturaPx);
                     posicionesPuntos[i] = posPunto;
 
                     col.puntoRect.anchoredPosition = posPunto;
+                    float escalaPunto = esMesActualVivo ? (1f + (0.14f * Mathf.Sin(_pulsoAnimacion))) : 1f;
+                    col.puntoRect.localScale = new Vector3(escalaPunto, escalaPunto, 1f);
                     col.puntoImg.color = superaBase100 ? ColorPicoSobreCien : p.topAccentStripColor;
                     col.puntoRect.gameObject.SetActive(true);
 
-                    col.valorTexto.text = Mathf.RoundToInt(valorIndice).ToString();
+                    col.valorTexto.text = valorVis < 10f && valorVis > 0.1f
+                        ? $"{valorVis:0.0}"
+                        : Mathf.RoundToInt(valorVis).ToString();
                     col.valorTexto.color = superaBase100 ? ColorPicoSobreCien : p.headerTitleColor;
                     float yEtiqueta = Mathf.Min(AltoAreaPlot - 10f, alturaPx + 5f);
                     col.valorTexto.GetComponent<RectTransform>().anchoredPosition = new Vector2(centroX, yEtiqueta);
@@ -746,10 +1027,10 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // Conectar puntos consecutivos con segmentos de línea
+            // Conectar puntos consecutivos con segmentos de línea en vivo
             for (int i = 0; i < TotalMeses - 1; i++)
             {
-                if (i + 1 < puntosCount)
+                if (i + 1 < _puntosVisiblesActuales)
                 {
                     Vector2 a = posicionesPuntos[i];
                     Vector2 b = posicionesPuntos[i + 1];
@@ -779,9 +1060,8 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(tema);
 
             Color fondoPanel = p.modalPanelBackground;
-            fondoPanel.a = 0.94f;
+            fondoPanel.a = 0.96f;
             _fondoTarjeta.color = fondoPanel;
-            _bordeTarjeta.effectColor = p.topAccentStripColor;
             _franjaSuperior.color = p.topAccentStripColor;
 
             _nombreJuegoText.color = p.headerTitleColor;
@@ -793,7 +1073,7 @@ namespace GameStudioDeals.UI.Gameplay
             AplicarTemaFlecha(_btnSiguiente, _bgBtnSiguiente, _txtBtnSiguiente, p);
 
             Color fondoGraf = p.cardLockedBg;
-            fondoGraf.a = 0.72f;
+            fondoGraf.a = 0.78f;
             _fondoGrafica.color = fondoGraf;
 
             _ejeYMaxText.color = ColorPicoSobreCien;
@@ -810,7 +1090,7 @@ namespace GameStudioDeals.UI.Gameplay
             _lineaRef100Img.color = guia100;
 
             Color pistaCol = p.cardUnlockedBg;
-            pistaCol.a = 0.22f;
+            pistaCol.a = 0.24f;
             for (int i = 0; i < TotalMeses; i++)
             {
                 _columnasMes[i].pistaImg.color = pistaCol;
@@ -821,7 +1101,36 @@ namespace GameStudioDeals.UI.Gameplay
             AplicarTemaCelda(_celdaAcumuladas, p, ColorAcentoAcumuladas);
             AplicarTemaCelda(_celdaIngresoNeto, p, ColorAcentoNeto);
 
-            _notaComisionText.color = p.headerSubtitleColor;
+            // Botones Parche y Oferta con contraste garantizado
+            CicloVentasActivo ciclo = ObtenerCicloVisibleActual();
+            bool ofertaActiva = ciclo != null && ciclo.porcentajeOfertaActiva > 0;
+            AplicarTemaBotonAccion(_btnParche, _bgBtnParche, _txtBtnParche, p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+            if (ofertaActiva)
+            {
+                AplicarTemaBotonAccion(_btnOferta, _bgBtnOferta, _txtBtnOferta, ColorPicoSobreCien, ColorPicoSobreCien, ColorPicoSobreCien, new Color32(10, 15, 26, 255));
+            }
+            else
+            {
+                AplicarTemaBotonAccion(_btnOferta, _bgBtnOferta, _txtBtnOferta, p.paginationActiveBg, p.paginationActiveHover, p.footerNextBtnPressed, p.paginationActiveText);
+            }
+
+            _notaComisionText.color = !string.IsNullOrEmpty(_mensajeFeedbackTemporal) ? ColorPicoSobreCien : p.headerSubtitleColor;
+            RenderizarGeometriaAnimada();
+        }
+
+        private static void AplicarTemaBotonAccion(Button btn, Image bg, TextMeshProUGUI txt, Color norm, Color hov, Color press, Color txtCol)
+        {
+            if (btn == null || bg == null || txt == null) return;
+            bg.color = Color.white;
+            txt.color = txtCol;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = norm;
+            cb.highlightedColor = hov;
+            cb.pressedColor = press;
+            cb.selectedColor = norm;
+            cb.disabledColor = new Color(norm.r, norm.g, norm.b, 0.35f);
+            cb.colorMultiplier = 1f;
+            btn.colors = cb;
         }
 
         private static void AplicarTemaFlecha(Button btn, Image bg, TextMeshProUGUI txt, GameCreationModalPalette p)
