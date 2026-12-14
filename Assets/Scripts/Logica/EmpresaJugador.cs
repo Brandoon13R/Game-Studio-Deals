@@ -77,6 +77,9 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaGoty historialPremiosGoty = new DatosPersistenciaGoty();
         public List<PuntoHistorialFinanciero> historialFinanciero = new List<PuntoHistorialFinanciero>();
         public DatosMotorPropio motorGraficoPropio = new DatosMotorPropio();
+        public DatosPersistenciaPlantas plantasOficinas = new DatosPersistenciaPlantas();
+        public DatosPersistenciaEmpleados personalEstudio = new DatosPersistenciaEmpleados();
+        public DatosPersistenciaCiberseguridad ciberseguridad = new DatosPersistenciaCiberseguridad();
     }
 
     /// <summary>
@@ -99,6 +102,9 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private Exclusividad exclusividadManager;
         [SerializeField] private GotyJuego gotyManager;
         [SerializeField] private MotoresGraficos motoresGraficosManager;
+        [SerializeField] private PlantasOficinas plantasManager;
+        [SerializeField] private Empleados empleadosManager;
+        [SerializeField] private EventosCiberseguridad ciberseguridadManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -204,6 +210,24 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 motoresGraficosManager = GetComponent<MotoresGraficos>()
                     ?? FindAnyObjectByType<MotoresGraficos>(FindObjectsInactive.Include);
+            }
+
+            if (plantasManager == null)
+            {
+                plantasManager = GetComponent<PlantasOficinas>()
+                    ?? FindAnyObjectByType<PlantasOficinas>(FindObjectsInactive.Include);
+            }
+
+            if (empleadosManager == null)
+            {
+                empleadosManager = GetComponent<Empleados>()
+                    ?? FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
+            }
+
+            if (ciberseguridadManager == null)
+            {
+                ciberseguridadManager = GetComponent<EventosCiberseguridad>()
+                    ?? FindAnyObjectByType<EventosCiberseguridad>(FindObjectsInactive.Include);
             }
         }
 
@@ -416,6 +440,36 @@ namespace GameStudioDeals.UI.Gameplay
             return motoresGraficosManager;
         }
 
+        private PlantasOficinas AsegurarPlantasManager()
+        {
+            ResolverReferencias();
+            if (plantasManager != null) return plantasManager;
+
+            plantasManager = gameObject.GetComponent<PlantasOficinas>()
+                ?? gameObject.AddComponent<PlantasOficinas>();
+            return plantasManager;
+        }
+
+        private Empleados AsegurarEmpleadosManager()
+        {
+            ResolverReferencias();
+            if (empleadosManager != null) return empleadosManager;
+
+            empleadosManager = gameObject.GetComponent<Empleados>()
+                ?? gameObject.AddComponent<Empleados>();
+            return empleadosManager;
+        }
+
+        private EventosCiberseguridad AsegurarCiberseguridadManager()
+        {
+            ResolverReferencias();
+            if (ciberseguridadManager != null) return ciberseguridadManager;
+
+            ciberseguridadManager = gameObject.GetComponent<EventosCiberseguridad>()
+                ?? gameObject.AddComponent<EventosCiberseguridad>();
+            return ciberseguridadManager;
+        }
+
         private void HandleMotorPropioActualizado(DatosMotorPropio _)
         {
             SincronizarMotorGraficoPropio();
@@ -455,6 +509,9 @@ namespace GameStudioDeals.UI.Gameplay
                 contratosExclusividad = new DatosPersistenciaExclusividades(),
                 historialPremiosGoty = new DatosPersistenciaGoty(),
                 motorGraficoPropio = new DatosMotorPropio(),
+                plantasOficinas = new DatosPersistenciaPlantas(),
+                personalEstudio = new DatosPersistenciaEmpleados(),
+                ciberseguridad = new DatosPersistenciaCiberseguridad(),
                 historialFinanciero = new List<PuntoHistorialFinanciero>
                 {
                     new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
@@ -464,10 +521,13 @@ namespace GameStudioDeals.UI.Gameplay
             _ultimoAnoRegistradoFinanzas = fundacionValida.ano;
 
             MotoresGraficos gestorMotores = AsegurarMotoresGraficosManager();
-            if (gestorMotores != null)
-            {
-                gestorMotores.ReiniciarParaNuevaPartida();
-            }
+            if (gestorMotores != null) gestorMotores.ReiniciarParaNuevaPartida();
+            PlantasOficinas gestorPlantas = AsegurarPlantasManager();
+            if (gestorPlantas != null) gestorPlantas.ReiniciarParaNuevaPartida();
+            Empleados gestorEmp = AsegurarEmpleadosManager();
+            if (gestorEmp != null) gestorEmp.ReiniciarParaNuevaPartida();
+            EventosCiberseguridad gestorCiber = AsegurarCiberseguridadManager();
+            if (gestorCiber != null) gestorCiber.ReiniciarParaNuevaPartida();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -600,6 +660,9 @@ namespace GameStudioDeals.UI.Gameplay
             SincronizarContratosExclusividad();
             SincronizarHistorialPremiosGoty();
             SincronizarMotorGraficoPropio();
+            if (plantasManager != null) datosEmpresa.plantasOficinas = plantasManager.ExportarDatos();
+            if (empleadosManager != null) datosEmpresa.personalEstudio = empleadosManager.ExportarDatos();
+            if (ciberseguridadManager != null) datosEmpresa.ciberseguridad = ciberseguridadManager.ExportarDatos();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -823,6 +886,25 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorMotores != null)
             {
                 gestorMotores.ImportarDatos(datosEmpresa.motorGraficoPropio);
+            }
+
+            // 7. Restaurar Plantas/Oficinas, Personal Contratado (y nómina día 4) y Ciberseguridad
+            PlantasOficinas gestorPlantas = AsegurarPlantasManager();
+            if (gestorPlantas != null)
+            {
+                gestorPlantas.ImportarDatos(datosEmpresa.plantasOficinas);
+            }
+
+            Empleados gestorEmp = AsegurarEmpleadosManager();
+            if (gestorEmp != null)
+            {
+                gestorEmp.ImportarDatos(datosEmpresa.personalEstudio);
+            }
+
+            EventosCiberseguridad gestorCiber = AsegurarCiberseguridadManager();
+            if (gestorCiber != null)
+            {
+                gestorCiber.ImportarDatos(datosEmpresa.ciberseguridad);
             }
 
             SuscribirEventosConectados();

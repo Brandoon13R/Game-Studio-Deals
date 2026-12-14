@@ -416,6 +416,19 @@ namespace GameStudioDeals.UI.MainMenu
         }
 
         /// <summary>
+        /// Descuenta un gasto obligatorio (ej. nómina del día 4 o robo de ciberseguridad) sin bloquear
+        /// si el saldo es menor, bajando como mínimo hasta 0 USD y devolviendo el monto realmente descontado.
+        /// </summary>
+        public long DescontarDineroObligatorio(long cantidadUSD)
+        {
+            if (cantidadUSD <= 0L) return 0L;
+            long real = Math.Min(_currentMoneyMxn, cantidadUSD);
+            _currentMoneyMxn = Math.Max(0L, _currentMoneyMxn - cantidadUSD);
+            RefreshTopBarMetrics();
+            return real;
+        }
+
+        /// <summary>
         /// Suma fans permanentes al estudio (fansTotalesEstudio) y actualiza el HUD superior.
         /// </summary>
         public void SumarFansEstudio(long cantidadFans)

@@ -520,6 +520,17 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
+            // Velocidad combinada del equipo contratado (Programadores + Diseñadores + Testers)
+            Empleados gestorEmpleados = FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
+            if (gestorEmpleados != null && gestorEmpleados.TotalContratados > 0)
+            {
+                float redEquipo = gestorEmpleados.ObtenerReduccionSemanasPorVelocidadPorcentaje() / 100f;
+                if (redEquipo > 0f)
+                {
+                    totalBruto = Mathf.Max(4, Mathf.RoundToInt(totalBruto * (1f - redEquipo)));
+                }
+            }
+
             return totalBruto;
         }
 

@@ -39,6 +39,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private ConsolasJuego consolasJuego;
         [SerializeField] private Exclusividad exclusividadManager;
         [SerializeField] private InterfazResenasLanzamiento interfazResenas;
+        [SerializeField] private Empleados empleadosManager;
 
         [Header("Configuración de Ritmo de Burbujas")]
         [Tooltip("Cada cuántos días del calendario se genera una burbuja de progreso.")]
@@ -142,6 +143,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazResenas == null)
             {
                 interfazResenas = GetComponent<InterfazResenasLanzamiento>() ?? FindAnyObjectByType<InterfazResenasLanzamiento>(FindObjectsInactive.Include);
+            }
+            if (empleadosManager == null)
+            {
+                empleadosManager = GetComponent<Empleados>() ?? FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
             }
         }
 
@@ -311,7 +316,7 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
             }
 
-            // Emitir burbujas según ritmo configurado
+            // Emitir burbujas según ritmo configurado + aceleración por Velocidad del equipo contratado
             _contadorDiasBurbuja++;
             int intervalo = Mathf.Max(1, diasPorBurbuja);
             if (_contadorDiasBurbuja >= intervalo)
@@ -319,6 +324,20 @@ namespace GameStudioDeals.UI.Gameplay
                 _contadorDiasBurbuja = 0;
                 TipoBurbuja tipo = SeleccionarBurbujaPorFase(faseActual);
                 EmitirBurbuja(tipo, 1);
+
+                // Velocidad del equipo permite generar burbujas adicionales más rápido
+                if (empleadosManager != null && empleadosManager.TotalContratados > 0)
+                {
+                    float extraVel = empleadosManager.ObtenerFactorVelocidadAcumulacionPuntos() - 1f;
+                    if (extraVel > 0f && UnityEngine.Random.value < extraVel)
+                    {
+                        TipoBurbuja tipoExtra = SeleccionarBurbujaPorFase(faseActual);
+                        if (tipoExtra != TipoBurbuja.Bug)
+                        {
+                            EmitirBurbuja(tipoExtra, 1);
+                        }
+                    }
+                }
             }
 
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
@@ -346,8 +365,9 @@ namespace GameStudioDeals.UI.Gameplay
                     return TipoBurbuja.Investigacion;
 
                 case FaseDesarrolloJuego.Fase3PulidoYQA:
-                    // Fase 3 (75–100%): Tecnología, PTS y burbujas de corrección que restan Bugs
-                    if (bugsActuales > 0 && r < 0.38f) return TipoBurbuja.BugCorregido;
+                    // Fase 3 (75–100%): Tecnología, PTS y burbujas de corrección que restan Bugs (potenciadas por Testers QA)
+                    float probFix = 0.38f + (empleadosManager != null ? empleadosManager.ObtenerReduccionBugsTesters01() * 0.45f : 0f);
+                    if (bugsActuales > 0 && r < Mathf.Clamp(probFix, 0.38f, 0.72f)) return TipoBurbuja.BugCorregido;
                     if (r < 0.68f) return TipoBurbuja.Tecnologia;
                     if (r < 0.90f) return TipoBurbuja.Investigacion;
                     return TipoBurbuja.Diseno;
@@ -388,7 +408,10 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            return Mathf.Clamp(0.20f * (1f - (reduccion * 0.65f)) * multSobrecarga, 0.04f, 0.52f);
+            // Testers QA (Detección) reducen activamente la probabilidad de bugs en Fase 2
+            float redTesters = empleadosManager != null ? empleadosManager.ObtenerReduccionBugsTesters01() : 0f;
+            float probFinal = 0.20f * (1f - (reduccion * 0.65f)) * (1f - redTesters) * multSobrecarga;
+            return Mathf.Clamp(probFinal, 0.025f, 0.52f);
         }
 
         /// <summary>
@@ -401,6 +424,14 @@ namespace GameStudioDeals.UI.Gameplay
             switch (tipo)
             {
                 case TipoBurbuja.Diseno:
+                    if (empleadosManager != null)
+                    {
+                        float bonoDis = empleadosManager.ObtenerBonoDisenoDisenadores01();
+                        if (bonoDis > 0f && UnityEngine.Random.value < bonoDis)
+                        {
+                            cant += 1;
+                        }
+                    }
                     puntosDiseno += cant;
                     break;
 
@@ -409,6 +440,14 @@ namespace GameStudioDeals.UI.Gameplay
                     {
                         float bonoTech = MotoresGraficos.ObtenerBonoTecnologiaPorcentaje(_proyectoActual.nivelTecnologiasMotor) / 100f;
                         if (bonoTech > 0f && UnityEngine.Random.value < bonoTech)
+                        {
+                            cant += 1;
+                        }
+                    }
+                    if (empleadosManager != null)
+                    {
+                        float bonoProg = empleadosManager.ObtenerBonoTecnologiaProgramadores01();
+                        if (bonoProg > 0f && UnityEngine.Random.value < bonoProg)
                         {
                             cant += 1;
                         }
@@ -546,8 +585,10 @@ namespace GameStudioDeals.UI.Gameplay
                 bugsActuales = bugsFinal,
                 anoActual = fechaActual.ano,
                 fechaLanzamiento = fechaActual,
-                cantidadEmpleados = 1,
-                nivelQA = lanzado.calidadTecnica != null ? (int)lanzado.calidadTecnica.nivelTestingQA : 0,
+                cantidadEmpleados = 1 + (empleadosManager != null ? empleadosManager.TotalContratados : 0),
+                nivelQA = Mathf.Max(
+                    lanzado.calidadTecnica != null ? (int)lanzado.calidadTecnica.nivelTestingQA : 0,
+                    empleadosManager != null ? empleadosManager.ObtenerNivelQATesters() : 0),
                 historialEstudio = historial,
                 contratoExclusividadActivo = contratoActivo,
                 consolasJuego = consolasJuego

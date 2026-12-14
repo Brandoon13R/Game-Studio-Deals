@@ -51,6 +51,9 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Estadísticas del Estudio (Pantalla Completa)")]
         [SerializeField] private InterfazEstadisticasEstudio interfazEstadisticas;
 
+        [Header("Plantas y Oficinas (Pantalla Completa)")]
+        [SerializeField] private InterfazPlantas interfazPlantas;
+
         [Header("Guardar Partida & Menú 3 Rayas")]
         [SerializeField] private GuardarPartida guardarPartida;
 
@@ -151,6 +154,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazEstadisticas = GetComponent<InterfazEstadisticasEstudio>() ?? FindAnyObjectByType<InterfazEstadisticasEstudio>(FindObjectsInactive.Include);
             }
+            if (interfazPlantas == null)
+            {
+                interfazPlantas = GetComponent<InterfazPlantas>() ?? FindAnyObjectByType<InterfazPlantas>(FindObjectsInactive.Include);
+            }
             // Asegurar que EmpresasConsolas, ConsolasJuego y Exclusividad existan desde el arranque
             // para que los contactos orgánicos de exclusividad y las consolas reaccionen al calendario desde el día 1.
             if (FindAnyObjectByType<EmpresasConsolas>(FindObjectsInactive.Include) == null)
@@ -206,6 +213,22 @@ namespace GameStudioDeals.UI.Gameplay
             if (FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include) == null)
             {
                 gameObject.AddComponent<InterfazMotoresGraficos>();
+            }
+            if (FindAnyObjectByType<PlantasOficinas>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<PlantasOficinas>();
+            }
+            if (FindAnyObjectByType<Empleados>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<Empleados>();
+            }
+            if (FindAnyObjectByType<EventosCiberseguridad>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<EventosCiberseguridad>();
+            }
+            if (FindAnyObjectByType<InterfazEventosCiberseguridad>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<InterfazEventosCiberseguridad>();
             }
             if (guardarPartida == null)
             {
@@ -616,8 +639,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (floorsActionButton != null)
             {
                 floorsActionButton.onClick.RemoveAllListeners();
-                floorsActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Plantas", "Expande las instalaciones de tu estudio, desbloquea nuevas oficinas y mejora el equipamiento de tus equipos de desarrollo."));
+                floorsActionButton.onClick.AddListener(OnFloorsActionButtonClicked);
             }
 
             if (modalCloseButton != null)
@@ -647,6 +669,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
             {
                 interfazEstadisticas.CerrarEstadisticas();
+            }
+            if (interfazPlantas != null && interfazPlantas.EstaAbierto)
+            {
+                interfazPlantas.CerrarInterfazPlantas();
             }
             if (guardarPartida != null)
             {
@@ -680,6 +706,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
             {
                 interfazEstadisticas.CerrarEstadisticas();
+            }
+            if (interfazPlantas != null && interfazPlantas.EstaAbierto)
+            {
+                interfazPlantas.CerrarInterfazPlantas();
             }
             if (guardarPartida != null)
             {
@@ -723,6 +753,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazEstadisticas = GetComponent<InterfazEstadisticasEstudio>() ?? FindAnyObjectByType<InterfazEstadisticasEstudio>(FindObjectsInactive.Include);
             }
+            if (interfazPlantas == null)
+            {
+                interfazPlantas = GetComponent<InterfazPlantas>() ?? FindAnyObjectByType<InterfazPlantas>(FindObjectsInactive.Include);
+            }
             if (interfazEstadisticas == null)
             {
                 interfazEstadisticas = gameObject.AddComponent<InterfazEstadisticasEstudio>();
@@ -730,6 +764,43 @@ namespace GameStudioDeals.UI.Gameplay
 
             TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
             interfazEstadisticas.AbrirEstadisticas(fuente);
+        }
+
+        public void OnFloorsActionButtonClicked()
+        {
+            CloseFeatureModal();
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto)
+            {
+                interfazMenuProyectos.CerrarMenuProyectos();
+            }
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto)
+            {
+                interfazEmpleados.CerrarInterfazEmpleados();
+            }
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto)
+            {
+                interfazExclusividades.CerrarInterfazExclusividades();
+            }
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
+            {
+                interfazEstadisticas.CerrarEstadisticas();
+            }
+            if (guardarPartida != null)
+            {
+                guardarPartida.EstablecerMenuDesplegableAbierto(false);
+            }
+
+            if (interfazPlantas == null)
+            {
+                interfazPlantas = GetComponent<InterfazPlantas>() ?? FindAnyObjectByType<InterfazPlantas>(FindObjectsInactive.Include);
+            }
+            if (interfazPlantas == null)
+            {
+                interfazPlantas = gameObject.AddComponent<InterfazPlantas>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazPlantas.AbrirInterfazPlantas(fuente);
         }
 
         public void OnNewGameActionButtonClicked()
@@ -746,6 +817,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
             {
                 interfazEstadisticas.CerrarEstadisticas();
+            }
+            if (interfazPlantas != null && interfazPlantas.EstaAbierto)
+            {
+                interfazPlantas.CerrarInterfazPlantas();
             }
             if (guardarPartida != null)
             {
@@ -786,6 +861,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto)
             {
                 interfazEstadisticas.CerrarEstadisticas();
+            }
+            if (interfazPlantas != null && interfazPlantas.EstaAbierto)
+            {
+                interfazPlantas.CerrarInterfazPlantas();
             }
             if (guardarPartida != null)
             {
