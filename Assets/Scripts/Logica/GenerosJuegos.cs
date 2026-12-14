@@ -947,6 +947,29 @@ namespace GameStudioDeals.UI.Gameplay
             Debug.Log($"[GenerosJuegos] Género seleccionado: '{_generoActualSeleccionado.nombreGenero}' (Costo: ${_generoActualSeleccionado.costoBaseDesarrollo:N0} USD, {_generoActualSeleccionado.semanasBase} semanas).");
         }
 
+        /// <summary>
+        /// Preselecciona un género por su ID (usado por Secuelas y Remakes) y enfoca su página.
+        /// </summary>
+        public bool SeleccionarGeneroPorId(string idGenero)
+        {
+            if (catalogoGeneros == null || string.IsNullOrWhiteSpace(idGenero)) return false;
+
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                DatosGenero g = catalogoGeneros[i];
+                if (g != null && string.Equals(g.idGenero, idGenero, StringComparison.OrdinalIgnoreCase))
+                {
+                    _indiceGeneroSeleccionado = i;
+                    _generoActualSeleccionado = g;
+                    _paginaActual = i / Mathf.Max(1, MosaicosPorPagina);
+                    ActualizarResumenSeleccion();
+                    RefrescarMosaicosDePaginaActual();
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private int BuscarIndiceDeGenero(DatosGenero objetivo)
         {
             if (catalogoGeneros == null || objetivo == null) return -1;

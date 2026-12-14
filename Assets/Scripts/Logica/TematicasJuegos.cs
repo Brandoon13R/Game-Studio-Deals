@@ -764,6 +764,30 @@ namespace GameStudioDeals.UI.Gameplay
             Debug.Log($"[TematicasJuegos] Temática seleccionada: '{_tematicaActualSeleccionada.nombreTematica}'.");
         }
 
+        /// <summary>
+        /// Preselecciona una temática por su ID (usado por Secuelas y Remakes) y enfoca su página.
+        /// Si estaba bloqueada en el catálogo actual (ej. partida legacy), permite igualmente fijarla.
+        /// </summary>
+        public bool SeleccionarTematicaPorId(string idTematica)
+        {
+            if (catalogoTematicas == null || string.IsNullOrWhiteSpace(idTematica)) return false;
+
+            for (int i = 0; i < catalogoTematicas.Length; i++)
+            {
+                DatosTematica t = catalogoTematicas[i];
+                if (t != null && string.Equals(t.idTematica, idTematica, StringComparison.OrdinalIgnoreCase))
+                {
+                    _indiceTematicaSeleccionada = i;
+                    _tematicaActualSeleccionada = t;
+                    _paginaActual = i / Mathf.Max(1, MosaicosPorPagina);
+                    ActualizarResumenSeleccion();
+                    RefrescarMosaicosDePaginaActual();
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void ActualizarResumenSeleccion()
         {
             if (tematicaSeleccionadaText != null)

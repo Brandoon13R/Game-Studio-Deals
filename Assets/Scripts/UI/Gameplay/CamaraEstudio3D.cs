@@ -248,6 +248,9 @@ namespace GameStudioDeals.UI.Gameplay
             InterfazPortJuego port = FindAnyObjectByType<InterfazPortJuego>();
             if (port != null && port.EstaAbierto) return true;
 
+            InterfazSelectorSagaRemake saga = FindAnyObjectByType<InterfazSelectorSagaRemake>();
+            if (saga != null && saga.EstaAbierto) return true;
+
             InterfazAnuncios an = FindAnyObjectByType<InterfazAnuncios>();
             if (an != null && an.EstaAbierto) return true;
 

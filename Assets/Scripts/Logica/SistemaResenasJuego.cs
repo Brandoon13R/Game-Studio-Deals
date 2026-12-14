@@ -335,17 +335,29 @@ namespace GameStudioDeals.UI.Gameplay
             int fatigaGlobal = 0;
             int repsFatiga = 0;
             string motivoFatiga = "";
-            if (p.historialEstudio != null)
+            if (p.historialEstudio != null && !proy.EsRemake)
             {
+                string nombreSagaEval = !string.IsNullOrWhiteSpace(proy.nombreSagaBase)
+                    ? proy.nombreSagaBase
+                    : proy.nombreVideojuego;
                 p.historialEstudio.EvaluarFatigaDeFormula(
                     proy.idGenero,
                     proy.idTematica,
-                    proy.nombreVideojuego,
+                    nombreSagaEval,
                     proy.tipoProyecto,
                     ano,
                     out fatigaGlobal,
                     out repsFatiga,
                     out motivoFatiga);
+            }
+
+            // Evaluación del salto gráfico en Remakes (bono si moderniza gráficos, castigo si no mejora el clásico)
+            float ajusteRemakeCritica = 0f;
+            string avisoRemakeGrafico = "";
+            if (proy.EsRemake)
+            {
+                SistemaSagasYRemakes.EvaluarSaltoGraficoRemake(proy, out _, out _, out _, out ajusteRemakeCritica, out avisoRemakeGrafico);
+                calidadGeneral = Mathf.Clamp(calidadGeneral + (ajusteRemakeCritica * 0.5f), 0f, 100f);
             }
 
             // --- Enfoques de las 5 Empresas ---
@@ -391,7 +403,8 @@ namespace GameStudioDeals.UI.Gameplay
             float enfoqueTechForge = AplicarCurvaRendimientoDecreciente(
                 (notaTech * 0.42f) + (notaGraficos * 0.36f) + (notaAudio * 0.22f) + (bonoTecnicaQA * 0.8f))
                 - (bugs * PenalizacionPorBugTechForge)
-                - resHardware.penalizacionNotaTechForge;
+                - resHardware.penalizacionNotaTechForge
+                + ajusteRemakeCritica;
 
             // 5. PlayerVoice: Hype vs. Calidad entregada, Escala, Modelo de Venta y rendimiento en hardware
             float enfoquePlayerVoice = EvaluarEnfoquePlayerVoice(proy, calidadGeneral, ano)
@@ -463,6 +476,10 @@ namespace GameStudioDeals.UI.Gameplay
             if (superoRecord)
             {
                 avisos.Add($"¡Nuevo récord del estudio en escala {proy.siglaEscalaProduccion}!");
+            }
+            if (!string.IsNullOrEmpty(avisoRemakeGrafico))
+            {
+                avisos.Add(avisoRemakeGrafico);
             }
             // Aviso si el precio elegido supera lo aceptado para la escala en esta época
             ModeloPrecioJuego modeloVenta = proy.lanzamiento != null ? proy.lanzamiento.modeloPrecio : ModeloPrecioJuego.PagoPremium;

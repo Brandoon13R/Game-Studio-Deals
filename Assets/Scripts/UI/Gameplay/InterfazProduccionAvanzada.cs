@@ -1524,8 +1524,11 @@ namespace GameStudioDeals.UI.Gameplay
         // ACCIONES DE USUARIO
         // =====================================================================
 
+        private bool EsRemakeActual => logicaVideoJuegos?.ProyectoActualEnConfiguracion?.EsRemake == true;
+
         private void CambiarEpoca(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             int count = Enum.GetValues(typeof(EpocaHistoria)).Length;
@@ -1535,6 +1538,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarTonoNarrativo(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             int count = Enum.GetValues(typeof(TonoNarrativo)).Length;
@@ -1544,6 +1548,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarPersonajes(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             var perfil = logicaVideoJuegos?.PerfilReglasActual;
             if (h == null || perfil == null) return;
@@ -1553,6 +1558,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarProtagonistas(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.cantidadProtagonistas = Mathf.Clamp(h.cantidadProtagonistas + delta, 1, 5);
@@ -1561,6 +1567,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarVillanos(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.cantidadVillanos = Mathf.Clamp(h.cantidadVillanos + delta, 0, 3);
@@ -1569,6 +1576,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarSistemaDialogos(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             int max = Enum.GetValues(typeof(SistemaDialogos)).Length - 1;
@@ -1578,6 +1586,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ToggleCompanerosNPC()
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.activarCompanerosNPC = !h.activarCompanerosNPC;
@@ -1587,6 +1596,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarTipoCompaneros(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             int max = Enum.GetValues(typeof(TipoCompanerosNPC)).Length - 1;
@@ -1596,6 +1606,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarCantidadAliados(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.cantidadAliados = Mathf.Clamp(h.cantidadAliados + delta, 1, 4);
@@ -1604,6 +1615,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarDuracion(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             var perfil = logicaVideoJuegos?.PerfilReglasActual;
             if (h == null || perfil == null) return;
@@ -1622,6 +1634,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ToggleMultiplesFinales()
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.activarMultiplesFinales = !h.activarMultiplesFinales;
@@ -1631,6 +1644,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void CambiarFinalesAlternos(int delta)
         {
+            if (EsRemakeActual) return;
             var h = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.historia;
             if (h == null) return;
             h.cantidadFinalesAlternos = Mathf.Clamp(h.cantidadFinalesAlternos + delta, 1, 4);
@@ -2152,14 +2166,28 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             var perfil = logicaVideoJuegos.PerfilReglasActual;
+            var proyActual = logicaVideoJuegos.ProyectoActualEnConfiguracion;
+            bool esRemake = proyActual != null && proyActual.EsRemake;
             string aviso;
             if (_pestanaActual == PestanaPrincipal.Historia)
             {
-                aviso = perfil.avisoHistoria;
+                aviso = esRemake
+                    ? $"Remake de {proyActual.nombreJuegoOrigenSaga}: Historia, protagonistas y villanos heredados (bloqueados). Puedes añadir Misiones Secundarias y mejorar Cinemáticas."
+                    : perfil.avisoHistoria;
             }
             else if (_pestanaActual == PestanaPrincipal.CalidadGrafica)
             {
-                aviso = perfil.avisoGraficos;
+                if (esRemake)
+                {
+                    SistemaSagasYRemakes.EvaluarSaltoGraficoRemake(proyActual, out int exOrig, out int exAct, out int deltaGr, out _, out _);
+                    aviso = deltaGr > 0
+                        ? $"Remake de {proyActual.nombreJuegoOrigenSaga}: Salto gráfico +{deltaGr} pts (Original: {exOrig}/100 → Actual: {exAct}/100). ¡Mejora visual detectada!"
+                        : $"⚠ Remake de {proyActual.nombreJuegoOrigenSaga}: Mejora los gráficos por encima del clásico original ({exOrig}/100, actual: {exAct}/100) para evitar críticas negativas.";
+                }
+                else
+                {
+                    aviso = perfil.avisoGraficos;
+                }
             }
             else if (_pestanaActual == PestanaPrincipal.MusicaYAudio)
             {
@@ -2248,10 +2276,28 @@ namespace GameStudioDeals.UI.Gameplay
             _subtituloHeaderText.text = $"{datos.nombreVideojuego}  •  {datos.nombreTematica}  •  {datos.nombreGenero}  •  {datos.nombreDimension}  •  Clasif: {datos.etiquetaClasificacionUI}";
             RefrescarAvisoReglas();
 
-            // Historia
-            if (_inputSinopsis != null) _inputSinopsis.SetTextWithoutNotify(h.sinopsis ?? "");
-            _filaEpoca.etiquetaValor.text = FormatearEpoca(h.epoca);
-            _filaTonoNarrativo.etiquetaValor.text = FormatearTonoNarrativo(h.tonoNarrativo);
+            // Historia (en Remake, se bloquea narrativa base, protagonistas y villanos; se permiten Cinemáticas y Misiones Secundarias)
+            bool esRemake = datos.EsRemake;
+            if (_etiquetaSinopsis != null)
+            {
+                _etiquetaSinopsis.text = esRemake
+                    ? "SINOPSIS DEL CLÁSICO ORIGINAL (BLOQUEADA EN REMAKE)"
+                    : "SINOPSIS DEL VIDEOJUEGO (OPCIONAL)";
+            }
+            if (_inputSinopsis != null)
+            {
+                _inputSinopsis.SetTextWithoutNotify(h.sinopsis ?? "");
+                _inputSinopsis.interactable = !esRemake;
+            }
+
+            _filaEpoca.etiquetaValor.text = esRemake ? $"{FormatearEpoca(h.epoca)} (Bloqueado)" : FormatearEpoca(h.epoca);
+            _filaEpoca.botonAnterior.interactable = !esRemake;
+            _filaEpoca.botonSiguiente.interactable = !esRemake;
+
+            _filaTonoNarrativo.etiquetaValor.text = esRemake ? $"{FormatearTonoNarrativo(h.tonoNarrativo)} (Bloqueado)" : FormatearTonoNarrativo(h.tonoNarrativo);
+            _filaTonoNarrativo.botonAnterior.interactable = !esRemake;
+            _filaTonoNarrativo.botonSiguiente.interactable = !esRemake;
+
             if (_txtInfoTonoEdad != null)
             {
                 var st = datos.sinergiaTonoEdad;
@@ -2260,31 +2306,49 @@ namespace GameStudioDeals.UI.Gameplay
                 _txtInfoTonoEdad.text = $"<b>Clasificación por Edad: {datos.etiquetaClasificacionUI}</b>  •  {etiquetaSin}{descSin}";
             }
 
-            ActualizarFilaConLimite(_filaPersonajes, FormatearPersonajes(h.personajes), (int)h.personajes, 0, (int)perfil.maxPersonajes);
-            ActualizarFilaConLimite(_filaProtagonistas, $"{h.cantidadProtagonistas} Protagonista{(h.cantidadProtagonistas > 1 ? "s" : "")}", h.cantidadProtagonistas, 1, 5);
-            ActualizarFilaConLimite(_filaVillanos, FormatearVillanos(h.cantidadVillanos), h.cantidadVillanos, 0, 3);
-            ActualizarFilaConLimite(_filaSistemaDialogos, FormatearSistemaDialogos(h.sistemaDialogos), (int)h.sistemaDialogos, 0, 2);
+            ActualizarFilaConLimite(_filaPersonajes, esRemake ? $"{FormatearPersonajes(h.personajes)} (Bloqueado)" : FormatearPersonajes(h.personajes), (int)h.personajes, 0, (int)perfil.maxPersonajes);
+            ActualizarFilaConLimite(_filaProtagonistas, esRemake ? $"{h.cantidadProtagonistas} Protagonista{(h.cantidadProtagonistas > 1 ? "s" : "")} (Bloqueado)" : $"{h.cantidadProtagonistas} Protagonista{(h.cantidadProtagonistas > 1 ? "s" : "")}", h.cantidadProtagonistas, 1, 5);
+            ActualizarFilaConLimite(_filaVillanos, esRemake ? $"{FormatearVillanos(h.cantidadVillanos)} (Bloqueado)" : FormatearVillanos(h.cantidadVillanos), h.cantidadVillanos, 0, 3);
+            ActualizarFilaConLimite(_filaSistemaDialogos, esRemake ? $"{FormatearSistemaDialogos(h.sistemaDialogos)} (Bloqueado)" : FormatearSistemaDialogos(h.sistemaDialogos), (int)h.sistemaDialogos, 0, 2);
 
             _switchCompanerosNPC.estadoActivo = h.activarCompanerosNPC;
-            _switchCompanerosNPC.textoSwitch.text = h.activarCompanerosNPC ? "ACTIVADO" : "DESACTIVADO (SOLO PROTAGONISTA)";
+            _switchCompanerosNPC.botonSwitch.interactable = !esRemake;
+            _switchCompanerosNPC.textoSwitch.text = h.activarCompanerosNPC
+                ? (esRemake ? "ACTIVADO (BLOQUEADO)" : "ACTIVADO")
+                : (esRemake ? "DESACTIVADO (BLOQUEADO)" : "DESACTIVADO (SOLO PROTAGONISTA)");
             if (_filaOpcionesCompanerosObj != null)
             {
                 _filaOpcionesCompanerosObj.SetActive(h.activarCompanerosNPC);
             }
-            ActualizarFilaConLimite(_filaTipoCompaneros, FormatearTipoCompaneros(h.tipoCompanerosNPC), (int)h.tipoCompanerosNPC, 0, 3);
-            ActualizarFilaConLimite(_filaCantidadAliados, FormatearCantidadAliados(h.cantidadAliados), h.cantidadAliados, 1, 4);
+            ActualizarFilaConLimite(_filaTipoCompaneros, esRemake ? $"{FormatearTipoCompaneros(h.tipoCompanerosNPC)} (Bloqueado)" : FormatearTipoCompaneros(h.tipoCompanerosNPC), (int)h.tipoCompanerosNPC, 0, 3);
+            ActualizarFilaConLimite(_filaCantidadAliados, esRemake ? $"{FormatearCantidadAliados(h.cantidadAliados)} (Bloqueado)" : FormatearCantidadAliados(h.cantidadAliados), h.cantidadAliados, 1, 4);
             if (_panelesHistoria[1] != null && _panelesHistoria[1].activeInHierarchy)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[1].GetComponent<RectTransform>());
             }
-            ActualizarFilaConLimite(_filaDuracion, FormatearDuracion(h.duracion), (int)h.duracion, 0, (int)perfil.maxDuracion);
+            ActualizarFilaConLimite(_filaDuracion, esRemake ? $"{FormatearDuracion(h.duracion)} (Bloqueado)" : FormatearDuracion(h.duracion), (int)h.duracion, 0, (int)perfil.maxDuracion);
             ActualizarFilaConLimite(_filaCinematicas, FormatearCinematicas(h.cinematicas), (int)h.cinematicas, 0, (int)perfil.maxCinematicas);
 
             _switchMultiplesFinales.estadoActivo = h.activarMultiplesFinales;
-            _switchMultiplesFinales.textoSwitch.text = h.activarMultiplesFinales ? "ACTIVADO" : "DESACTIVADO";
+            _switchMultiplesFinales.botonSwitch.interactable = !esRemake;
+            _switchMultiplesFinales.textoSwitch.text = h.activarMultiplesFinales
+                ? (esRemake ? "ACTIVADO (BLOQUEADO)" : "ACTIVADO")
+                : (esRemake ? "DESACTIVADO (BLOQUEADO)" : "DESACTIVADO");
             _filaFinalesAlternos.rootObj.SetActive(h.activarMultiplesFinales);
-            ActualizarFilaConLimite(_filaFinalesAlternos, FormatearFinalesAlternos(h.cantidadFinalesAlternos), h.cantidadFinalesAlternos, 1, 4);
+            ActualizarFilaConLimite(_filaFinalesAlternos, esRemake ? $"{FormatearFinalesAlternos(h.cantidadFinalesAlternos)} (Bloqueado)" : FormatearFinalesAlternos(h.cantidadFinalesAlternos), h.cantidadFinalesAlternos, 1, 4);
             ActualizarFilaConLimite(_filaMisionesSecundarias, FormatearMisionesSecundarias(h.cantidadMisionesSecundarias), h.cantidadMisionesSecundarias, 0, 30);
+
+            if (esRemake)
+            {
+                BloquearBotonesFila(_filaPersonajes);
+                BloquearBotonesFila(_filaProtagonistas);
+                BloquearBotonesFila(_filaVillanos);
+                BloquearBotonesFila(_filaSistemaDialogos);
+                BloquearBotonesFila(_filaTipoCompaneros);
+                BloquearBotonesFila(_filaCantidadAliados);
+                BloquearBotonesFila(_filaDuracion);
+                BloquearBotonesFila(_filaFinalesAlternos);
+            }
             if (_panelesHistoria[2] != null && _panelesHistoria[2].activeInHierarchy)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesHistoria[2].GetComponent<RectTransform>());
@@ -2822,6 +2886,13 @@ namespace GameStudioDeals.UI.Gameplay
             fila.etiquetaValor.text = bloqueadoTotal ? "Bloqueado (2D)" : textoValor;
             fila.botonAnterior.interactable = !bloqueadoTotal && actual > minimo;
             fila.botonSiguiente.interactable = !bloqueadoTotal && actual < maximo;
+        }
+
+        private static void BloquearBotonesFila(FilaSelectorUI fila)
+        {
+            if (fila == null) return;
+            if (fila.botonAnterior != null) fila.botonAnterior.interactable = false;
+            if (fila.botonSiguiente != null) fila.botonSiguiente.interactable = false;
         }
 
         private void AplicarTemaVisual()

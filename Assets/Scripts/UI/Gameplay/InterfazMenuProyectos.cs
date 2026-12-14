@@ -36,6 +36,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private TematicasJuegos tematicasJuegos;
         [SerializeField] private InterfazMotoresGraficos interfazMotoresGraficos;
         [SerializeField] private InterfazPortJuego interfazPortJuego;
+        [SerializeField] private InterfazSelectorSagaRemake interfazSelectorSagaRemake;
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
 
@@ -113,6 +114,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (tematicasJuegos == null) tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
             if (interfazMotoresGraficos == null) interfazMotoresGraficos = GetComponent<InterfazMotoresGraficos>() ?? FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include);
             if (interfazPortJuego == null) interfazPortJuego = GetComponent<InterfazPortJuego>() ?? FindAnyObjectByType<InterfazPortJuego>(FindObjectsInactive.Include);
+            if (interfazSelectorSagaRemake == null) interfazSelectorSagaRemake = GetComponent<InterfazSelectorSagaRemake>() ?? FindAnyObjectByType<InterfazSelectorSagaRemake>(FindObjectsInactive.Include);
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
             if (gameHudController == null) gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>(FindObjectsInactive.Include);
         }
@@ -145,16 +147,34 @@ namespace GameStudioDeals.UI.Gameplay
             _modalCanvasGroup.interactable = true;
             _modalCanvasGroup.blocksRaycasts = true;
 
-            ActualizarEstadoTarjetaPorts();
+            ActualizarEstadoTarjetasCapacidades();
             AplicarTemaVisual();
         }
 
-        private void ActualizarEstadoTarjetaPorts()
+        private void ActualizarEstadoTarjetasCapacidades()
         {
-            if (_tarjetas == null || _tarjetas.Length < 2 || _tarjetas[1] == null) return;
-            bool portsInvestigados = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapPorts);
-            _tarjetas[1].textoBadge.text = portsInvestigados ? "DISPONIBLE" : "REQUIERE I+D";
-            _tarjetas[1].textoAccionInferior.text = portsInvestigados ? "ELEGIR JUEGO  →" : "INVESTIGAR EN I+D  →";
+            if (_tarjetas == null) return;
+
+            if (_tarjetas.Length > 1 && _tarjetas[1] != null)
+            {
+                bool portsInvestigados = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapPorts);
+                _tarjetas[1].textoBadge.text = portsInvestigados ? "DISPONIBLE" : "REQUIERE I+D";
+                _tarjetas[1].textoAccionInferior.text = portsInvestigados ? "ELEGIR JUEGO  →" : "INVESTIGAR EN I+D  →";
+            }
+
+            if (_tarjetas.Length > 2 && _tarjetas[2] != null)
+            {
+                bool secInvestigadas = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapSecuelas);
+                _tarjetas[2].textoBadge.text = secInvestigadas ? "DISPONIBLE" : "REQUIERE I+D";
+                _tarjetas[2].textoAccionInferior.text = secInvestigadas ? "ELEGIR SAGA  →" : "INVESTIGAR EN I+D  →";
+            }
+
+            if (_tarjetas.Length > 3 && _tarjetas[3] != null)
+            {
+                bool remInvestigados = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapRemakes);
+                _tarjetas[3].textoBadge.text = remInvestigados ? "DISPONIBLE" : "REQUIERE I+D";
+                _tarjetas[3].textoAccionInferior.text = remInvestigados ? "ELEGIR CLÁSICO  →" : "INVESTIGAR EN I+D  →";
+            }
         }
 
         public void CerrarMenuProyectos()
@@ -251,6 +271,44 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazPortJuego != null)
             {
                 interfazPortJuego.AbrirInterfazPorts(_fuenteUI);
+            }
+        }
+
+        private void OnSecuelaSeleccionada()
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            if (!SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapSecuelas))
+            {
+                OnAbrirLaboratorioIDSeleccionado(CategoriaInvestigacion.CapacidadesEstudio);
+                return;
+            }
+            if (interfazSelectorSagaRemake == null)
+            {
+                interfazSelectorSagaRemake = gameObject.AddComponent<InterfazSelectorSagaRemake>();
+            }
+            if (interfazSelectorSagaRemake != null)
+            {
+                interfazSelectorSagaRemake.AbrirSelector(ModoSelectorSaga.Secuela, _fuenteUI);
+            }
+        }
+
+        private void OnRemakeSeleccionado()
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            if (!SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapRemakes))
+            {
+                OnAbrirLaboratorioIDSeleccionado(CategoriaInvestigacion.CapacidadesEstudio);
+                return;
+            }
+            if (interfazSelectorSagaRemake == null)
+            {
+                interfazSelectorSagaRemake = gameObject.AddComponent<InterfazSelectorSagaRemake>();
+            }
+            if (interfazSelectorSagaRemake != null)
+            {
+                interfazSelectorSagaRemake.AbrirSelector(ModoSelectorSaga.Remake, _fuenteUI);
             }
         }
 
@@ -384,21 +442,21 @@ namespace GameStudioDeals.UI.Gameplay
                 gridCont.transform,
                 "Tarjeta_Secuela",
                 titulo: "Secuela /\nSaga",
-                badge: "PRÓXIMAMENTE",
-                descripcion: "Continúa una saga ya lanzada conservando su temática y género base, con tecnología actualizada y bono de Hype inicial.",
-                accionInferior: "Próximamente",
-                habilitada: false,
-                onClick: null);
+                badge: "DISPONIBLE",
+                descripcion: "Continúa una saga con numeración romana automática (II, III, IV...), temática/género preseleccionados y 70% base de Hype.",
+                accionInferior: "ELEGIR SAGA  →",
+                habilitada: true,
+                onClick: OnSecuelaSeleccionada);
 
             _tarjetas[3] = CrearTarjetaProyecto(
                 gridCont.transform,
                 "Tarjeta_Remake",
                 titulo: "Remake\nClásico",
-                badge: "PRÓXIMAMENTE",
-                descripcion: "Reconstruye un clásico de tu catálogo con gráficos, audio y doblaje modernos ahorrando semanas y presupuesto.",
-                accionInferior: "Próximamente",
-                habilitada: false,
-                onClick: null);
+                badge: "DISPONIBLE",
+                descripcion: "Rehace un clásico con 5+ años en el mercado: historia y personajes fieles (bloqueados), más misiones secundarias y salto gráfico moderno.",
+                accionInferior: "ELEGIR CLÁSICO  →",
+                habilitada: true,
+                onClick: OnRemakeSeleccionado);
 
             _tarjetas[4] = CrearTarjetaProyecto(
                 gridCont.transform,

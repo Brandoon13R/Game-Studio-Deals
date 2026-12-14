@@ -143,6 +143,18 @@ namespace GameStudioDeals.UI.Gameplay
             public int anosDiferenciaPort = 0;
             public float factorAntiguedadPort = 1f;
             public float notaOriginalPort = 0f;
+
+            [Header("Metadatos de Saga / Secuela / Remake")]
+            public string nombreSagaBase = "";
+            public int numeroEntregaSaga = 1;
+            public string idJuegoOrigenSaga = "";
+            public string nombreJuegoOrigenSaga = "";
+            public int anoLanzamientoOrigen = 0;
+            public int exigenciaGraficaOriginalRemake = 0;
+            public int misionesSecundariasOriginalesRemake = 0;
+
+            public bool EsSecuela => tipoProyecto == TipoProyectoHype.Secuela;
+            public bool EsRemake => tipoProyecto == TipoProyectoHype.Remake;
         }
 
         [Header("Nombre y Costo de Producción Total Acumulado (USD)")]
@@ -529,6 +541,12 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
+            // Ahorro de pre-producción narrativa en Remakes (-20% semanas totales)
+            if (proyectoActualEnConfiguracion != null && proyectoActualEnConfiguracion.EsRemake)
+            {
+                totalBruto = Mathf.Max(4, Mathf.RoundToInt(totalBruto * (1f - SistemaSagasYRemakes.DescuentoSemanasRemake)));
+            }
+
             // Velocidad combinada del equipo contratado (Programadores + Diseñadores + Testers)
             Empleados gestorEmpleados = FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
             if (gestorEmpleados != null && gestorEmpleados.TotalContratados > 0)
@@ -908,6 +926,22 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.fansEsperandoProyecto = 0L;
             proyectoActualEnConfiguracion.porcentajeHypeProyecto = 0f;
             proyectoActualEnConfiguracion.desgloseHype = default;
+
+            if (tipoProyecto == TipoProyectoHype.NuevaIP)
+            {
+                proyectoActualEnConfiguracion.idProyecto = $"game_{DateTime.UtcNow.Ticks}";
+                proyectoActualEnConfiguracion.nombreSagaBase = "";
+                proyectoActualEnConfiguracion.numeroEntregaSaga = 1;
+                proyectoActualEnConfiguracion.idJuegoOrigenSaga = "";
+                proyectoActualEnConfiguracion.nombreJuegoOrigenSaga = "";
+                proyectoActualEnConfiguracion.anoLanzamientoOrigen = 0;
+                proyectoActualEnConfiguracion.exigenciaGraficaOriginalRemake = 0;
+                proyectoActualEnConfiguracion.misionesSecundariasOriginalesRemake = 0;
+                proyectoActualEnConfiguracion.esPortConsola = false;
+                proyectoActualEnConfiguracion.historia = new DatosHistoriaProyecto();
+                proyectoActualEnConfiguracion.lanzamiento = new DatosLanzamientoProyecto();
+                nombreVideojuegoActual = "Proyecto Sin Nombre";
+            }
 
             CalcularYActualizarHypeProyecto();
         }
