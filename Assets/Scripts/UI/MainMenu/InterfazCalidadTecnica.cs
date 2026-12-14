@@ -18,6 +18,7 @@ namespace GameStudioDeals.UI.MainMenu
         private class TarjetaSelectorTecnicoUI
         {
             public Image fondoTarjeta;
+            public LayoutElement layoutTarjeta;
             public TextMeshProUGUI titulo;
             public TextMeshProUGUI subtexto;
             public TextMeshProUGUI valor;
@@ -52,6 +53,7 @@ namespace GameStudioDeals.UI.MainMenu
         private class TarjetaAntiCheatUI
         {
             public Image fondoTarjeta;
+            public LayoutElement layoutTarjeta;
             public TextMeshProUGUI titulo;
             public TextMeshProUGUI descripcion;
             public Button btnSwitch;
@@ -142,7 +144,7 @@ namespace GameStudioDeals.UI.MainMenu
                 "Sin DRM gratis, activación online o nivel Denuvo (2014).",
                 () => onCambiarDRM?.Invoke(-1), () => onCambiarDRM?.Invoke(1), conBotonDesbloqueo: false);
             _swTelemetria = CrearTarjetaSwitch(f3, "Telemetría y Reporte de Crashes",
-                "Recopila fallos en vivo para parches rápidos (2008 • 5 PTS).",
+                "Recopila fallos en vivo para parches rápidos (2008 • I+D).",
                 onClickTelemetria);
 
             // SUB-PESTAÑA 2: Optimización y Accesibilidad (3 filas exactas x 2 columnas)
@@ -151,10 +153,10 @@ namespace GameStudioDeals.UI.MainMenu
             // Fila 1: Resolución Objetivo | Rendimiento Objetivo (FPS)
             Transform s2f1 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R1");
             _filaResolucion = CrearTarjetaSelector(s2f1, "Resolución Objetivo",
-                "De 480p gratis hasta 4K UHD (desbloqueo histórico + PTS).",
+                "De 480p gratis hasta 4K UHD (desbloqueo histórico + I+D).",
                 () => onCambiarResolucion?.Invoke(-1), () => onCambiarResolucion?.Invoke(1), conBotonDesbloqueo: true);
             _filaFPS = CrearTarjetaSelector(s2f1, "Rendimiento Objetivo (FPS)",
-                "De 30 FPS gratis hasta 240 Hz desbloqueados (histórico + PTS).",
+                "De 30 FPS gratis hasta 240 Hz desbloqueados (histórico + I+D).",
                 () => onCambiarFPS?.Invoke(-1), () => onCambiarFPS?.Invoke(1), conBotonDesbloqueo: true);
 
             // Fila 2: Optimización de Hardware | Reescalado Inteligente (DLSS / FSR)
@@ -163,16 +165,16 @@ namespace GameStudioDeals.UI.MainMenu
                 "Estándar, Gama Media-Baja o Carga SSD Ultra Optimizada (2018).",
                 () => onCambiarOptimizacion?.Invoke(-1), () => onCambiarOptimizacion?.Invoke(1), conBotonDesbloqueo: false);
             _swReescalado = CrearTarjetaSwitch(s2f2, "Reescalado Inteligente (DLSS / FSR)",
-                "Compensa gráficos Ultra y Ray Tracing sin perder FPS (2019 • 15 PTS).",
+                "Compensa gráficos Ultra y Ray Tracing sin perder FPS (2019 • I+D).",
                 onClickReescalado);
 
             // Fila 3: Accesibilidad Visual y Auditiva | Accesibilidad de Jugabilidad
             Transform s2f3 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R3");
             _swAccVisual = CrearTarjetaSwitch(s2f3, "Accesibilidad Visual y Auditiva",
-                "Daltonismo, alto contraste y subtítulos escalables. Suma reputación y fans (2005 • 5 PTS).",
+                "Daltonismo, alto contraste y subtítulos escalables. Suma reputación y fans (2005 • I+D).",
                 onClickAccVisual);
             _swAccJugabilidad = CrearTarjetaSwitch(s2f3, "Accesibilidad de Jugabilidad",
-                "Remapeo completo, vibración ajustable y modo asistido. Reduce abandono casual (2000 • 5 PTS).",
+                "Remapeo completo, vibración ajustable y modo asistido. Reduce abandono casual (2000 • I+D).",
                 onClickAccJugabilidad);
         }
 
@@ -215,6 +217,13 @@ namespace GameStudioDeals.UI.MainMenu
                 : (_tarjetaAntiCheat.activo ? "ACTIVADO" : "DESACTIVADO");
 
             _tarjetaAntiCheat.filaSelectorObj.SetActive(_tarjetaAntiCheat.activo);
+            if (_tarjetaAntiCheat.layoutTarjeta != null)
+            {
+                float altoAC = _tarjetaAntiCheat.activo ? 96f : 72f;
+                _tarjetaAntiCheat.layoutTarjeta.minHeight = altoAC;
+                _tarjetaAntiCheat.layoutTarjeta.preferredHeight = altoAC;
+                _tarjetaAntiCheat.layoutTarjeta.flexibleHeight = 0f;
+            }
             EstadoDesbloqueoOpcion estAC = CalidadTecnicaJuegos.EvaluarEstadoAntiCheat(t.nivelAntiCheat, anoActual);
             _tarjetaAntiCheat.estadoNivel = estAC;
             _tarjetaAntiCheat.valorNivel.text = estAC == EstadoDesbloqueoOpcion.BloqueadoPorAno
@@ -253,8 +262,8 @@ namespace GameStudioDeals.UI.MainMenu
             ResolucionObjetivo resCap = t.resolucionObjetivo;
             ActualizarSelector(_filaResolucion, txtRes, (int)t.resolucionObjetivo, 0, 4, estRes,
                 estRes == EstadoDesbloqueoOpcion.ListoParaInvestigar,
-                $"DESBLOQUEAR ({ptsRes} PTS)",
-                tienePuntos != null && tienePuntos(ptsRes),
+                "INVESTIGAR EN I+D",
+                true,
                 () => onDesbloquearRes?.Invoke(resCap));
 
             // 2. Rendimiento Objetivo FPS (4 niveles, 3 estados)
@@ -262,12 +271,11 @@ namespace GameStudioDeals.UI.MainMenu
             string txtFps = estFps == EstadoDesbloqueoOpcion.BloqueadoPorAno
                 ? $"{CalidadTecnicaJuegos.FormatearFPS(t.rendimientoFPS)} — Disponible en {CalidadTecnicaJuegos.ObtenerAnoFPS(t.rendimientoFPS)}"
                 : CalidadTecnicaJuegos.FormatearFPS(t.rendimientoFPS);
-            int ptsFps = CalidadTecnicaJuegos.ObtenerCostoPTSFPS(t.rendimientoFPS);
             RendimientoFPS fpsCap = t.rendimientoFPS;
             ActualizarSelector(_filaFPS, txtFps, (int)t.rendimientoFPS, 0, 3, estFps,
                 estFps == EstadoDesbloqueoOpcion.ListoParaInvestigar,
-                $"DESBLOQUEAR ({ptsFps} PTS)",
-                tienePuntos != null && tienePuntos(ptsFps),
+                "INVESTIGAR EN I+D",
+                true,
                 () => onDesbloquearFps?.Invoke(fpsCap));
 
             // 3. Optimización de Hardware (3 niveles, SSD en 2018)
@@ -320,6 +328,13 @@ namespace GameStudioDeals.UI.MainMenu
                     ui.txtDesbloquear.text = textoUnlock;
                 }
             }
+            if (ui.layoutTarjeta != null)
+            {
+                float alto = mostrarUnlock ? 96f : 72f;
+                ui.layoutTarjeta.minHeight = alto;
+                ui.layoutTarjeta.preferredHeight = alto;
+                ui.layoutTarjeta.flexibleHeight = 0f;
+            }
         }
 
         private static void ActualizarSwitchConDesbloqueo(
@@ -341,13 +356,12 @@ namespace GameStudioDeals.UI.MainMenu
             }
             else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
             {
-                int costoPts = CalidadTecnicaJuegos.ObtenerCostoPTSSwitch(tipo);
                 sw.bloqueado = false;
                 sw.requiereDesbloqueo = true;
                 sw.activo = false;
-                sw.asequible = tienePuntos != null && tienePuntos(costoPts);
+                sw.asequible = true;
                 sw.boton.interactable = true;
-                sw.txtBoton.text = $"DESBLOQUEAR ({costoPts} PTS)";
+                sw.txtBoton.text = "INVESTIGAR EN I+D";
             }
             else
             {
@@ -449,7 +463,7 @@ namespace GameStudioDeals.UI.MainMenu
             obj.transform.SetParent(parent, false);
             EstirarRect(obj.GetComponent<RectTransform>());
             VerticalLayoutGroup vlg = obj.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 8f;
+            vlg.spacing = 6f;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -460,10 +474,11 @@ namespace GameStudioDeals.UI.MainMenu
 
         private static Transform CrearFilaDosColumnas(Transform parent, string nombre)
         {
-            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
+            row.GetComponent<LayoutElement>().flexibleHeight = 0f;
             HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 12f;
+            hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.UpperCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -486,29 +501,39 @@ namespace GameStudioDeals.UI.MainMenu
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 104f;
-            le.minHeight = 104f;
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 6, 6);
-            vlg.spacing = 3f;
+            vlg.padding = new RectOffset(12, 10, 5, 5);
+            vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement titLe = lblTit.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 16f;
+            titLe.preferredHeight = 16f;
+            titLe.flexibleHeight = 0f;
 
-            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblSub.textWrappingMode = TextWrappingModes.Normal;
             lblSub.overflowMode = TextOverflowModes.Ellipsis;
-            lblSub.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            LayoutElement subLe = lblSub.gameObject.AddComponent<LayoutElement>();
+            subLe.minHeight = 16f;
+            subLe.preferredHeight = 16f;
+            subLe.flexibleHeight = 0f;
 
             GameObject selRow = new GameObject("FilaSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             selRow.transform.SetParent(card.transform, false);
-            selRow.GetComponent<LayoutElement>().preferredHeight = 26f;
+            LayoutElement selLe = selRow.GetComponent<LayoutElement>();
+            selLe.minHeight = 24f;
+            selLe.preferredHeight = 24f;
+            selLe.flexibleHeight = 0f;
             HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
@@ -517,18 +542,24 @@ namespace GameStudioDeals.UI.MainMenu
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            CrearBoton(selRow.transform, "BtnPrev", "<", 13f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
-            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnPrev", "<", 12.5f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            LayoutElement prevLe = bPrev.gameObject.AddComponent<LayoutElement>();
+            prevLe.preferredWidth = 32f;
+            prevLe.flexibleHeight = 0f;
             bPrev.onClick.AddListener(() => onPrev?.Invoke());
 
-            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 12f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center);
             lblVal.enableAutoSizing = true;
             lblVal.fontSizeMin = 9f;
-            lblVal.fontSizeMax = 12f;
-            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            lblVal.fontSizeMax = 11.5f;
+            LayoutElement valLe = lblVal.gameObject.AddComponent<LayoutElement>();
+            valLe.flexibleWidth = 1f;
+            valLe.flexibleHeight = 0f;
 
-            CrearBoton(selRow.transform, "BtnNext", ">", 13f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
-            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnNext", ">", 12.5f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            LayoutElement nextLe = bNext.gameObject.AddComponent<LayoutElement>();
+            nextLe.preferredWidth = 32f;
+            nextLe.flexibleHeight = 0f;
             bNext.onClick.AddListener(() => onNext?.Invoke());
 
             Button bUnlock = null;
@@ -536,14 +567,18 @@ namespace GameStudioDeals.UI.MainMenu
             TextMeshProUGUI tU = null;
             if (conBotonDesbloqueo)
             {
-                CrearBoton(card.transform, "BtnDesbloquear", "DESBLOQUEAR", 10.5f, FontStyles.Bold, out bUnlock, out bgU, out tU);
-                bUnlock.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+                CrearBoton(card.transform, "BtnDesbloquear", "INVESTIGAR EN I+D", 10f, FontStyles.Bold, out bUnlock, out bgU, out tU);
+                LayoutElement uLe = bUnlock.gameObject.AddComponent<LayoutElement>();
+                uLe.minHeight = 22f;
+                uLe.preferredHeight = 22f;
+                uLe.flexibleHeight = 0f;
                 bUnlock.gameObject.SetActive(false);
             }
 
             var ui = new TarjetaSelectorTecnicoUI
             {
                 fondoTarjeta = card.GetComponent<Image>(),
+                layoutTarjeta = le,
                 titulo = lblTit,
                 subtexto = lblSub,
                 valor = lblVal,
@@ -573,28 +608,38 @@ namespace GameStudioDeals.UI.MainMenu
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 104f;
-            le.minHeight = 104f;
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 6, 6);
-            vlg.spacing = 4f;
+            vlg.padding = new RectOffset(12, 10, 5, 5);
+            vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement titLe = lblTit.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 16f;
+            titLe.preferredHeight = 16f;
+            titLe.flexibleHeight = 0f;
 
-            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblDesc.textWrappingMode = TextWrappingModes.Normal;
             lblDesc.overflowMode = TextOverflowModes.Ellipsis;
-            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+            LayoutElement descLe = lblDesc.gameObject.AddComponent<LayoutElement>();
+            descLe.minHeight = 18f;
+            descLe.preferredHeight = 18f;
+            descLe.flexibleHeight = 0f;
 
-            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 11.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
-            btn.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 10.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
+            LayoutElement btnLe = btn.gameObject.AddComponent<LayoutElement>();
+            btnLe.minHeight = 22f;
+            btnLe.preferredHeight = 22f;
+            btnLe.flexibleHeight = 0f;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
             var sw = new TarjetaSwitchTecnicoUI
@@ -618,12 +663,13 @@ namespace GameStudioDeals.UI.MainMenu
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 104f;
-            le.minHeight = 104f;
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 6, 6);
-            vlg.spacing = 4f;
+            vlg.padding = new RectOffset(12, 10, 5, 5);
+            vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -632,7 +678,10 @@ namespace GameStudioDeals.UI.MainMenu
 
             GameObject topRow = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             topRow.transform.SetParent(card.transform, false);
-            topRow.GetComponent<LayoutElement>().preferredHeight = 24f;
+            LayoutElement topLe = topRow.GetComponent<LayoutElement>();
+            topLe.minHeight = 22f;
+            topLe.preferredHeight = 22f;
+            topLe.flexibleHeight = 0f;
             HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
             topHlg.spacing = 8f;
             topHlg.childAlignment = TextAnchor.MiddleLeft;
@@ -641,25 +690,34 @@ namespace GameStudioDeals.UI.MainMenu
             topHlg.childForceExpandWidth = false;
             topHlg.childForceExpandHeight = true;
 
-            TextMeshProUGUI lblTit = CrearTexto(topRow.transform, "Titulo", "Sistema Anti-Cheat", 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTit.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            TextMeshProUGUI lblTit = CrearTexto(topRow.transform, "Titulo", "Sistema Anti-Cheat", 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement titLe = lblTit.gameObject.AddComponent<LayoutElement>();
+            titLe.flexibleWidth = 1f;
+            titLe.flexibleHeight = 0f;
 
-            CrearBoton(topRow.transform, "BtnSwitchAC", "DESACTIVADO", 10.5f, FontStyles.Bold, out Button btnSw, out Image bgSw, out TextMeshProUGUI txtSw);
+            CrearBoton(topRow.transform, "BtnSwitchAC", "DESACTIVADO", 10f, FontStyles.Bold, out Button btnSw, out Image bgSw, out TextMeshProUGUI txtSw);
             LayoutElement swLe = btnSw.gameObject.AddComponent<LayoutElement>();
-            swLe.preferredWidth = 148f;
-            swLe.minWidth = 140f;
+            swLe.preferredWidth = 138f;
+            swLe.minWidth = 128f;
+            swLe.flexibleHeight = 0f;
             btnSw.onClick.AddListener(() => onToggle?.Invoke());
 
             TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion",
                 "Solo disponible con PvP / Battle Royale (Pestaña 5). Básico, Servidor o Kernel (2015).",
-                9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+                9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblDesc.textWrappingMode = TextWrappingModes.Normal;
             lblDesc.overflowMode = TextOverflowModes.Ellipsis;
-            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
+            LayoutElement descLe = lblDesc.gameObject.AddComponent<LayoutElement>();
+            descLe.minHeight = 22f;
+            descLe.preferredHeight = 22f;
+            descLe.flexibleHeight = 0f;
 
             GameObject selRow = new GameObject("SelectorNivelAC", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             selRow.transform.SetParent(card.transform, false);
-            selRow.GetComponent<LayoutElement>().preferredHeight = 26f;
+            LayoutElement selLe = selRow.GetComponent<LayoutElement>();
+            selLe.minHeight = 24f;
+            selLe.preferredHeight = 24f;
+            selLe.flexibleHeight = 0f;
             HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
@@ -668,23 +726,30 @@ namespace GameStudioDeals.UI.MainMenu
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            CrearBoton(selRow.transform, "BtnPrev", "<", 13f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
-            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnPrev", "<", 12.5f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            LayoutElement prevLe = bPrev.gameObject.AddComponent<LayoutElement>();
+            prevLe.preferredWidth = 32f;
+            prevLe.flexibleHeight = 0f;
             bPrev.onClick.AddListener(() => onCambiarNivel?.Invoke(-1));
 
-            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "Básico (+$80K)", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "Básico (+$80K)", 11f, FontStyles.Bold, TextAlignmentOptions.Center);
             lblVal.enableAutoSizing = true;
             lblVal.fontSizeMin = 9f;
-            lblVal.fontSizeMax = 11.5f;
-            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            lblVal.fontSizeMax = 11f;
+            LayoutElement valLe = lblVal.gameObject.AddComponent<LayoutElement>();
+            valLe.flexibleWidth = 1f;
+            valLe.flexibleHeight = 0f;
 
-            CrearBoton(selRow.transform, "BtnNext", ">", 13f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
-            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnNext", ">", 12.5f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            LayoutElement nextLe = bNext.gameObject.AddComponent<LayoutElement>();
+            nextLe.preferredWidth = 32f;
+            nextLe.flexibleHeight = 0f;
             bNext.onClick.AddListener(() => onCambiarNivel?.Invoke(1));
 
             return new TarjetaAntiCheatUI
             {
                 fondoTarjeta = card.GetComponent<Image>(),
+                layoutTarjeta = le,
                 titulo = lblTit,
                 descripcion = lblDesc,
                 btnSwitch = btnSw,

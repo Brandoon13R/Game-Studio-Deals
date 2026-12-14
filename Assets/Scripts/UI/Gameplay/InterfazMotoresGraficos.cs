@@ -730,7 +730,7 @@ namespace GameStudioDeals.UI.Gameplay
             _inputNombreMotorPropio.characterLimit = 28;
 
             _txtCostoCrearMotor = CrearTexto(_panelPropioBloqueado.transform, "CostoCrear",
-                $"Inversión de I+D requerida: {MotoresGraficos.CostoCrearMotorPropioPTS} PTS  •  ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD",
+                $"Inversión de ingeniería: ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD (requiere investigar Arquitectura de Motor Propio en I+D)",
                 14f, FontStyles.Bold, TextAlignmentOptions.Center);
             _txtCostoCrearMotor.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
 
@@ -991,7 +991,6 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
 
             int ano = motoresManager != null ? motoresManager.AnoActualJuego : 2000;
-            int pts = studioHudController != null ? studioHudController.CurrentResearchPoints : 0;
             long usd = studioHudController != null ? studioHudController.CurrentMoneyMxn : 0L;
 
             _txtMigas.text = _modoCreacionNuevoJuego
@@ -1000,12 +999,15 @@ namespace GameStudioDeals.UI.Gameplay
             _txtTitulo.text = _modoCreacionNuevoJuego
                 ? "Elige el Motor Gráfico para tu Videojuego"
                 : "Motores Gráficos e Ingeniería Propia";
-            _txtRecursos.text = $"Año {ano}  •  {pts} PTS  •  ${usd:N0} USD";
+            _txtRecursos.text = $"Año {ano}  •  ${usd:N0} USD";
 
             bool tienePropio = motoresManager != null && motoresManager.TieneMotorPropioCreado;
+            bool investigadoPropio = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapMotorPropio);
             _txtTabPropio.text = tienePropio
                 ? $"2. MI MOTOR PROPIO ({motoresManager.MotorPropio.nombreMotor} {motoresManager.MotorPropio.VersionFormateada})"
-                : $"2. MI MOTOR GRÁFICO PROPIO (BLOQUEADO • {MotoresGraficos.CostoCrearMotorPropioPTS} PTS)";
+                : (investigadoPropio
+                    ? $"2. MI MOTOR GRÁFICO PROPIO (LISTO PARA CREAR • ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD)"
+                    : "2. MI MOTOR GRÁFICO PROPIO (REQUIERE I+D)");
 
             _panelTercerosRoot.SetActive(_pestanaActual == PestanaPrincipalMotor.MotoresTerceros);
             _panelPropioRoot.SetActive(_pestanaActual == PestanaPrincipalMotor.MotorPropio);
@@ -1167,8 +1169,8 @@ namespace GameStudioDeals.UI.Gameplay
                 bool puede = motoresManager != null && motoresManager.PuedeCrearMotorPropio(out motivo);
                 _btnCrearMotorPropio.interactable = puede;
                 _txtCostoCrearMotor.text = puede
-                    ? $"Inversión I+D: {MotoresGraficos.CostoCrearMotorPropioPTS} PTS  •  ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD  (Disponible)"
-                    : $"Inversión I+D: {MotoresGraficos.CostoCrearMotorPropioPTS} PTS  •  ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD  —  {motivo}";
+                    ? $"Inversión de ingeniería: ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD  (I+D completada ✓)"
+                    : $"Inversión de ingeniería: ${MotoresGraficos.CostoCrearMotorPropioUSD:N0} USD  —  {motivo}";
                 return;
             }
 
@@ -1201,7 +1203,7 @@ namespace GameStudioDeals.UI.Gameplay
                         f.pips[p].color = p < nv ? acento : pipOff;
                     }
 
-                    bool puede = motoresManager.PuedeMejorarModulo(f.modulo, out string motivo, out int pts, out long usd);
+                    bool puede = motoresManager.PuedeMejorarModulo(f.modulo, out string motivo, out _, out long usd);
                     f.btnMejorar.interactable = puede;
                     if (nv >= 5)
                     {
@@ -1209,7 +1211,7 @@ namespace GameStudioDeals.UI.Gameplay
                     }
                     else if (puede)
                     {
-                        f.txtBtnMejorar.text = $"MEJORAR → NV. {nv + 1}\n{pts} PTS • {IdiomaDoblajeJuegos.FormatearCostoCorto(usd)}";
+                        f.txtBtnMejorar.text = $"MEJORAR → NV. {nv + 1}\n{IdiomaDoblajeJuegos.FormatearCostoCorto(usd)}";
                     }
                     else
                     {

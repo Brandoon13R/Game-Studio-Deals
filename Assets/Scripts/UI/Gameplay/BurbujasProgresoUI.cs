@@ -40,6 +40,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private float distanciaSubidaPx = 88f;
 
         private RectTransform _contenedorBurbujas;
+        private CanvasGroup _contenedorCanvasGroup;
         private TMP_FontAsset _fuenteUI;
         private readonly Queue<BurbujaVisual> _pool = new Queue<BurbujaVisual>();
         private readonly List<BurbujaVisual> _activas = new List<BurbujaVisual>();
@@ -91,6 +92,19 @@ namespace GameStudioDeals.UI.Gameplay
             DetenerYReciclarTodas();
         }
 
+        private void LateUpdate()
+        {
+            if (_contenedorCanvasGroup == null) return;
+            bool ocultarPorModal = CamaraEstudio3D.HayAlgunModalAbierto();
+            float alphaObj = ocultarPorModal ? 0f : 1f;
+            if (!Mathf.Approximately(_contenedorCanvasGroup.alpha, alphaObj))
+            {
+                _contenedorCanvasGroup.alpha = alphaObj;
+                _contenedorCanvasGroup.interactable = false;
+                _contenedorCanvasGroup.blocksRaycasts = false;
+            }
+        }
+
         public void DetenerYLimpiarBurbujas()
         {
             DetenerYReciclarTodas();
@@ -139,8 +153,11 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
             if (canvasDestino == null) return;
 
-            GameObject contObj = new GameObject("BurbujasProgresoLayer", typeof(RectTransform));
+            GameObject contObj = new GameObject("BurbujasProgresoLayer", typeof(RectTransform), typeof(CanvasGroup));
             contObj.transform.SetParent(canvasDestino.transform, false);
+            _contenedorCanvasGroup = contObj.GetComponent<CanvasGroup>();
+            _contenedorCanvasGroup.interactable = false;
+            _contenedorCanvasGroup.blocksRaycasts = false;
             _contenedorBurbujas = contObj.GetComponent<RectTransform>();
             _contenedorBurbujas.anchorMin = Vector2.zero;
             _contenedorBurbujas.anchorMax = Vector2.one;
@@ -209,6 +226,7 @@ namespace GameStudioDeals.UI.Gameplay
         /// </summary>
         public void GenerarBurbujaVisual(TipoBurbuja tipo, int cantidad = 1)
         {
+            if (CamaraEstudio3D.HayAlgunModalAbierto()) return;
             ResolverReferencias();
             AsegurarContenedorUI();
             if (_contenedorBurbujas == null || !gameObject.activeInHierarchy) return;

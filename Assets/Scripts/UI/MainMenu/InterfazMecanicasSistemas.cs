@@ -214,12 +214,13 @@ namespace GameStudioDeals.UI.MainMenu
             GameObject masterCard = new GameObject("Switch_ActivarJuegoComoServicio", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             masterCard.transform.SetParent(_panelSub2Root.transform, false);
             LayoutElement mLe = masterCard.GetComponent<LayoutElement>();
-            mLe.preferredHeight = 68f;
-            mLe.minHeight = 68f;
+            mLe.preferredHeight = 64f;
+            mLe.minHeight = 64f;
+            mLe.flexibleHeight = 0f;
             _bgSwitchPrincipalServicio = masterCard.GetComponent<Image>();
 
             VerticalLayoutGroup mVlg = masterCard.GetComponent<VerticalLayoutGroup>();
-            mVlg.padding = new RectOffset(16, 16, 6, 6);
+            mVlg.padding = new RectOffset(14, 14, 5, 5);
             mVlg.spacing = 3f;
             mVlg.childAlignment = TextAnchor.UpperLeft;
             mVlg.childControlWidth = true;
@@ -229,7 +230,10 @@ namespace GameStudioDeals.UI.MainMenu
 
             GameObject mTop = new GameObject("FilaSuperior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             mTop.transform.SetParent(masterCard.transform, false);
-            mTop.GetComponent<LayoutElement>().preferredHeight = 26f;
+            LayoutElement mTopLe = mTop.GetComponent<LayoutElement>();
+            mTopLe.minHeight = 24f;
+            mTopLe.preferredHeight = 24f;
+            mTopLe.flexibleHeight = 0f;
             HorizontalLayoutGroup mTopHlg = mTop.GetComponent<HorizontalLayoutGroup>();
             mTopHlg.spacing = 12f;
             mTopHlg.childAlignment = TextAnchor.MiddleLeft;
@@ -263,8 +267,9 @@ namespace GameStudioDeals.UI.MainMenu
             _mensajeServicioDesactivadoObj = new GameObject("MensajeServicioDesactivado", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             _mensajeServicioDesactivadoObj.transform.SetParent(_panelSub2Root.transform, false);
             LayoutElement msgLe = _mensajeServicioDesactivadoObj.GetComponent<LayoutElement>();
-            msgLe.preferredHeight = 110f;
-            msgLe.minHeight = 110f;
+            msgLe.preferredHeight = 96f;
+            msgLe.minHeight = 96f;
+            msgLe.flexibleHeight = 0f;
             _bgMensajeServicioDesactivado = _mensajeServicioDesactivadoObj.GetComponent<Image>();
             _bgMensajeServicioDesactivado.raycastTarget = false;
 
@@ -289,10 +294,11 @@ namespace GameStudioDeals.UI.MainMenu
             DefinicionOpcionServicio[] opciones = JuegosDeServicio.CatalogoOpciones;
             for (int i = 0; i < opciones.Length; i += 2)
             {
-                GameObject row = new GameObject($"FilaServicio_{i / 2}", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+                GameObject row = new GameObject($"FilaServicio_{i / 2}", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
                 row.transform.SetParent(_contenedorOpcionesServicioObj.transform, false);
+                row.GetComponent<LayoutElement>().flexibleHeight = 0f;
                 HorizontalLayoutGroup rowHlg = row.GetComponent<HorizontalLayoutGroup>();
-                rowHlg.spacing = 12f;
+                rowHlg.spacing = 10f;
                 rowHlg.childAlignment = TextAnchor.UpperCenter;
                 rowHlg.childControlWidth = true;
                 rowHlg.childControlHeight = true;
@@ -320,11 +326,12 @@ namespace GameStudioDeals.UI.MainMenu
             cardLe.minWidth = 0f;
             cardLe.preferredWidth = 0f;
             cardLe.flexibleWidth = 1f;
-            cardLe.preferredHeight = 76f;
-            cardLe.minHeight = 76f;
+            cardLe.preferredHeight = 68f;
+            cardLe.minHeight = 68f;
+            cardLe.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 5, 5);
+            vlg.padding = new RectOffset(12, 10, 5, 5);
             vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
@@ -334,7 +341,10 @@ namespace GameStudioDeals.UI.MainMenu
 
             GameObject topRow = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             topRow.transform.SetParent(card.transform, false);
-            topRow.GetComponent<LayoutElement>().preferredHeight = 17f;
+            LayoutElement topLe = topRow.GetComponent<LayoutElement>();
+            topLe.minHeight = 16f;
+            topLe.preferredHeight = 16f;
+            topLe.flexibleHeight = 0f;
             HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
             topHlg.spacing = 6f;
             topHlg.childAlignment = TextAnchor.MiddleLeft;

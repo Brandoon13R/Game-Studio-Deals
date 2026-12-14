@@ -1546,7 +1546,7 @@ namespace GameStudioDeals.UI.Gameplay
                 if (dob != null && dob.activarDoblaje && !IdiomaDoblajeJuegos.EstaEstudioDesbloqueado(dob.indiceEmpresaDoblaje))
                 {
                     DatosEmpresaDoblaje emp = IdiomaDoblajeJuegos.ObtenerEmpresaDoblaje(dob.indiceEmpresaDoblaje);
-                    pendientes.Add($"Estudio {emp.nombre} (Falta desbloquear: {IdiomaDoblajeJuegos.CostoDesbloqueoEstudioPTS} PTS)");
+                    pendientes.Add($"Estudio {emp.nombre} (Investigar en Laboratorio I+D)");
                 }
 
                 pendientes.AddRange(CalidadTecnicaJuegos.ObtenerOpcionesTecnicasPendientes(

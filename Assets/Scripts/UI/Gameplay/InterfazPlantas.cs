@@ -61,13 +61,16 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnIrAEmpleados;
         private Image _bgBtnIrAEmpleados;
         private TextMeshProUGUI _txtBtnIrAEmpleados;
+        private Button _btnIrALabID;
+        private Image _bgBtnIrALabID;
+        private TextMeshProUGUI _txtBtnIrALabID;
         private Button _btnCerrar;
         private Image _bgBtnCerrar;
         private TextMeshProUGUI _txtBtnCerrar;
 
-        private readonly Button[] _btnsPestana = new Button[4];
-        private readonly Image[] _bgsPestana = new Image[4];
-        private readonly TextMeshProUGUI[] _txtsPestana = new TextMeshProUGUI[4];
+        private readonly Button[] _btnsPestana = new Button[5];
+        private readonly Image[] _bgsPestana = new Image[5];
+        private readonly TextMeshProUGUI[] _txtsPestana = new TextMeshProUGUI[5];
 
         private Image _bgInfoDept;
         private TextMeshProUGUI _txtDeptTitulo;
@@ -227,6 +230,16 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private void OnClickIrALabID()
+        {
+            CerrarInterfazPlantas();
+            InterfazInvestigacion lab = GetComponent<InterfazInvestigacion>() ?? FindAnyObjectByType<InterfazInvestigacion>(FindObjectsInactive.Include);
+            if (lab != null)
+            {
+                lab.AbrirInterfazInvestigacion(_fuenteUI);
+            }
+        }
+
         // =====================================================================
         // CONSTRUCCIÓN DE PANTALLA COMPLETA (4 PESTAÑAS + PLANO + 3 NIVELES)
         // =====================================================================
@@ -279,7 +292,7 @@ namespace GameStudioDeals.UI.Gameplay
             hv.childForceExpandWidth = true;
             hv.childForceExpandHeight = false;
 
-            _txtMigas = CrearTexto(hIzq.transform, "Migas", "EXPANSIÓN E INSTALACIONES DEL ESTUDIO • 4 DEPARTAMENTOS", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _txtMigas = CrearTexto(hIzq.transform, "Migas", "EXPANSIÓN E INSTALACIONES DEL ESTUDIO • 5 DEPARTAMENTOS", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
             LayoutElement mLe = _txtMigas.gameObject.AddComponent<LayoutElement>();
             mLe.minHeight = 16f; mLe.preferredHeight = 16f; mLe.flexibleHeight = 0f;
             _txtTitulo = CrearTexto(hIzq.transform, "Titulo", "Plantas y Oficinas del Estudio", 23f, FontStyles.Bold, TextAlignmentOptions.Left);
@@ -290,15 +303,17 @@ namespace GameStudioDeals.UI.Gameplay
             LayoutElement rgLe = _txtResumenGlobal.gameObject.AddComponent<LayoutElement>();
             rgLe.preferredWidth = 360f; rgLe.minHeight = 36f; rgLe.preferredHeight = 36f; rgLe.flexibleHeight = 0f;
 
+            CrearBoton(header.transform, "BtnLabID", "LABORATORIO I+D", 160f, 38f, OnClickIrALabID,
+                out _btnIrALabID, out _bgBtnIrALabID, out _txtBtnIrALabID);
             CrearBoton(header.transform, "BtnEmpleados", "CONTRATAR PERSONAL  →", 200f, 38f, OnClickIrAEmpleados,
                 out _btnIrAEmpleados, out _bgBtnIrAEmpleados, out _txtBtnIrAEmpleados);
             CrearBoton(header.transform, "BtnCerrar", "VOLVER AL JUEGO (ESC)", 190f, 38f, CerrarInterfazPlantas,
                 out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
 
-            // 2. BARRA DE 4 PESTAÑAS (DESARROLLO | TESTER | DISEÑO | CIBERSEGURIDAD)
-            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra4Pestanas", 42f, 10f);
-            string[] nombresTabs = { "1. DESARROLLO", "2. TESTER", "3. DISEÑO", "4. CIBERSEGURIDAD" };
-            for (int i = 0; i < 4; i++)
+            // 2. BARRA DE 5 PESTAÑAS (DESARROLLO | TESTER | DISEÑO | CIBERSEGURIDAD | INVESTIGACIÓN)
+            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra5Pestanas", 42f, 8f);
+            string[] nombresTabs = { "1. DESARROLLO", "2. TESTER", "3. DISEÑO", "4. CIBERSEGURIDAD", "5. INVESTIGACIÓN I+D" };
+            for (int i = 0; i < 5; i++)
             {
                 TipoOficinaPlanta cap = (TipoOficinaPlanta)i;
                 CrearBotonFlexible(barraTabs.transform, $"Tab_{cap}", nombresTabs[i], 42f, () =>
@@ -471,8 +486,8 @@ namespace GameStudioDeals.UI.Gameplay
             ui.txtDiseno = CrearTexto(inner.transform, "Diseno", "", 11.5f, FontStyles.Normal, TextAlignmentOptions.Left);
             ui.txtDiseno.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
 
-            PlantasOficinas.ObtenerCostoNivel(nivel, out long usd, out int pts);
-            ui.txtCosto = CrearTexto(inner.transform, "Costo", $"Costo: ${usd:N0} USD  •  {pts} PTS", 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            PlantasOficinas.ObtenerCostoNivel(nivel, out long usd, out _);
+            ui.txtCosto = CrearTexto(inner.transform, "Costo", $"Costo: ${usd:N0} USD", 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
             ui.txtCosto.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
 
             int capLvl = nivel;
@@ -492,14 +507,13 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
 
             long usd = studioHudController != null ? studioHudController.CurrentMoneyMxn : 0L;
-            int pts = studioHudController != null ? studioHudController.CurrentResearchPoints : 0;
             int totalEmp = empleadosManager != null ? empleadosManager.TotalContratados : 0;
             int capTotal = plantasManager != null ? plantasManager.CapacidadTotalEstudio : 0;
 
-            _txtResumenGlobal.text = $"${usd:N0} USD  •  {pts} PTS  •  Personal: {totalEmp}/{capTotal}";
+            _txtResumenGlobal.text = $"${usd:N0} USD  •  Personal: {totalEmp}/{capTotal}";
 
-            // Etiquetas de las 4 pestañas con nivel actual
-            for (int i = 0; i < 4; i++)
+            // Etiquetas de las 5 pestañas con nivel actual
+            for (int i = 0; i < 5; i++)
             {
                 TipoOficinaPlanta of = (TipoOficinaPlanta)i;
                 int nv = plantasManager.ObtenerNivelOficina(of);
@@ -507,7 +521,8 @@ namespace GameStudioDeals.UI.Gameplay
                 int empDept = empleadosManager.ContarEmpleadosPorRol(rol);
                 int capDept = plantasManager.ObtenerCapacidadOficina(of);
                 string estadoTab = nv == 0 ? "BLOQ." : $"NV.{nv} ({empDept}/{capDept})";
-                _txtsPestana[i].text = $"{PlantasOficinas.ObtenerNombreOficina(of).ToUpperInvariant()}  •  {estadoTab}";
+                string etiquetaCorta = of == TipoOficinaPlanta.Investigacion ? "I+D" : PlantasOficinas.ObtenerNombreOficina(of).ToUpperInvariant();
+                _txtsPestana[i].text = $"{etiquetaCorta} • {estadoTab}";
             }
 
             // Datos de la pestaña seleccionada
@@ -590,6 +605,8 @@ namespace GameStudioDeals.UI.Gameplay
                     $"Bono actual: +{empleadosManager.ObtenerBonoDisenoDisenadores01() * 100f:0}% Diseño • Ritmo burbujas x{empleadosManager.ObtenerFactorVelocidadAcumulacionPuntos():0.00}",
                 TipoOficinaPlanta.Ciberseguridad =>
                     $"Defensa: -{empleadosManager.ObtenerFactorDefensaCiberseguridad01() * 72f:0}% riesgo hackeo • Respuesta: -{empleadosManager.ObtenerFactorRespuestaCiberseguridad01() * 72f:0}% pérdidas",
+                TipoOficinaPlanta.Investigacion =>
+                    $"Bono I+D: +{empleadosManager.ObtenerBonoVelocidadInvestigadores():0.00}x velocidad • -{empleadosManager.ObtenerReduccionCostoInvestigacion01() * 100f:0}% costo USD",
                 _ => ""
             };
         }
@@ -618,12 +635,14 @@ namespace GameStudioDeals.UI.Gameplay
             _txtTitulo.color = txtFondo;
             _txtResumenGlobal.color = p.moneyGoldAccentColor;
 
+            _bgBtnIrALabID.color = new Color(0.55f, 0.36f, 0.96f, 1f);
+            _txtBtnIrALabID.color = Color.white;
             _bgBtnIrAEmpleados.color = acento;
             _txtBtnIrAEmpleados.color = txtAcento;
             _bgBtnCerrar.color = cardOpaca;
             _txtBtnCerrar.color = txtCard;
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 bool activa = (TipoOficinaPlanta)i == _oficinaActual;
                 _bgsPestana[i].color = activa ? acento : surfOpaca;

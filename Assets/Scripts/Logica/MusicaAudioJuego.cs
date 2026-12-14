@@ -273,7 +273,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (!EstaComposicionDesbloqueada(datos.composicionMusical))
             {
-                pendientes.Add($"{FormatearComposicion(datos.composicionMusical)} (Falta desbloquear: {CostoDesbloqueoComposicionPTS} PTS)");
+                pendientes.Add($"{FormatearComposicion(datos.composicionMusical)} (Investigar en Laboratorio I+D)");
             }
 
             int maxPistas = ObtenerMaxPistasDesbloqueadas();
@@ -289,13 +289,12 @@ namespace GameStudioDeals.UI.Gameplay
             }
             else if (estadoTech == EstadoDesbloqueoOpcion.ListoParaInvestigar)
             {
-                pendientes.Add($"{FormatearTecnologiaAudio(datos.tecnologiaAudio)} (Falta desbloquear: {CostoDesbloqueoTecnologiaPTS} PTS)");
+                pendientes.Add($"{FormatearTecnologiaAudio(datos.tecnologiaAudio)} (Investigar en Laboratorio I+D)");
             }
 
             if (!EstaSFXDesbloqueado(datos.efectosSonidoSFX))
             {
-                ObtenerCostoDesbloqueoSFX(datos.efectosSonidoSFX, out int sfxPts, out long sfxUsd);
-                pendientes.Add($"{FormatearSFX(datos.efectosSonidoSFX)} (Falta desbloquear: {sfxPts} PTS • {IdiomaDoblajeJuegos.FormatearCostoCorto(sfxUsd)})");
+                pendientes.Add($"{FormatearSFX(datos.efectosSonidoSFX)} (Investigar en Laboratorio I+D)");
             }
 
             return pendientes;

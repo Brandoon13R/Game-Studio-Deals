@@ -323,7 +323,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             string tituloPago = esFirmada ? "PAGO RECIBIDO" : "PAGO EN USD";
             _detallePagoText.text = $"<size=11>{tituloPago}</size>\n<b>${contrato.pagoExclusividadUSD:N0} USD</b>";
-            _detallePuntosText.text = $"<size=11>PUNTOS DE INVESTIGACIÓN</size>\n<b>+{contrato.pntInvestigacion} PTS</b>";
+            _detallePuntosText.text = "<size=11>BECA I+D</size>\n<b>+25% AVANCE I+D</b>";
 
             _detalleIndicacionesText.text = contrato.ConstruirTextoIndicacionesDetalladas();
             _txtBtnAceptarDetalle.text = esFirmada ? "CANCELAR EXCLUSIVIDAD" : "ACEPTAR EXCLUSIVIDAD";
@@ -402,7 +402,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (logicaExclusividad.AceptarExclusividad(indiceOferta))
             {
-                ActualizarMensajeEstado($"¡Exclusividad firmada con {empresa}! Recibiste +${pago:N0} USD y +{pts} PTS.");
+                ActualizarMensajeEstado($"¡Exclusividad firmada con {empresa}! Recibiste +${pago:N0} USD y +25% Beca I+D.");
                 RefrescarContenidoCompleto();
                 AplicarTemaVisual();
             }
@@ -1331,7 +1331,7 @@ namespace GameStudioDeals.UI.Gameplay
                         : datos.nombreEmpresa;
                     card.duracionText.text = $"Plazo: {datos.ObtenerTextoDuracion()}";
                     card.dineroText.text = $"<size=10>PAGO OFRECIDO</size>\n<b>${datos.pagoExclusividadUSD:N0} USD</b>";
-                    card.puntosText.text = $"<size=10>INVESTIGACIÓN</size>\n<b>+{datos.pntInvestigacion} PTS</b>";
+                    card.puntosText.text = "<size=10>BECA I+D</size>\n<b>+25% AVANCE</b>";
                 }
                 else
                 {
@@ -1377,7 +1377,7 @@ namespace GameStudioDeals.UI.Gameplay
                         : datos.nombreEmpresa;
                     card.duracionText.text = $"Plazo: {datos.ObtenerTextoDuracion()}";
                     card.dineroText.text = $"<size=10>PAGO RECIBIDO</size>\n<b>${datos.pagoExclusividadUSD:N0} USD</b>";
-                    card.puntosText.text = $"<size=10>INVESTIGACIÓN</size>\n<b>+{datos.pntInvestigacion} PTS</b>";
+                    card.puntosText.text = "<size=10>BECA I+D</size>\n<b>+25% AVANCE</b>";
                 }
                 else
                 {

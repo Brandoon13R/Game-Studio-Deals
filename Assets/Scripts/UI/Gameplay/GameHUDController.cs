@@ -230,6 +230,22 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<InterfazEventosCiberseguridad>();
             }
+            if (FindAnyObjectByType<Oficinas3DManager>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<Oficinas3DManager>();
+            }
+            if (FindAnyObjectByType<CamaraEstudio3D>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<CamaraEstudio3D>();
+            }
+            if (FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<SistemaInvestigacion>();
+            }
+            if (FindAnyObjectByType<InterfazInvestigacion>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<InterfazInvestigacion>();
+            }
             if (guardarPartida == null)
             {
                 guardarPartida = GetComponent<GuardarPartida>() ?? FindAnyObjectByType<GuardarPartida>();

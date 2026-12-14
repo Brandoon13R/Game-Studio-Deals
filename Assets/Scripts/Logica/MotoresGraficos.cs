@@ -254,7 +254,7 @@ namespace GameStudioDeals.UI.Gameplay
     public class MotoresGraficos : MonoBehaviour
     {
         public const string IdMotorPropio = "motor_propio_estudio";
-        public const int CostoCrearMotorPropioPTS = 100;
+        public const int CostoCrearMotorPropioPTS = 0;
         public const long CostoCrearMotorPropioUSD = 2_500_000L;
         public const int AnosVigenciaMotorPropio = 3;
         public const int AnosObsolescenciaMotorPropio = 6;
@@ -537,7 +537,7 @@ namespace GameStudioDeals.UI.Gameplay
                 _ => 7_500_000L
             };
 
-            costoPTS = Mathf.RoundToInt(basePts * multModulo);
+            costoPTS = 0;
             costoUSD = (long)(Math.Round((baseUsd * multModulo) / 50_000d) * 50_000d);
         }
 
@@ -903,13 +903,13 @@ namespace GameStudioDeals.UI.Gameplay
                 motivoBloqueo = "Ya cuentas con tu propio motor gráfico.";
                 return false;
             }
+            if (!SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapMotorPropio))
+            {
+                motivoBloqueo = "Investiga 'Arquitectura de Motor Propio' en el Laboratorio I+D.";
+                return false;
+            }
             if (studioHudController != null)
             {
-                if (studioHudController.CurrentResearchPoints < CostoCrearMotorPropioPTS)
-                {
-                    motivoBloqueo = $"Necesitas {CostoCrearMotorPropioPTS} PTS (tienes {studioHudController.CurrentResearchPoints} PTS).";
-                    return false;
-                }
                 if (studioHudController.CurrentMoneyMxn < CostoCrearMotorPropioUSD)
                 {
                     motivoBloqueo = $"Necesitas ${CostoCrearMotorPropioUSD:N0} USD (tienes ${studioHudController.CurrentMoneyMxn:N0} USD).";
@@ -930,14 +930,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (studioHudController != null)
             {
-                if (!studioHudController.TrySpendResearchPoints(CostoCrearMotorPropioPTS))
-                {
-                    mensaje = $"No hay suficientes puntos de investigación ({CostoCrearMotorPropioPTS} PTS).";
-                    return false;
-                }
                 if (!studioHudController.TrySpendMoney(CostoCrearMotorPropioUSD))
                 {
-                    studioHudController.SumarPuntosInvestigacion(CostoCrearMotorPropioPTS);
                     mensaje = $"Fondos insuficientes (${CostoCrearMotorPropioUSD:N0} USD).";
                     return false;
                 }
@@ -1024,7 +1018,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (studioHudController != null)
             {
-                if (studioHudController.CurrentResearchPoints < costoPTS)
+                if (costoPTS > 0 && studioHudController.CurrentResearchPoints < costoPTS)
                 {
                     motivoBloqueo = $"Faltan PTS ({studioHudController.CurrentResearchPoints}/{costoPTS}).";
                     return false;
@@ -1049,14 +1043,14 @@ namespace GameStudioDeals.UI.Gameplay
 
             if (studioHudController != null)
             {
-                if (!studioHudController.TrySpendResearchPoints(costoPTS))
+                if (costoPTS > 0 && !studioHudController.TrySpendResearchPoints(costoPTS))
                 {
                     mensaje = $"No tienes {costoPTS} PTS disponibles.";
                     return false;
                 }
                 if (!studioHudController.TrySpendMoney(costoUSD))
                 {
-                    studioHudController.SumarPuntosInvestigacion(costoPTS);
+                    if (costoPTS > 0) studioHudController.SumarPuntosInvestigacion(costoPTS);
                     mensaje = $"No tienes ${costoUSD:N0} USD disponibles.";
                     return false;
                 }

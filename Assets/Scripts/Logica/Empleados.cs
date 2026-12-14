@@ -448,6 +448,42 @@ namespace GameStudioDeals.UI.Gameplay
             return Mathf.Clamp01(suma / 680f);
         }
 
+        /// <summary>
+        /// Investigadores (Investigación): reduce el coste en USD de cualquier investigación (0% a 35%).
+        /// </summary>
+        public float ObtenerReduccionCostoInvestigacion01()
+        {
+            float suma = 0f;
+            for (int i = 0; i < personalContratado.Count; i++)
+            {
+                Trabajadores t = personalContratado[i];
+                if (t != null && t.rol == RolEmpleado.Investigador)
+                {
+                    suma += Mathf.Clamp(t.investigacion, 10, 100);
+                }
+            }
+            // 9 investigadores con ~75 Investigación = 675 -> tope 35% de descuento USD
+            return Mathf.Clamp01(suma / 700f) * 0.35f;
+        }
+
+        /// <summary>
+        /// Investigadores (Velocidad + Investigación): multiplicador adicional de velocidad de I+D (0.0 sin investigadores hasta +4.5x con 9 investigadores de élite).
+        /// </summary>
+        public float ObtenerBonoVelocidadInvestigadores()
+        {
+            float aporte = 0f;
+            for (int i = 0; i < personalContratado.Count; i++)
+            {
+                Trabajadores t = personalContratado[i];
+                if (t != null && t.rol == RolEmpleado.Investigador)
+                {
+                    float prom = (Mathf.Clamp(t.investigacion, 10, 100) * 0.45f + Mathf.Clamp(t.velocidad, 10, 100) * 0.55f) / 100f;
+                    aporte += 0.35f + (prom * 0.35f); // ~0.55x a ~0.65x por investigador
+                }
+            }
+            return Mathf.Clamp(aporte, 0f, 5.0f);
+        }
+
         // =====================================================================
         // PERSISTENCIA Y REINICIO
         // =====================================================================
@@ -539,6 +575,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int defensa;
         public int respuesta;
         public int deteccion;
+        public int investigacion;
         public int velocidad;
         public float sueldoMensual;
 
@@ -583,6 +620,10 @@ namespace GameStudioDeals.UI.Gameplay
                     t.deteccion = hab1;
                     t.velocidad = hab2;
                     break;
+                case RolEmpleado.Investigador:
+                    t.investigacion = hab1;
+                    t.velocidad = hab2;
+                    break;
             }
             return t;
         }
@@ -596,6 +637,7 @@ namespace GameStudioDeals.UI.Gameplay
             RolEmpleado.Disenador => "Diseño",
             RolEmpleado.IngenieroSeguridad => "Defensa",
             RolEmpleado.TesterQA => "Detección",
+            RolEmpleado.Investigador => "Investigación",
             _ => "Habilidad 1"
         };
 
@@ -605,6 +647,7 @@ namespace GameStudioDeals.UI.Gameplay
             RolEmpleado.Disenador => diseno,
             RolEmpleado.IngenieroSeguridad => defensa,
             RolEmpleado.TesterQA => deteccion,
+            RolEmpleado.Investigador => investigacion,
             _ => 0
         };
 
@@ -632,6 +675,7 @@ namespace GameStudioDeals.UI.Gameplay
                 defensa = defensa,
                 respuesta = respuesta,
                 deteccion = deteccion,
+                investigacion = investigacion,
                 velocidad = velocidad,
                 sueldoMensual = sueldoMensual
             };

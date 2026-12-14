@@ -48,6 +48,7 @@ namespace GameStudioDeals.UI.Gameplay
         private const int TotalMeses = VentasMensualesJuego.DuracionCicloMeses;
 
         private GameObject _panelRoot;
+        private CanvasGroup _panelCanvasGroup;
         private Image _fondoTarjeta;
         private Image _franjaSuperior;
 
@@ -147,6 +148,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DesuscribirEventosVentas();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_uiConstruida || _panelCanvasGroup == null || _panelRoot == null || !_panelRoot.activeSelf) return;
+
+            bool ocultarPorModal = CamaraEstudio3D.HayAlgunModalAbierto();
+            float alphaObj = ocultarPorModal ? 0f : 1f;
+            if (!Mathf.Approximately(_panelCanvasGroup.alpha, alphaObj))
+            {
+                _panelCanvasGroup.alpha = alphaObj;
+                _panelCanvasGroup.interactable = !ocultarPorModal;
+                _panelCanvasGroup.blocksRaycasts = !ocultarPorModal;
+            }
         }
 
         private void Update()
@@ -347,8 +362,15 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
             if (canvasDestino == null) return;
 
-            _panelRoot = new GameObject("PanelGraficaVentasHUD_Card", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panelRoot = new GameObject("PanelGraficaVentasHUD_Card", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             _panelRoot.transform.SetParent(canvasDestino.transform, false);
+            _panelCanvasGroup = _panelRoot.GetComponent<CanvasGroup>();
+
+            Transform studioHud = canvasDestino.transform.Find("StudioGameplayHUDPanel");
+            if (studioHud != null)
+            {
+                _panelRoot.transform.SetSiblingIndex(studioHud.GetSiblingIndex() + 1);
+            }
 
             RectTransform rt = _panelRoot.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(1f, 1f);

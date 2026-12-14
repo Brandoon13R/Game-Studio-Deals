@@ -839,7 +839,7 @@ namespace GameStudioDeals.UI.Gameplay
 
                         if (!desbloqueado)
                         {
-                            tile.estadoCostoSemanasText.text = $"COSTE: {costoPts} PTS  •  {costoStr}";
+                            tile.estadoCostoSemanasText.text = $"INVESTIGAR EN I+D  •  {costoStr}";
                         }
                         else
                         {
@@ -890,44 +890,36 @@ namespace GameStudioDeals.UI.Gameplay
             DatosGenero datos = catalogoGeneros[globalIndex];
             if (datos == null) return;
 
-            bool recienDesbloqueado = false;
             if (!datos.desbloqueadoPorDefecto)
             {
-                if (studioHudController == null)
+                if (generoSeleccionadoText != null)
                 {
-                    studioHudController = GetComponent<StudioHUDController>()
-                        ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+                    generoSeleccionadoText.text = $"'{datos.nombreGenero}' bloqueado — Investígalo en el Laboratorio I+D";
                 }
-
-                int costoPts = datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : CostoDesbloqueoGeneroPorDefectoPTS;
-                if (studioHudController != null && studioHudController.TrySpendResearchPoints(costoPts))
-                {
-                    datos.desbloqueadoPorDefecto = true;
-                    recienDesbloqueado = true;
-                    Debug.Log($"[GenerosJuegos] Género '{datos.nombreGenero}' desbloqueado por {costoPts} PTS de investigación.");
-                }
-                else
-                {
-                    if (generoSeleccionadoText != null)
-                    {
-                        generoSeleccionadoText.text = $"Requiere {costoPts} PTS para desbloquear '{datos.nombreGenero}'";
-                    }
-                    return;
-                }
-            }
-
-            if (recienDesbloqueado)
-            {
-                OrdenarCatalogoDesbloqueadosPrimero();
-                int nuevoIndice = BuscarIndiceDeGenero(datos);
-                if (nuevoIndice >= 0)
-                {
-                    globalIndex = nuevoIndice;
-                    _paginaActual = globalIndex / MosaicosPorPagina;
-                }
+                return;
             }
 
             SeleccionarGenero(globalIndex);
+        }
+
+        /// <summary>
+        /// Desbloquea permanentemente un género por su ID (invocado por SistemaInvestigacion al terminar I+D).
+        /// </summary>
+        public bool DesbloquearGeneroPorId(string idGenero)
+        {
+            if (catalogoGeneros == null || string.IsNullOrWhiteSpace(idGenero)) return false;
+            for (int i = 0; i < catalogoGeneros.Length; i++)
+            {
+                if (catalogoGeneros[i] != null &&
+                    string.Equals(catalogoGeneros[i].idGenero, idGenero, StringComparison.OrdinalIgnoreCase))
+                {
+                    catalogoGeneros[i].desbloqueadoPorDefecto = true;
+                    OrdenarCatalogoDesbloqueadosPrimero();
+                    if (EstaAbierto) RefrescarMosaicosDePaginaActual();
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

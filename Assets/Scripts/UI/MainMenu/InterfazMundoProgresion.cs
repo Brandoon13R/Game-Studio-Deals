@@ -18,6 +18,7 @@ namespace GameStudioDeals.UI.MainMenu
         private class TarjetaSelectorMundoUI
         {
             public Image fondoTarjeta;
+            public LayoutElement layoutTarjeta;
             public TextMeshProUGUI titulo;
             public TextMeshProUGUI subtexto;
             public TextMeshProUGUI valor;
@@ -134,25 +135,25 @@ namespace GameStudioDeals.UI.MainMenu
                 "Define el público; Desafiante da sinergia fuerte con Soulslike y Acción.",
                 () => onCambiarDificultad?.Invoke(-1), () => onCambiarDificultad?.Invoke(1), conBotonDesbloqueo: false);
             _swNuevaPartidaPlus = CrearTarjetaSwitch(s2f1, "Nueva Partida+ (New Game+)",
-                "Aumenta rejugabilidad y nota de duración sin crear otra campaña (5 PTS).",
+                "Aumenta rejugabilidad y nota de duración sin crear otra campaña (I+D).",
                 onClickNuevaPartidaPlus);
 
             // Fila 2: Sistema de Logros / Trofeos | Modo Foto (Photo Mode)
             Transform s2f2 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Mundo2_R2");
             _swLogros = CrearTarjetaSwitch(s2f2, "Sistema de Logros / Trofeos",
-                "Engancha a jugadores completistas y sube retención (2005 • 5 PTS • Era 360/Steam).",
+                "Engancha a jugadores completistas y sube retención (2005 • I+D • Era 360/Steam).",
                 onClickLogros);
             _swModoFoto = CrearTarjetaSwitch(s2f2, "Modo Foto (Photo Mode)",
-                "Genera Hype orgánico gratis en redes con buena Calidad Gráfica (2014 • 5 PTS).",
+                "Genera Hype orgánico gratis en redes con buena Calidad Gráfica (2014 • I+D).",
                 onClickModoFoto);
 
             // Fila 3: Contenido Post-Game | Soporte para Mods
             Transform s2f3 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Mundo2_R3");
             _swPostGame = CrearTarjetaSwitch(s2f3, "Contenido Post-Game",
-                "Jefes ocultos y mazmorras extra. Eleva reseñas en RPGs y juegos largos (8 PTS).",
+                "Jefes ocultos y mazmorras extra. Eleva reseñas en RPGs y juegos largos (I+D).",
                 onClickPostGame);
             _swMods = CrearTarjetaSwitch(s2f3, "Soporte para Mods",
-                "Extiende ventas durante meses extra y suma mucha reputación (2004 • 10 PTS).",
+                "Extiende ventas durante meses extra y suma mucha reputación (2004 • I+D).",
                 onClickMods);
         }
 
@@ -169,12 +170,11 @@ namespace GameStudioDeals.UI.MainMenu
             string txtMapa = estMapa == EstadoDesbloqueoOpcion.BloqueadoPorAno
                 ? $"{MundoProgresion.FormatearEstructuraMapa(m.estructuraMapa)} — Disponible en {MundoProgresion.ObtenerAnoEstructuraMapa(m.estructuraMapa)}"
                 : MundoProgresion.FormatearEstructuraMapa(m.estructuraMapa);
-            int ptsMapa = MundoProgresion.ObtenerCostoPTSEstructuraMapa(m.estructuraMapa);
             EstructuraMapa mapaCap = m.estructuraMapa;
             ActualizarSelector(_filaMapa, txtMapa, (int)m.estructuraMapa, 0, 3, estMapa,
                 estMapa == EstadoDesbloqueoOpcion.ListoParaInvestigar,
-                $"DESBLOQUEAR ({ptsMapa} PTS)",
-                tienePuntos != null && tienePuntos(ptsMapa),
+                "INVESTIGAR EN I+D",
+                true,
                 () => onDesbloquearMapa?.Invoke(mapaCap));
 
             ActualizarSelector(_filaBiomas, MundoProgresion.FormatearVariedadBiomas(m.variedadBiomas), (int)m.variedadBiomas, 0, 3,
@@ -239,6 +239,13 @@ namespace GameStudioDeals.UI.MainMenu
                     ui.txtDesbloquear.text = textoUnlock;
                 }
             }
+            if (ui.layoutTarjeta != null)
+            {
+                float alto = mostrarUnlock ? 96f : 72f;
+                ui.layoutTarjeta.minHeight = alto;
+                ui.layoutTarjeta.preferredHeight = alto;
+                ui.layoutTarjeta.flexibleHeight = 0f;
+            }
         }
 
         private static void ActualizarSwitchConDesbloqueo(
@@ -260,13 +267,12 @@ namespace GameStudioDeals.UI.MainMenu
             }
             else if (estado == EstadoDesbloqueoOpcion.ListoParaInvestigar)
             {
-                int costoPts = MundoProgresion.ObtenerCostoPTSSwitch(tipo);
                 sw.bloqueado = false;
                 sw.requiereDesbloqueo = true;
                 sw.activo = false;
-                sw.asequible = tienePuntos != null && tienePuntos(costoPts);
+                sw.asequible = true;
                 sw.boton.interactable = true;
-                sw.txtBoton.text = $"DESBLOQUEAR ({costoPts} PTS)";
+                sw.txtBoton.text = "INVESTIGAR EN I+D";
             }
             else
             {
@@ -341,7 +347,7 @@ namespace GameStudioDeals.UI.MainMenu
             obj.transform.SetParent(parent, false);
             EstirarRect(obj.GetComponent<RectTransform>());
             VerticalLayoutGroup vlg = obj.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 8f;
+            vlg.spacing = 6f;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -352,10 +358,12 @@ namespace GameStudioDeals.UI.MainMenu
 
         private static Transform CrearFilaDosColumnas(Transform parent, string nombre)
         {
-            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
+            LayoutElement rowLe = row.GetComponent<LayoutElement>();
+            rowLe.flexibleHeight = 0f;
             HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 12f;
+            hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.UpperCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -378,29 +386,39 @@ namespace GameStudioDeals.UI.MainMenu
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 104f;
-            le.minHeight = 104f;
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 6, 6);
-            vlg.spacing = 3f;
+            vlg.padding = new RectOffset(12, 10, 5, 5);
+            vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement titLe = lblTit.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 16f;
+            titLe.preferredHeight = 16f;
+            titLe.flexibleHeight = 0f;
 
-            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            TextMeshProUGUI lblSub = CrearTexto(card.transform, "Subtexto", subtexto, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblSub.textWrappingMode = TextWrappingModes.Normal;
             lblSub.overflowMode = TextOverflowModes.Ellipsis;
-            lblSub.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            LayoutElement subLe = lblSub.gameObject.AddComponent<LayoutElement>();
+            subLe.minHeight = 16f;
+            subLe.preferredHeight = 16f;
+            subLe.flexibleHeight = 0f;
 
             GameObject selRow = new GameObject("FilaSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             selRow.transform.SetParent(card.transform, false);
-            selRow.GetComponent<LayoutElement>().preferredHeight = 26f;
+            LayoutElement selLe = selRow.GetComponent<LayoutElement>();
+            selLe.minHeight = 24f;
+            selLe.preferredHeight = 24f;
+            selLe.flexibleHeight = 0f;
             HorizontalLayoutGroup hlg = selRow.GetComponent<HorizontalLayoutGroup>();
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
@@ -409,18 +427,24 @@ namespace GameStudioDeals.UI.MainMenu
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            CrearBoton(selRow.transform, "BtnPrev", "<", 13f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
-            bPrev.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnPrev", "<", 12.5f, FontStyles.Bold, out Button bPrev, out Image bgP, out TextMeshProUGUI tP);
+            LayoutElement prevLe = bPrev.gameObject.AddComponent<LayoutElement>();
+            prevLe.preferredWidth = 32f;
+            prevLe.flexibleHeight = 0f;
             bPrev.onClick.AddListener(() => onPrev?.Invoke());
 
-            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 12f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI lblVal = CrearTexto(selRow.transform, "Valor", "", 11.5f, FontStyles.Bold, TextAlignmentOptions.Center);
             lblVal.enableAutoSizing = true;
             lblVal.fontSizeMin = 9f;
-            lblVal.fontSizeMax = 12f;
-            lblVal.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            lblVal.fontSizeMax = 11.5f;
+            LayoutElement valLe = lblVal.gameObject.AddComponent<LayoutElement>();
+            valLe.flexibleWidth = 1f;
+            valLe.flexibleHeight = 0f;
 
-            CrearBoton(selRow.transform, "BtnNext", ">", 13f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
-            bNext.gameObject.AddComponent<LayoutElement>().preferredWidth = 34f;
+            CrearBoton(selRow.transform, "BtnNext", ">", 12.5f, FontStyles.Bold, out Button bNext, out Image bgN, out TextMeshProUGUI tN);
+            LayoutElement nextLe = bNext.gameObject.AddComponent<LayoutElement>();
+            nextLe.preferredWidth = 32f;
+            nextLe.flexibleHeight = 0f;
             bNext.onClick.AddListener(() => onNext?.Invoke());
 
             Button bUnlock = null;
@@ -428,14 +452,18 @@ namespace GameStudioDeals.UI.MainMenu
             TextMeshProUGUI tU = null;
             if (conBotonDesbloqueo)
             {
-                CrearBoton(card.transform, "BtnDesbloquear", "DESBLOQUEAR", 10.5f, FontStyles.Bold, out bUnlock, out bgU, out tU);
-                bUnlock.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+                CrearBoton(card.transform, "BtnDesbloquear", "INVESTIGAR EN I+D", 10f, FontStyles.Bold, out bUnlock, out bgU, out tU);
+                LayoutElement uLe = bUnlock.gameObject.AddComponent<LayoutElement>();
+                uLe.minHeight = 22f;
+                uLe.preferredHeight = 22f;
+                uLe.flexibleHeight = 0f;
                 bUnlock.gameObject.SetActive(false);
             }
 
             var ui = new TarjetaSelectorMundoUI
             {
                 fondoTarjeta = card.GetComponent<Image>(),
+                layoutTarjeta = le,
                 titulo = lblTit,
                 subtexto = lblSub,
                 valor = lblVal,
@@ -465,28 +493,38 @@ namespace GameStudioDeals.UI.MainMenu
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
-            le.preferredHeight = 104f;
-            le.minHeight = 104f;
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 12, 6, 6);
-            vlg.spacing = 4f;
+            vlg.padding = new RectOffset(12, 10, 5, 5);
+            vlg.spacing = 2f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            lblTit.gameObject.AddComponent<LayoutElement>().preferredHeight = 18f;
+            TextMeshProUGUI lblTit = CrearTexto(card.transform, "Titulo", titulo, 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement titLe = lblTit.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 16f;
+            titLe.preferredHeight = 16f;
+            titLe.flexibleHeight = 0f;
 
-            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.8f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            TextMeshProUGUI lblDesc = CrearTexto(card.transform, "Descripcion", desc, 9.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             lblDesc.textWrappingMode = TextWrappingModes.Normal;
             lblDesc.overflowMode = TextOverflowModes.Ellipsis;
-            lblDesc.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+            LayoutElement descLe = lblDesc.gameObject.AddComponent<LayoutElement>();
+            descLe.minHeight = 18f;
+            descLe.preferredHeight = 18f;
+            descLe.flexibleHeight = 0f;
 
-            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 11.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
-            btn.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            CrearBoton(card.transform, "BtnSwitch", "DESACTIVADO", 10.5f, FontStyles.Bold, out Button btn, out Image bg, out TextMeshProUGUI txt);
+            LayoutElement btnLe = btn.gameObject.AddComponent<LayoutElement>();
+            btnLe.minHeight = 22f;
+            btnLe.preferredHeight = 22f;
+            btnLe.flexibleHeight = 0f;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
             var sw = new TarjetaSwitchMundoUI

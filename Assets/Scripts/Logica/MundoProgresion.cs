@@ -270,7 +270,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (estMapa == EstadoDesbloqueoOpcion.BloqueadoPorAno)
                 pendientes.Add($"{FormatearEstructuraMapa(datos.estructuraMapa)} (Disponible en {AnoMapaMasivo})");
             else if (estMapa == EstadoDesbloqueoOpcion.ListoParaInvestigar)
-                pendientes.Add($"{FormatearEstructuraMapa(datos.estructuraMapa)} (Falta desbloquear: {CostoPTSMapaMasivo} PTS)");
+                pendientes.Add($"{FormatearEstructuraMapa(datos.estructuraMapa)} (Investigar en Laboratorio I+D)");
 
             return pendientes;
         }

@@ -55,6 +55,7 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _txtBtnLanzar;
 
         private TMP_FontAsset _fuenteUI;
+        private CanvasGroup _panelCanvasGroup;
         private bool _uiConstruida;
 
         private static readonly Color ColorAcentoDiseno = new Color32(0x3B, 0x82, 0xF6, 0xFF);
@@ -94,6 +95,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DesuscribirEventosDesarrollo();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_uiConstruida || _panelCanvasGroup == null || _panelRoot == null || !_panelRoot.activeSelf) return;
+
+            bool ocultarPorModal = CamaraEstudio3D.HayAlgunModalAbierto();
+            float alphaObj = ocultarPorModal ? 0f : 1f;
+            if (!Mathf.Approximately(_panelCanvasGroup.alpha, alphaObj))
+            {
+                _panelCanvasGroup.alpha = alphaObj;
+                _panelCanvasGroup.interactable = !ocultarPorModal;
+                _panelCanvasGroup.blocksRaycasts = !ocultarPorModal;
+            }
         }
 
         private void ResolverReferencias()
@@ -211,8 +226,15 @@ namespace GameStudioDeals.UI.Gameplay
             ResolverReferencias();
             if (canvasDestino == null) return;
 
-            _panelRoot = new GameObject("PanelDesarrolloHUD_Card", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panelRoot = new GameObject("PanelDesarrolloHUD_Card", typeof(RectTransform), typeof(CanvasGroup), typeof(Image), typeof(Outline), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             _panelRoot.transform.SetParent(canvasDestino.transform, false);
+            _panelCanvasGroup = _panelRoot.GetComponent<CanvasGroup>();
+
+            Transform studioHud = canvasDestino.transform.Find("StudioGameplayHUDPanel");
+            if (studioHud != null)
+            {
+                _panelRoot.transform.SetSiblingIndex(studioHud.GetSiblingIndex() + 1);
+            }
 
             RectTransform rt = _panelRoot.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 1f);

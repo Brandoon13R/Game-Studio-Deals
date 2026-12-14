@@ -57,6 +57,7 @@ namespace GameStudioDeals.UI.MainMenu
         private string _companyName = "Mi Estudio";
         private long _currentMoneyMxn = StartingMoneyMxn;
         private int _currentResearchPoints = StartingResearchPoints;
+        private string _estadoInvestigacionHud = "I+D: Libre (CEO)";
         private long _currentFans = 0L;
         private bool _hasActiveProject = false;
         private string _activeProjectTitle = "";
@@ -153,6 +154,7 @@ namespace GameStudioDeals.UI.MainMenu
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
             _currentMoneyMxn = StartingMoneyMxn;
             _currentResearchPoints = StartingResearchPoints;
+            _estadoInvestigacionHud = "I+D: Libre (CEO)";
             _currentFans = 0L;
 
             SetOffice3DVisible(true);
@@ -332,7 +334,9 @@ namespace GameStudioDeals.UI.MainMenu
 
             if (researchPointsText != null)
             {
-                researchPointsText.text = $"{_currentResearchPoints:N0} PTS";
+                researchPointsText.text = string.IsNullOrWhiteSpace(_estadoInvestigacionHud)
+                    ? "I+D: Libre (CEO)"
+                    : _estadoInvestigacionHud;
             }
 
             if (companyNameText != null)
@@ -343,6 +347,15 @@ namespace GameStudioDeals.UI.MainMenu
             if (fansText != null)
             {
                 fansText.text = $"{FormatFansCount(_currentFans)}";
+            }
+        }
+
+        public void ActualizarEstadoInvestigacionHUD(string textoEstado)
+        {
+            _estadoInvestigacionHud = string.IsNullOrWhiteSpace(textoEstado) ? "I+D: Libre (CEO)" : textoEstado.Trim();
+            if (researchPointsText != null)
+            {
+                researchPointsText.text = _estadoInvestigacionHud;
             }
         }
 

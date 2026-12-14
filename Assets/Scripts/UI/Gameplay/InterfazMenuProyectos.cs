@@ -58,6 +58,9 @@ namespace GameStudioDeals.UI.Gameplay
         private Button _btnGestionarMotor;
         private Image _bgBtnGestionarMotor;
         private TextMeshProUGUI _txtBtnGestionarMotor;
+        private Button _btnLaboratorioID;
+        private Image _bgBtnLaboratorioID;
+        private TextMeshProUGUI _txtBtnLaboratorioID;
 
         private readonly TarjetaProyectoUI[] _tarjetas = new TarjetaProyectoUI[5];
 
@@ -142,7 +145,16 @@ namespace GameStudioDeals.UI.Gameplay
             _modalCanvasGroup.interactable = true;
             _modalCanvasGroup.blocksRaycasts = true;
 
+            ActualizarEstadoTarjetaPorts();
             AplicarTemaVisual();
+        }
+
+        private void ActualizarEstadoTarjetaPorts()
+        {
+            if (_tarjetas == null || _tarjetas.Length < 2 || _tarjetas[1] == null) return;
+            bool portsInvestigados = SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapPorts);
+            _tarjetas[1].textoBadge.text = portsInvestigados ? "DISPONIBLE" : "REQUIERE I+D";
+            _tarjetas[1].textoAccionInferior.text = portsInvestigados ? "ELEGIR JUEGO  →" : "INVESTIGAR EN I+D  →";
         }
 
         public void CerrarMenuProyectos()
@@ -227,6 +239,11 @@ namespace GameStudioDeals.UI.Gameplay
         {
             ResolverReferencias();
             CerrarMenuProyectos();
+            if (!SistemaInvestigacion.EstaCapacidadInvestigadaGlobal(SistemaInvestigacion.CapPorts))
+            {
+                OnAbrirLaboratorioIDSeleccionado(CategoriaInvestigacion.CapacidadesEstudio);
+                return;
+            }
             if (interfazPortJuego == null)
             {
                 interfazPortJuego = gameObject.AddComponent<InterfazPortJuego>();
@@ -235,6 +252,15 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 interfazPortJuego.AbrirInterfazPorts(_fuenteUI);
             }
+        }
+
+        private void OnAbrirLaboratorioIDSeleccionado(CategoriaInvestigacion? categoria = null)
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            InterfazInvestigacion lab = GetComponent<InterfazInvestigacion>() ?? FindAnyObjectByType<InterfazInvestigacion>(FindObjectsInactive.Include);
+            if (lab == null) lab = gameObject.AddComponent<InterfazInvestigacion>();
+            lab.AbrirInterfazInvestigacion(_fuenteUI, categoria);
         }
 
         // =====================================================================
@@ -418,6 +444,15 @@ namespace GameStudioDeals.UI.Gameplay
             motorLe.preferredHeight = 42f;
             motorLe.flexibleHeight = 0f;
             _btnGestionarMotor.onClick.AddListener(OnGestionarMotorSeleccionado);
+
+            CrearBotonSimple(footerObj.transform, "BtnLaboratorioID", "LABORATORIO I+D", 13f, FontStyles.Bold, out _btnLaboratorioID, out _bgBtnLaboratorioID, out _txtBtnLaboratorioID);
+            LayoutElement labLe = _btnLaboratorioID.gameObject.AddComponent<LayoutElement>();
+            labLe.preferredWidth = 195f;
+            labLe.minWidth = 195f;
+            labLe.minHeight = 42f;
+            labLe.preferredHeight = 42f;
+            labLe.flexibleHeight = 0f;
+            _btnLaboratorioID.onClick.AddListener(() => OnAbrirLaboratorioIDSeleccionado(null));
 
             _notaFooterText = CrearTexto(footerObj.transform, "NotaFooter",
                 "Selecciona \"Nuevo Juego\" para elegir motor y comenzar, o gestiona y actualiza tu Motor Gráfico Propio.",
@@ -622,6 +657,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 EstiloBoton(_btnGestionarMotor, _bgBtnGestionarMotor, _txtBtnGestionarMotor,
                     p.paginationActiveBg, p.cardUnlockedHoverBg, p.cardUnlockedPressedBg, p.paginationActiveText);
+            }
+            if (_btnLaboratorioID != null)
+            {
+                Color violeta = new Color(0.55f, 0.36f, 0.96f, 1f);
+                EstiloBoton(_btnLaboratorioID, _bgBtnLaboratorioID, _txtBtnLaboratorioID,
+                    violeta, Color.Lerp(violeta, Color.white, 0.14f), Color.Lerp(violeta, Color.black, 0.14f), Color.white);
             }
         }
 

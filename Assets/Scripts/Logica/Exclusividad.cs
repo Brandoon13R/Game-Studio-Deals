@@ -1242,7 +1242,11 @@ namespace GameStudioDeals.UI.Gameplay
             if (studioHudController != null)
             {
                 studioHudController.SumarDinero((long)Mathf.Round(elegida.pagoExclusividadUSD));
-                studioHudController.SumarPuntosInvestigacion(elegida.pntInvestigacion);
+            }
+            SistemaInvestigacion sisInvFirma = FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include);
+            if (sisInvFirma != null)
+            {
+                sisInvFirma.AplicarBecaInvestigacion(0.25f, $"Exclusividad {elegida.nombreEmpresa}");
             }
 
             Debug.Log($"[Exclusividad] Contrato firmado con {elegida.nombreEmpresa} para {elegida.ObtenerEtiquetaObjetivo()} ({elegida.ObtenerTextoDuracion()}, Meta: {elegida.notaMetaBono}, Bono Expo: +{Mathf.RoundToInt(elegida.bonoExposicionMarketingPorcentaje * 100f)}%): +${elegida.pagoExclusividadUSD:N0} USD y +{elegida.pntInvestigacion} PTS.");
@@ -1520,10 +1524,11 @@ namespace GameStudioDeals.UI.Gameplay
                     {
                         studioHudController.SumarDinero((long)Mathf.Round(contrato.bonoExitoUSD));
                     }
-                    if (contrato.bonoExitoPTS > 0)
-                    {
-                        studioHudController.SumarPuntosInvestigacion(contrato.bonoExitoPTS);
-                    }
+                }
+                SistemaInvestigacion sisInvExito = FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include);
+                if (sisInvExito != null)
+                {
+                    sisInvExito.AplicarBecaInvestigacion(0.35f, $"Bono éxito {contrato.nombreEmpresa}");
                 }
 
                 Debug.Log($"[Exclusividad] ¡Contrato con {contrato.nombreEmpresa} CUMPLIDO CON BONO por '{contrato.nombreJuegoVinculado}' (Nota {notaFinalObtenida}/{contrato.notaMetaBono})! +${contrato.bonoExitoUSD:N0} USD, +{contrato.bonoExitoPTS} PTS y +20 relación.");

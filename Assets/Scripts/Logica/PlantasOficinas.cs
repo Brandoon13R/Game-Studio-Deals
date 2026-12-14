@@ -10,7 +10,8 @@ namespace GameStudioDeals.UI.Gameplay
         Desarrollo = 0,
         Tester = 1,
         Diseno = 2,
-        Ciberseguridad = 3
+        Ciberseguridad = 3,
+        Investigacion = 4
     }
 
     public enum RolEmpleado
@@ -18,7 +19,8 @@ namespace GameStudioDeals.UI.Gameplay
         Programador = 0,
         TesterQA = 1,
         Disenador = 2,
-        IngenieroSeguridad = 3
+        IngenieroSeguridad = 3,
+        Investigador = 4
     }
 
     [Serializable]
@@ -46,29 +48,31 @@ namespace GameStudioDeals.UI.Gameplay
         public int nivelTester = 0;
         public int nivelDiseno = 0;
         public int nivelCiberseguridad = 0;
+        public int nivelInvestigacion = 0;
     }
 
     /// <summary>
-    /// Gestiona las 4 oficinas/plantas del estudio (Desarrollo, Tester, Diseño y Ciberseguridad),
-    /// cada una con 3 niveles progresivos:
-    /// - Nivel 1: 3 escritorios ($10M USD + 80 PTS)
-    /// - Nivel 2: 6 escritorios ($15M USD + 100 PTS)
-    /// - Nivel 3: 9 escritorios ($20M USD + 150 PTS)
+    /// Gestiona las 5 oficinas/plantas del estudio (Desarrollo, Tester, Diseño, Ciberseguridad e Investigación I+D),
+    /// cada una con 3 niveles progresivos (costo en USD, sin dependencia de puntos de investigación):
+    /// - Nivel 1: 3 escritorios ($10M USD)
+    /// - Nivel 2: 6 escritorios ($15M USD)
+    /// - Nivel 3: 9 escritorios ($20M USD)
     /// </summary>
     public class PlantasOficinas : MonoBehaviour
     {
         public const int NivelMaximoOficina = 3;
+        public const int TotalDepartamentos = 5;
 
         public const long CostoNivel1USD = 10_000_000L;
-        public const int CostoNivel1PTS = 80;
+        public const int CostoNivel1PTS = 0;
         public const int CapacidadNivel1 = 3;
 
         public const long CostoNivel2USD = 15_000_000L;
-        public const int CostoNivel2PTS = 100;
+        public const int CostoNivel2PTS = 0;
         public const int CapacidadNivel2 = 6;
 
         public const long CostoNivel3USD = 20_000_000L;
-        public const int CostoNivel3PTS = 150;
+        public const int CostoNivel3PTS = 0;
         public const int CapacidadNivel3 = 9;
 
         [Header("Referencias del Sistema")]
@@ -76,11 +80,12 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private Anuncios anunciosManager;
         [SerializeField] private TimeControlManager timeControlManager;
 
-        [Header("Estado de las 4 Oficinas")]
+        [Header("Estado de las 5 Oficinas")]
         [SerializeField] private int nivelDesarrollo = 0;
         [SerializeField] private int nivelTester = 0;
         [SerializeField] private int nivelDiseno = 0;
         [SerializeField] private int nivelCiberseguridad = 0;
+        [SerializeField] private int nivelInvestigacion = 0;
 
         public event Action<TipoOficinaPlanta, int> OnOficinaMejorada;
         public event Action OnPlantasActualizadas;
@@ -98,13 +103,14 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         public bool TieneAlgunaOficinaDesbloqueada =>
-            nivelDesarrollo > 0 || nivelTester > 0 || nivelDiseno > 0 || nivelCiberseguridad > 0;
+            nivelDesarrollo > 0 || nivelTester > 0 || nivelDiseno > 0 || nivelCiberseguridad > 0 || nivelInvestigacion > 0;
 
         public int CapacidadTotalEstudio =>
             ObtenerCapacidadOficina(TipoOficinaPlanta.Desarrollo) +
             ObtenerCapacidadOficina(TipoOficinaPlanta.Tester) +
             ObtenerCapacidadOficina(TipoOficinaPlanta.Diseno) +
-            ObtenerCapacidadOficina(TipoOficinaPlanta.Ciberseguridad);
+            ObtenerCapacidadOficina(TipoOficinaPlanta.Ciberseguridad) +
+            ObtenerCapacidadOficina(TipoOficinaPlanta.Investigacion);
 
         public int ObtenerNivelOficina(TipoOficinaPlanta tipo) => tipo switch
         {
@@ -112,6 +118,7 @@ namespace GameStudioDeals.UI.Gameplay
             TipoOficinaPlanta.Tester => Mathf.Clamp(nivelTester, 0, NivelMaximoOficina),
             TipoOficinaPlanta.Diseno => Mathf.Clamp(nivelDiseno, 0, NivelMaximoOficina),
             TipoOficinaPlanta.Ciberseguridad => Mathf.Clamp(nivelCiberseguridad, 0, NivelMaximoOficina),
+            TipoOficinaPlanta.Investigacion => Mathf.Clamp(nivelInvestigacion, 0, NivelMaximoOficina),
             _ => 0
         };
 
@@ -154,6 +161,7 @@ namespace GameStudioDeals.UI.Gameplay
             RolEmpleado.TesterQA => TipoOficinaPlanta.Tester,
             RolEmpleado.Disenador => TipoOficinaPlanta.Diseno,
             RolEmpleado.IngenieroSeguridad => TipoOficinaPlanta.Ciberseguridad,
+            RolEmpleado.Investigador => TipoOficinaPlanta.Investigacion,
             _ => TipoOficinaPlanta.Desarrollo
         };
 
@@ -163,6 +171,7 @@ namespace GameStudioDeals.UI.Gameplay
             TipoOficinaPlanta.Tester => RolEmpleado.TesterQA,
             TipoOficinaPlanta.Diseno => RolEmpleado.Disenador,
             TipoOficinaPlanta.Ciberseguridad => RolEmpleado.IngenieroSeguridad,
+            TipoOficinaPlanta.Investigacion => RolEmpleado.Investigador,
             _ => RolEmpleado.Programador
         };
 
@@ -172,6 +181,7 @@ namespace GameStudioDeals.UI.Gameplay
             TipoOficinaPlanta.Tester => "Tester",
             TipoOficinaPlanta.Diseno => "Diseño",
             TipoOficinaPlanta.Ciberseguridad => "Ciberseguridad",
+            TipoOficinaPlanta.Investigacion => "Investigación (I+D)",
             _ => "Oficina"
         };
 
@@ -181,6 +191,7 @@ namespace GameStudioDeals.UI.Gameplay
             RolEmpleado.TesterQA => "Tester (QA)",
             RolEmpleado.Disenador => "Diseñador",
             RolEmpleado.IngenieroSeguridad => "Ingeniero en Seguridad",
+            RolEmpleado.Investigador => "Investigador (I+D)",
             _ => "Empleado"
         };
 
@@ -190,6 +201,7 @@ namespace GameStudioDeals.UI.Gameplay
             RolEmpleado.TesterQA => "Testers (QA)",
             RolEmpleado.Disenador => "Diseñadores",
             RolEmpleado.IngenieroSeguridad => "Ingenieros en Seguridad",
+            RolEmpleado.Investigador => "Investigadores",
             _ => "Empleados"
         };
 
@@ -199,6 +211,7 @@ namespace GameStudioDeals.UI.Gameplay
             TipoOficinaPlanta.Tester => "Aloja a tus Testers QA (Detección + Velocidad). Reducen drásticamente los bugs generados, aceleran el pulido y elevan la nota técnica.",
             TipoOficinaPlanta.Diseno => "Aloja a tus Diseñadores (Diseño + Velocidad). Generan más puntos de Diseño, mejoran la calidad creativa y aceleran el desarrollo.",
             TipoOficinaPlanta.Ciberseguridad => "Aloja a tus Ingenieros en Seguridad (Defensa + Respuesta). Reducen la probabilidad de hackeos, frenan robos de capital y bloquean filtraciones.",
+            TipoOficinaPlanta.Investigacion => "Laboratorio I+D para tus Investigadores (Investigación + Velocidad). Aceleran el desbloqueo de géneros, temáticas, doblaje, capacidades y tecnologías mientras desarrollas juegos.",
             _ => ""
         };
 
@@ -233,7 +246,7 @@ namespace GameStudioDeals.UI.Gameplay
             ObtenerCostoNivel(nivelObjetivo, out long usd, out int pts);
             if (studioHudController != null)
             {
-                if (studioHudController.CurrentResearchPoints < pts)
+                if (pts > 0 && studioHudController.CurrentResearchPoints < pts)
                 {
                     motivoBloqueo = $"Faltan PTS ({studioHudController.CurrentResearchPoints}/{pts}).";
                     return false;
@@ -258,14 +271,14 @@ namespace GameStudioDeals.UI.Gameplay
             ObtenerCostoNivel(nivelObjetivo, out long usd, out int pts);
             if (studioHudController != null)
             {
-                if (!studioHudController.TrySpendResearchPoints(pts))
+                if (pts > 0 && !studioHudController.TrySpendResearchPoints(pts))
                 {
                     mensaje = $"Necesitas {pts} PTS.";
                     return false;
                 }
                 if (!studioHudController.TrySpendMoney(usd))
                 {
-                    studioHudController.SumarPuntosInvestigacion(pts);
+                    if (pts > 0) studioHudController.SumarPuntosInvestigacion(pts);
                     mensaje = $"Necesitas ${usd:N0} USD.";
                     return false;
                 }
@@ -308,6 +321,7 @@ namespace GameStudioDeals.UI.Gameplay
                 case TipoOficinaPlanta.Tester: nivelTester = n; break;
                 case TipoOficinaPlanta.Diseno: nivelDiseno = n; break;
                 case TipoOficinaPlanta.Ciberseguridad: nivelCiberseguridad = n; break;
+                case TipoOficinaPlanta.Investigacion: nivelInvestigacion = n; break;
             }
         }
 
@@ -322,7 +336,8 @@ namespace GameStudioDeals.UI.Gameplay
                 nivelDesarrollo = Mathf.Clamp(nivelDesarrollo, 0, NivelMaximoOficina),
                 nivelTester = Mathf.Clamp(nivelTester, 0, NivelMaximoOficina),
                 nivelDiseno = Mathf.Clamp(nivelDiseno, 0, NivelMaximoOficina),
-                nivelCiberseguridad = Mathf.Clamp(nivelCiberseguridad, 0, NivelMaximoOficina)
+                nivelCiberseguridad = Mathf.Clamp(nivelCiberseguridad, 0, NivelMaximoOficina),
+                nivelInvestigacion = Mathf.Clamp(nivelInvestigacion, 0, NivelMaximoOficina)
             };
         }
 
@@ -337,6 +352,7 @@ namespace GameStudioDeals.UI.Gameplay
             nivelTester = Mathf.Clamp(datos.nivelTester, 0, NivelMaximoOficina);
             nivelDiseno = Mathf.Clamp(datos.nivelDiseno, 0, NivelMaximoOficina);
             nivelCiberseguridad = Mathf.Clamp(datos.nivelCiberseguridad, 0, NivelMaximoOficina);
+            nivelInvestigacion = Mathf.Clamp(datos.nivelInvestigacion, 0, NivelMaximoOficina);
             OnPlantasActualizadas?.Invoke();
         }
 
@@ -346,6 +362,7 @@ namespace GameStudioDeals.UI.Gameplay
             nivelTester = 0;
             nivelDiseno = 0;
             nivelCiberseguridad = 0;
+            nivelInvestigacion = 0;
             OnPlantasActualizadas?.Invoke();
         }
     }

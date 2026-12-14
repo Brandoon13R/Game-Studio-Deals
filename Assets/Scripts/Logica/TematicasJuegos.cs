@@ -662,7 +662,7 @@ namespace GameStudioDeals.UI.Gameplay
                         }
                         else
                         {
-                            tile.estadoCostoText.text = $"COSTE: {datos.costoInvestigacionDesbloqueo} PTS";
+                            tile.estadoCostoText.text = "INVESTIGAR EN I+D";
                         }
                     }
 
@@ -705,44 +705,38 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             DatosTematica datos = catalogoTematicas[globalIndex];
-            bool recienDesbloqueada = false;
             if (!datos.desbloqueadaPorDefecto)
             {
-                if (studioHudController == null)
+                if (tematicaSeleccionadaText != null)
                 {
-                    studioHudController = GetComponent<StudioHUDController>()
-                        ?? FindAnyObjectByType<StudioHUDController>(FindObjectsInactive.Include);
+                    tematicaSeleccionadaText.text = $"'{datos.nombreTematica}' bloqueada — Investígala en el Laboratorio I+D";
                 }
-
-                int costo = Mathf.Max(0, datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : 10);
-                if (studioHudController != null && studioHudController.TrySpendResearchPoints(costo))
-                {
-                    datos.desbloqueadaPorDefecto = true;
-                    recienDesbloqueada = true;
-                    Debug.Log($"[TematicasJuegos] Temática '{datos.nombreTematica}' desbloqueada por {costo} PTS de investigación.");
-                }
-                else
-                {
-                    if (tematicaSeleccionadaText != null)
-                    {
-                        tematicaSeleccionadaText.text = $"Requiere {costo} PTS para desbloquear '{datos.nombreTematica}'";
-                    }
-                    return;
-                }
-            }
-
-            if (recienDesbloqueada)
-            {
-                OrdenarCatalogoDesbloqueadasPrimero();
-                int nuevoIndice = BuscarIndiceDeTematica(datos);
-                if (nuevoIndice >= 0)
-                {
-                    globalIndex = nuevoIndice;
-                    _paginaActual = globalIndex / MosaicosPorPagina;
-                }
+                return;
             }
 
             SeleccionarTematica(globalIndex);
+        }
+
+        public DatosTematica[] CatalogoTematicas => catalogoTematicas;
+
+        /// <summary>
+        /// Desbloquea permanentemente una temática por su ID (invocado por SistemaInvestigacion al terminar I+D).
+        /// </summary>
+        public bool DesbloquearTematicaPorId(string idTematica)
+        {
+            if (catalogoTematicas == null || string.IsNullOrWhiteSpace(idTematica)) return false;
+            for (int i = 0; i < catalogoTematicas.Length; i++)
+            {
+                if (catalogoTematicas[i] != null &&
+                    string.Equals(catalogoTematicas[i].idTematica, idTematica, StringComparison.OrdinalIgnoreCase))
+                {
+                    catalogoTematicas[i].desbloqueadaPorDefecto = true;
+                    OrdenarCatalogoDesbloqueadasPrimero();
+                    if (EstaAbierto) RefrescarMosaicosDePaginaActual();
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

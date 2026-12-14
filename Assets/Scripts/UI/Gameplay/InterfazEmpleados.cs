@@ -143,13 +143,13 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _txtPaso1Sub;
         private readonly TarjetaOjeadorUI[] _tarjetasOjeadores = new TarjetaOjeadorUI[3];
 
-        // Paso 2: 4 Roles
+        // Paso 2: 5 Roles
         private GameObject _panelPasoRoles;
         private TextMeshProUGUI _txtPaso2Titulo;
         private Button _btnPaso2Volver;
         private Image _bgBtnPaso2Volver;
         private TextMeshProUGUI _txtBtnPaso2Volver;
-        private readonly TarjetaRolUI[] _tarjetasRoles = new TarjetaRolUI[4];
+        private readonly TarjetaRolUI[] _tarjetasRoles = new TarjetaRolUI[5];
 
         // Paso 3: 3 Candidatos
         private GameObject _panelPasoCandidatos;
@@ -162,11 +162,11 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _txtBtnPaso3Refrescar;
         private readonly TarjetaCandidatoUI[] _tarjetasCandidatos = new TarjetaCandidatoUI[3];
 
-        // Vista 2: Contratados (4 sub-pestañas por rol)
+        // Vista 2: Contratados (5 sub-pestañas por rol)
         private GameObject _vistaContratados;
-        private readonly Button[] _btnsRolContratados = new Button[4];
-        private readonly Image[] _bgsRolContratados = new Image[4];
-        private readonly TextMeshProUGUI[] _txtsRolContratados = new TextMeshProUGUI[4];
+        private readonly Button[] _btnsRolContratados = new Button[5];
+        private readonly Image[] _bgsRolContratados = new Image[5];
+        private readonly TextMeshProUGUI[] _txtsRolContratados = new TextMeshProUGUI[5];
         private Image _bgBannerBonoRol;
         private TextMeshProUGUI _txtBannerBonoRol;
         private Image _bgScrollContratados;
@@ -555,10 +555,12 @@ namespace GameStudioDeals.UI.Gameplay
                 "Genera puntos de Tecnología con mayor frecuencia y recorta semanas de desarrollo.");
             _tarjetasRoles[1] = CrearTarjetaRol(filaR1.transform, RolEmpleado.TesterQA, "Detección • Velocidad",
                 "Reduce los bugs generados, acelera la corrección en Fase 3 y eleva el nivel QA.");
-            _tarjetasRoles[2] = CrearTarjetaRol(filaR2.transform, RolEmpleado.Disenador, "Diseño • Velocidad",
+            _tarjetasRoles[2] = CrearTarjetaRol(filaR1.transform, RolEmpleado.Disenador, "Diseño • Velocidad",
                 "Aumenta la generación de puntos de Diseño y acelera el ritmo del desarrollo.");
             _tarjetasRoles[3] = CrearTarjetaRol(filaR2.transform, RolEmpleado.IngenieroSeguridad, "Defensa • Respuesta",
                 "Reduce la probabilidad de hackeos, mitiga robos de dinero y bloquea filtraciones.");
+            _tarjetasRoles[4] = CrearTarjetaRol(filaR2.transform, RolEmpleado.Investigador, "Investigación • Velocidad",
+                "Acelera el Laboratorio I+D en paralelo al desarrollo y reduce costos USD de investigación.");
 
             // D) PASO 3: 3 CANDIDATOS GENERADOS
             _panelPasoCandidatos = new GameObject("Paso3_Candidatos", typeof(RectTransform), typeof(VerticalLayoutGroup));
@@ -611,9 +613,9 @@ namespace GameStudioDeals.UI.Gameplay
             cv.childForceExpandWidth = true;
             cv.childForceExpandHeight = false;
 
-            // 4 Sub-pestañas por rol
+            // 5 Sub-pestañas por rol
             GameObject subTabs = CrearFilaHorizontal(_vistaContratados.transform, "SubTabsRoles", 38f, 8f);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 RolEmpleado capRol = (RolEmpleado)i;
                 CrearBotonFlexible(subTabs.transform, $"SubRol_{capRol}", PlantasOficinas.ObtenerNombreRolPlural(capRol), 38f, () =>
@@ -884,7 +886,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (_pasoOjeadorActual == PasoOjeador.ElegirRol)
             {
                 _txtPaso2Titulo.text = $"Ojeador Nivel {_nivelOjeadorSeleccionado} — Selecciona el rol a reclutar";
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     TarjetaRolUI tr = _tarjetasRoles[i];
                     int cap = plantasOficinas.ObtenerCapacidadParaRol(tr.rol);
@@ -931,7 +933,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void RefrescarVistaContratados()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 RolEmpleado rol = (RolEmpleado)i;
                 int act = logicaEmpleados.ContarEmpleadosPorRol(rol);
@@ -947,6 +949,7 @@ namespace GameStudioDeals.UI.Gameplay
                 RolEmpleado.TesterQA => $"-{logicaEmpleados.ObtenerReduccionBugsTesters01() * 100f:0}% bugs en desarrollo • Nivel QA {logicaEmpleados.ObtenerNivelQATesters()}/5",
                 RolEmpleado.Disenador => $"+{logicaEmpleados.ObtenerBonoDisenoDisenadores01() * 100f:0}% puntos Diseño • Ritmo acumulación x{logicaEmpleados.ObtenerFactorVelocidadAcumulacionPuntos():0.00}",
                 RolEmpleado.IngenieroSeguridad => $"-{logicaEmpleados.ObtenerFactorDefensaCiberseguridad01() * 72f:0}% riesgo hackeo • -{logicaEmpleados.ObtenerFactorRespuestaCiberseguridad01() * 72f:0}% robo y mayor bloqueo de filtraciones",
+                RolEmpleado.Investigador => $"+{logicaEmpleados.ObtenerBonoVelocidadInvestigadores():0.00}x velocidad I+D • -{logicaEmpleados.ObtenerReduccionCostoInvestigacion01() * 100f:0}% costo USD de investigaciones",
                 _ => ""
             };
             _txtBannerBonoRol.text = $"Nómina del rol: ${nominaRol:N0} USD/mes   •   {bono}";
@@ -1066,7 +1069,7 @@ namespace GameStudioDeals.UI.Gameplay
             // Paso 2: Roles
             _bgBtnPaso2Volver.color = cardOpaca; _txtBtnPaso2Volver.color = txtCard;
             _txtPaso2Titulo.color = txtFondo;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 TarjetaRolUI r = _tarjetasRoles[i];
                 bool desb = plantasOficinas.EstaDesbloqueadaOficinaParaRol(r.rol);
@@ -1103,7 +1106,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             // Contratados
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 bool act = (RolEmpleado)i == _rolTabContratados;
                 _bgsRolContratados[i].color = act ? acento : surfOpaca;

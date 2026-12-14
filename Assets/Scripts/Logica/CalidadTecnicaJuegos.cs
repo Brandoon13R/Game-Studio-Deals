@@ -417,13 +417,13 @@ namespace GameStudioDeals.UI.Gameplay
             if (estRes == EstadoDesbloqueoOpcion.BloqueadoPorAno)
                 pendientes.Add($"Resolución {FormatearResolucion(datos.resolucionObjetivo)} (Disponible en {ObtenerAnoResolucion(datos.resolucionObjetivo)})");
             else if (estRes == EstadoDesbloqueoOpcion.ListoParaInvestigar)
-                pendientes.Add($"Resolución {FormatearResolucion(datos.resolucionObjetivo)} (Falta desbloquear: {ObtenerCostoPTSResolucion(datos.resolucionObjetivo)} PTS)");
+                pendientes.Add($"Resolución {FormatearResolucion(datos.resolucionObjetivo)} (Investigar en Laboratorio I+D)");
 
             EstadoDesbloqueoOpcion estFps = EvaluarEstadoFPS(datos.rendimientoFPS, anoActual);
             if (estFps == EstadoDesbloqueoOpcion.BloqueadoPorAno)
                 pendientes.Add($"Rendimiento {FormatearFPS(datos.rendimientoFPS)} (Disponible en {ObtenerAnoFPS(datos.rendimientoFPS)})");
             else if (estFps == EstadoDesbloqueoOpcion.ListoParaInvestigar)
-                pendientes.Add($"Rendimiento {FormatearFPS(datos.rendimientoFPS)} (Falta desbloquear: {ObtenerCostoPTSFPS(datos.rendimientoFPS)} PTS)");
+                pendientes.Add($"Rendimiento {FormatearFPS(datos.rendimientoFPS)} (Investigar en Laboratorio I+D)");
 
             if (EvaluarEstadoOptimizacionHardware(datos.optimizacionHardware, anoActual) == EstadoDesbloqueoOpcion.BloqueadoPorAno)
                 pendientes.Add($"{FormatearOptimizacionHardware(datos.optimizacionHardware)} (Disponible en {ObtenerAnoOptimizacionHardware(datos.optimizacionHardware)})");

@@ -80,6 +80,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaPlantas plantasOficinas = new DatosPersistenciaPlantas();
         public DatosPersistenciaEmpleados personalEstudio = new DatosPersistenciaEmpleados();
         public DatosPersistenciaCiberseguridad ciberseguridad = new DatosPersistenciaCiberseguridad();
+        public DatosPersistenciaInvestigacion investigacionEstudio = new DatosPersistenciaInvestigacion();
     }
 
     /// <summary>
@@ -105,6 +106,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private PlantasOficinas plantasManager;
         [SerializeField] private Empleados empleadosManager;
         [SerializeField] private EventosCiberseguridad ciberseguridadManager;
+        [SerializeField] private SistemaInvestigacion investigacionManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -228,6 +230,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 ciberseguridadManager = GetComponent<EventosCiberseguridad>()
                     ?? FindAnyObjectByType<EventosCiberseguridad>(FindObjectsInactive.Include);
+            }
+
+            if (investigacionManager == null)
+            {
+                investigacionManager = GetComponent<SistemaInvestigacion>()
+                    ?? FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include);
             }
         }
 
@@ -470,6 +478,16 @@ namespace GameStudioDeals.UI.Gameplay
             return ciberseguridadManager;
         }
 
+        private SistemaInvestigacion AsegurarInvestigacionManager()
+        {
+            ResolverReferencias();
+            if (investigacionManager == null)
+            {
+                investigacionManager = gameObject.AddComponent<SistemaInvestigacion>();
+            }
+            return investigacionManager;
+        }
+
         private void HandleMotorPropioActualizado(DatosMotorPropio _)
         {
             SincronizarMotorGraficoPropio();
@@ -512,6 +530,7 @@ namespace GameStudioDeals.UI.Gameplay
                 plantasOficinas = new DatosPersistenciaPlantas(),
                 personalEstudio = new DatosPersistenciaEmpleados(),
                 ciberseguridad = new DatosPersistenciaCiberseguridad(),
+                investigacionEstudio = new DatosPersistenciaInvestigacion(),
                 historialFinanciero = new List<PuntoHistorialFinanciero>
                 {
                     new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
@@ -528,6 +547,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorEmp != null) gestorEmp.ReiniciarParaNuevaPartida();
             EventosCiberseguridad gestorCiber = AsegurarCiberseguridadManager();
             if (gestorCiber != null) gestorCiber.ReiniciarParaNuevaPartida();
+            SistemaInvestigacion gestorInv = AsegurarInvestigacionManager();
+            if (gestorInv != null) gestorInv.ReiniciarParaNuevaPartida();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -663,6 +684,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (plantasManager != null) datosEmpresa.plantasOficinas = plantasManager.ExportarDatos();
             if (empleadosManager != null) datosEmpresa.personalEstudio = empleadosManager.ExportarDatos();
             if (ciberseguridadManager != null) datosEmpresa.ciberseguridad = ciberseguridadManager.ExportarDatos();
+            if (investigacionManager != null) datosEmpresa.investigacionEstudio = investigacionManager.ExportarDatos();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -905,6 +927,12 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorCiber != null)
             {
                 gestorCiber.ImportarDatos(datosEmpresa.ciberseguridad);
+            }
+
+            SistemaInvestigacion gestorInv = AsegurarInvestigacionManager();
+            if (gestorInv != null)
+            {
+                gestorInv.ImportarDatos(datosEmpresa.investigacionEstudio);
             }
 
             SuscribirEventosConectados();
