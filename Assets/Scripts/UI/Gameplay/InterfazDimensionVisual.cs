@@ -280,6 +280,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (panelDimensionRoot != null)
             {
                 panelDimensionRoot.SetActive(true);
+                MenuThemeController.ExpandirModalEscenaAPantallaCompleta(panelDimensionRoot, "DimensionMainCard_Panel", themeController);
             }
 
             if (panelDimensionCanvasGroup != null)

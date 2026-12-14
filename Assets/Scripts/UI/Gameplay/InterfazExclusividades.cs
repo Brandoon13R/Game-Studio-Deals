@@ -465,15 +465,11 @@ namespace GameStudioDeals.UI.Gameplay
             _veloFondoImage = _modalRoot.GetComponent<Image>();
             _veloFondoImage.raycastTarget = true;
 
-            // 2. Contenedor modal principal
+            // 2. Contenedor principal a pantalla completa (responsivo para PC y móviles)
             GameObject panel = new GameObject("VentanaExclusividades", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform panelRt = panel.GetComponent<RectTransform>();
-            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRt.pivot = new Vector2(0.5f, 0.5f);
-            panelRt.sizeDelta = new Vector2(1040f, 610f);
-            panelRt.anchoredPosition = new Vector2(0f, -6f);
+            EstirarRect(panelRt);
             _panelPrincipalImage = panel.GetComponent<Image>();
             ConfigurarSpriteRedondeado(_panelPrincipalImage);
 
@@ -871,11 +867,13 @@ namespace GameStudioDeals.UI.Gameplay
             gridContent.sizeDelta = Vector2.zero;
 
             GridLayoutGroup glg = content.GetComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(362f, 170f);
-            glg.spacing = new Vector2(14f, 12f);
-            glg.padding = new RectOffset(4, 4, 2, 2);
+            glg.cellSize = new Vector2(280f, 174f);
+            glg.spacing = new Vector2(14f, 14f);
+            glg.padding = new RectOffset(6, 6, 4, 4);
+            glg.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            glg.startAxis = GridLayoutGroup.Axis.Horizontal;
             glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            glg.constraintCount = 2;
+            glg.constraintCount = 4;
             glg.childAlignment = TextAnchor.UpperLeft;
 
             ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
@@ -1026,11 +1024,10 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject ventana = new GameObject("VentanaDetalleOferta", typeof(RectTransform), typeof(Image), typeof(Outline));
             ventana.transform.SetParent(_modalDetalleRoot.transform, false);
             RectTransform vRt = ventana.GetComponent<RectTransform>();
-            vRt.anchorMin = new Vector2(0.5f, 0.5f);
-            vRt.anchorMax = new Vector2(0.5f, 0.5f);
-            vRt.pivot = new Vector2(0.5f, 0.5f);
-            vRt.sizeDelta = new Vector2(640f, 520f);
-            vRt.anchoredPosition = Vector2.zero;
+            vRt.anchorMin = new Vector2(0.08f, 0.06f);
+            vRt.anchorMax = new Vector2(0.92f, 0.94f);
+            vRt.offsetMin = Vector2.zero;
+            vRt.offsetMax = Vector2.zero;
             _detallePanelBg = ventana.GetComponent<Image>();
             ConfigurarSpriteRedondeado(_detallePanelBg);
             Outline outline = ventana.GetComponent<Outline>();
@@ -1392,6 +1389,28 @@ namespace GameStudioDeals.UI.Gameplay
             if (srOf != null) srOf.verticalNormalizedPosition = 1f;
             ScrollRect srFi = _scrollFirmadasObj.GetComponent<ScrollRect>();
             if (srFi != null) srFi.verticalNormalizedPosition = 1f;
+
+            AjustarCeldasCuadricula4Columnas(_gridOfrecidasContent);
+            AjustarCeldasCuadricula4Columnas(_gridFirmadasContent);
+        }
+
+        private static void AjustarCeldasCuadricula4Columnas(RectTransform gridContent)
+        {
+            if (gridContent == null) return;
+            GridLayoutGroup glg = gridContent.GetComponent<GridLayoutGroup>();
+            RectTransform viewport = gridContent.parent as RectTransform;
+            if (glg == null || viewport == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            float anchoDisponible = viewport.rect.width;
+            if (anchoDisponible < 400f) anchoDisponible = 1200f;
+
+            const int columnas = 4;
+            float espaciadoTotal = glg.padding.left + glg.padding.right + (glg.spacing.x * (columnas - 1));
+            float anchoCelda = Mathf.Max(220f, Mathf.Floor((anchoDisponible - espaciadoTotal) / columnas));
+            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            glg.constraintCount = columnas;
+            glg.cellSize = new Vector2(anchoCelda, 174f);
         }
 
         private void AplicarTemaVisual()
@@ -1405,7 +1424,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
             _veloFondoImage.color = p.backdropVeilColor;
-            _panelPrincipalImage.color = p.modalPanelBackground;
+            _panelPrincipalImage.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _lineaDivisoriaHeader.color = p.headerDividerColor;
 

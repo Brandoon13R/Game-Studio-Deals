@@ -359,11 +359,10 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject panel = new GameObject("VentanaAlertaConsolas", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Outline));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform pRt = panel.GetComponent<RectTransform>();
-            pRt.anchorMin = new Vector2(0.5f, 0.5f);
-            pRt.anchorMax = new Vector2(0.5f, 0.5f);
-            pRt.pivot = new Vector2(0.5f, 0.5f);
-            pRt.sizeDelta = new Vector2(720f, 470f);
-            pRt.anchoredPosition = Vector2.zero;
+            pRt.anchorMin = new Vector2(0.08f, 0.08f);
+            pRt.anchorMax = new Vector2(0.92f, 0.92f);
+            pRt.offsetMin = Vector2.zero;
+            pRt.offsetMax = Vector2.zero;
             _panelPrincipalImage = panel.GetComponent<UnityEngine.UI.Image>();
             _panelOutline = panel.GetComponent<UnityEngine.UI.Outline>();
             _panelOutline.effectDistance = new Vector2(2f, -2f);

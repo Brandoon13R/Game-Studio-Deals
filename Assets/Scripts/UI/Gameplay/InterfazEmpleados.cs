@@ -387,38 +387,48 @@ namespace GameStudioDeals.UI.Gameplay
             vlg.childForceExpandHeight = false;
 
             // 1. HEADER + RESUMEN DE PRESUPUESTO Y NÓMINA (DÍA 4)
-            GameObject header = CrearFilaHorizontal(cont.transform, "Header", 60f, 12f);
+            GameObject header = CrearFilaHorizontal(cont.transform, "Header", 56f, 12f);
             GameObject hIzq = new GameObject("HIzq", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             hIzq.transform.SetParent(header.transform, false);
-            hIzq.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            LayoutElement hIzqLe = hIzq.GetComponent<LayoutElement>();
+            hIzqLe.flexibleWidth = 1f;
+            hIzqLe.minHeight = 52f;
+            hIzqLe.preferredHeight = 52f;
+            hIzqLe.flexibleHeight = 0f;
             VerticalLayoutGroup hv = hIzq.GetComponent<VerticalLayoutGroup>();
             hv.spacing = 2f;
+            hv.childAlignment = TextAnchor.MiddleLeft;
             hv.childControlWidth = true;
             hv.childControlHeight = true;
+            hv.childForceExpandWidth = true;
+            hv.childForceExpandHeight = false;
 
-            _txtMigas = CrearTexto(hIzq.transform, "Migas", "GESTIÓN DE PERSONAL • OJEADORES POR ROL Y NÓMINA MENSUAL (DÍA 4)", 11.5f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtMigas.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
-            _txtTitulo = CrearTexto(hIzq.transform, "Tit", "Personal y Contratación", 25f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtTitulo.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
+            _txtMigas = CrearTexto(hIzq.transform, "Migas", "GESTIÓN DE PERSONAL • OJEADORES POR ROL Y NÓMINA MENSUAL (DÍA 4)", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement mLe = _txtMigas.gameObject.AddComponent<LayoutElement>();
+            mLe.minHeight = 16f; mLe.preferredHeight = 16f; mLe.flexibleHeight = 0f;
+            _txtTitulo = CrearTexto(hIzq.transform, "Tit", "Personal y Contratación", 23f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement tLe = _txtTitulo.gameObject.AddComponent<LayoutElement>();
+            tLe.minHeight = 30f; tLe.preferredHeight = 30f; tLe.flexibleHeight = 0f;
 
             _txtPresupuestoNomina = CrearTexto(header.transform, "Presupuesto", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.Right);
-            _txtPresupuestoNomina.gameObject.AddComponent<LayoutElement>().preferredWidth = 420f;
+            LayoutElement pnLe = _txtPresupuestoNomina.gameObject.AddComponent<LayoutElement>();
+            pnLe.preferredWidth = 420f; pnLe.minHeight = 36f; pnLe.preferredHeight = 36f; pnLe.flexibleHeight = 0f;
 
-            CrearBoton(header.transform, "BtnPlantas", "PLANTAS / OFICINAS", 175f, 40f, OnClickAbrirPlantas,
+            CrearBoton(header.transform, "BtnPlantas", "PLANTAS / OFICINAS", 175f, 38f, OnClickAbrirPlantas,
                 out _btnIrAPlantasTop, out _bgBtnIrAPlantasTop, out _txtBtnIrAPlantasTop);
-            CrearBoton(header.transform, "BtnCerrar", "VOLVER (ESC)", 140f, 40f, CerrarInterfazEmpleados,
+            CrearBoton(header.transform, "BtnCerrar", "VOLVER (ESC)", 140f, 38f, CerrarInterfazEmpleados,
                 out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
 
             // 2. DOS PESTAÑAS PRINCIPALES (OJEADORES | CONTRATADOS)
-            GameObject tabs = CrearFilaHorizontal(cont.transform, "TabsPrincipales", 44f, 12f);
-            CrearBotonFlexible(tabs.transform, "TabOjeadores", "1. OJEADORES (CONTRATAR PERSONAL)", 44f, () =>
+            GameObject tabs = CrearFilaHorizontal(cont.transform, "TabsPrincipales", 42f, 12f);
+            CrearBotonFlexible(tabs.transform, "TabOjeadores", "1. OJEADORES (CONTRATAR PERSONAL)", 42f, () =>
             {
                 _pestanaActual = PestanaPrincipal.Ojeadores;
                 _mensajeFeedback = "";
                 RefrescarTodo();
             }, out _btnTabOjeadores, out _bgTabOjeadores, out _txtTabOjeadores);
 
-            CrearBotonFlexible(tabs.transform, "TabContratados", "2. PERSONAL CONTRATADO (0)", 44f, () =>
+            CrearBotonFlexible(tabs.transform, "TabContratados", "2. PERSONAL CONTRATADO (0)", 42f, () =>
             {
                 _pestanaActual = PestanaPrincipal.Contratados;
                 _mensajeFeedback = "";
@@ -428,14 +438,18 @@ namespace GameStudioDeals.UI.Gameplay
             // 3. ÁREA CENTRAL
             GameObject central = new GameObject("AreaCentral", typeof(RectTransform), typeof(LayoutElement));
             central.transform.SetParent(cont.transform, false);
-            central.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement cenLe = central.GetComponent<LayoutElement>();
+            cenLe.minHeight = 340f;
+            cenLe.preferredHeight = -1f;
+            cenLe.flexibleHeight = 1f;
 
             ConstruirVistaOjeadores(central.transform);
             ConstruirVistaContratados(central.transform);
 
             // 4. FEEDBACK FOOTER
             _txtFeedback = CrearTexto(cont.transform, "Feedback", "", 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtFeedback.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+            LayoutElement fbLe = _txtFeedback.gameObject.AddComponent<LayoutElement>();
+            fbLe.minHeight = 22f; fbLe.preferredHeight = 22f; fbLe.flexibleHeight = 0f;
         }
 
         private void ConstruirVistaOjeadores(Transform parent)
@@ -447,7 +461,7 @@ namespace GameStudioDeals.UI.Gameplay
             // A) Estado BLOQUEADO (sin oficinas)
             _panelOjeadoresBloqueados = new GameObject("OjeadoresBloqueados", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
             _panelOjeadoresBloqueados.transform.SetParent(_vistaOjeadores.transform, false);
-            EstirarRect(_panelOjeadoresBloqueados.GetComponent<RectTransform>(), 160f, 90f, 160f, 90f);
+            EstirarRect(_panelOjeadoresBloqueados.GetComponent<RectTransform>(), 120f, 44f, 120f, 44f);
             _bgCardBloqueado = _panelOjeadoresBloqueados.GetComponent<Image>();
             VerticalLayoutGroup bv = _panelOjeadoresBloqueados.GetComponent<VerticalLayoutGroup>();
             bv.padding = new RectOffset(34, 34, 30, 30);
@@ -488,7 +502,9 @@ namespace GameStudioDeals.UI.Gameplay
             _txtPaso1Sub.gameObject.AddComponent<LayoutElement>().preferredHeight = 26f;
 
             GameObject filaOj = CrearFilaHorizontal(_panelPasoOjeadores.transform, "Fila3Ojeadores", 320f, 20f);
-            filaOj.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement fOjLe = filaOj.GetComponent<LayoutElement>();
+            fOjLe.minHeight = 260f; fOjLe.preferredHeight = -1f; fOjLe.flexibleHeight = 1f;
+            filaOj.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
 
             string[] titOj = { "Ojeador Local", "Ojeador Profesional", "Ojeador de Élite" };
             string[] rngOj = { "Habilidades: 50 – 59", "Habilidades: 60 – 69", "Habilidades: 70 – 80" };
@@ -526,9 +542,14 @@ namespace GameStudioDeals.UI.Gameplay
             _txtPaso2Titulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             GameObject filaR1 = CrearFilaHorizontal(_panelPasoRoles.transform, "FilaRoles1", 190f, 14f);
-            filaR1.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement r1Le = filaR1.GetComponent<LayoutElement>();
+            r1Le.minHeight = 160f; r1Le.preferredHeight = -1f; r1Le.flexibleHeight = 1f;
+            filaR1.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
+
             GameObject filaR2 = CrearFilaHorizontal(_panelPasoRoles.transform, "FilaRoles2", 190f, 14f);
-            filaR2.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement r2Le = filaR2.GetComponent<LayoutElement>();
+            r2Le.minHeight = 160f; r2Le.preferredHeight = -1f; r2Le.flexibleHeight = 1f;
+            filaR2.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
 
             _tarjetasRoles[0] = CrearTarjetaRol(filaR1.transform, RolEmpleado.Programador, "Código • Velocidad",
                 "Genera puntos de Tecnología con mayor frecuencia y recorta semanas de desarrollo.");
@@ -569,7 +590,9 @@ namespace GameStudioDeals.UI.Gameplay
             }, out _btnPaso3Refrescar, out _bgBtnPaso3Refrescar, out _txtBtnPaso3Refrescar);
 
             GameObject filaCand = CrearFilaHorizontal(_panelPasoCandidatos.transform, "Fila3Candidatos", 330f, 16f);
-            filaCand.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement fcLe = filaCand.GetComponent<LayoutElement>();
+            fcLe.minHeight = 260f; fcLe.preferredHeight = -1f; fcLe.flexibleHeight = 1f;
+            filaCand.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
             for (int i = 0; i < 3; i++)
             {
                 _tarjetasCandidatos[i] = CrearTarjetaCandidato(filaCand.transform, i);
@@ -604,7 +627,8 @@ namespace GameStudioDeals.UI.Gameplay
             // Banner de bonos y nómina del rol
             GameObject banner = new GameObject("BannerBonoRol", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             banner.transform.SetParent(_vistaContratados.transform, false);
-            banner.GetComponent<LayoutElement>().preferredHeight = 36f;
+            LayoutElement bnLe = banner.GetComponent<LayoutElement>();
+            bnLe.minHeight = 36f; bnLe.preferredHeight = 36f; bnLe.flexibleHeight = 0f;
             _bgBannerBonoRol = banner.GetComponent<Image>();
             _txtBannerBonoRol = CrearTexto(banner.transform, "TxtBanner", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             EstirarRect(_txtBannerBonoRol.GetComponent<RectTransform>(), 14f, 4f, 14f, 4f);
@@ -612,7 +636,8 @@ namespace GameStudioDeals.UI.Gameplay
             // Scroll de empleados contratados en este rol
             GameObject scroll = new GameObject("ScrollContratados", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
             scroll.transform.SetParent(_vistaContratados.transform, false);
-            scroll.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement scLe = scroll.GetComponent<LayoutElement>();
+            scLe.minHeight = 220f; scLe.preferredHeight = -1f; scLe.flexibleHeight = 1f;
             _bgScrollContratados = scroll.GetComponent<Image>();
 
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
@@ -1120,14 +1145,17 @@ namespace GameStudioDeals.UI.Gameplay
         {
             GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().preferredHeight = alto;
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            le.minHeight = alto;
+            le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             HorizontalLayoutGroup hl = go.GetComponent<HorizontalLayoutGroup>();
             hl.spacing = spacing;
             hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = true;
             hl.childControlHeight = true;
             hl.childForceExpandWidth = false;
-            hl.childForceExpandHeight = true;
+            hl.childForceExpandHeight = false;
             return go;
         }
 
@@ -1154,7 +1182,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.preferredWidth = ancho;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -1170,7 +1200,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.flexibleWidth = 1f;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;

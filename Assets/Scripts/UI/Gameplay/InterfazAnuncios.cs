@@ -982,15 +982,11 @@ namespace GameStudioDeals.UI.Gameplay
             _veloHistorialBg = _modalHistorialRoot.GetComponent<Image>();
             _veloHistorialBg.raycastTarget = true;
 
-            // Ventana principal
+            // Ventana principal a pantalla completa (responsiva para PC y móviles)
             GameObject win = new GameObject("VentanaHistorialNoticias", typeof(RectTransform), typeof(Image), typeof(Outline));
             win.transform.SetParent(_modalHistorialRoot.transform, false);
             RectTransform wRt = win.GetComponent<RectTransform>();
-            wRt.anchorMin = new Vector2(0.5f, 0.5f);
-            wRt.anchorMax = new Vector2(0.5f, 0.5f);
-            wRt.pivot = new Vector2(0.5f, 0.5f);
-            wRt.sizeDelta = new Vector2(820f, 560f);
-            wRt.anchoredPosition = Vector2.zero;
+            EstirarRect(wRt);
 
             _ventanaHistorialBg = win.GetComponent<Image>();
             _ventanaHistorialOutline = win.GetComponent<Outline>();
@@ -1037,7 +1033,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Cabecera
             GameObject header = new GameObject("Cabecera", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             header.transform.SetParent(layout.transform, false);
-            header.GetComponent<LayoutElement>().preferredHeight = 52f;
+            LayoutElement cabLe = header.GetComponent<LayoutElement>();
+            cabLe.minHeight = 52f;
+            cabLe.preferredHeight = 52f;
+            cabLe.flexibleHeight = 0f;
             HorizontalLayoutGroup hHlg = header.GetComponent<HorizontalLayoutGroup>();
             hHlg.padding = new RectOffset(0, 44, 0, 0);
             hHlg.spacing = 10f;
@@ -1065,14 +1064,20 @@ namespace GameStudioDeals.UI.Gameplay
             // Divisor
             GameObject div = new GameObject("Divisor", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             div.transform.SetParent(layout.transform, false);
-            div.GetComponent<LayoutElement>().preferredHeight = 1.5f;
+            LayoutElement divLe = div.GetComponent<LayoutElement>();
+            divLe.minHeight = 1.5f;
+            divLe.preferredHeight = 1.5f;
+            divLe.flexibleHeight = 0f;
             _lineaDivHistorial = div.GetComponent<Image>();
             _lineaDivHistorial.raycastTarget = false;
 
             // Barra de filtros por categoría
             GameObject filtrosRow = new GameObject("FiltrosNoticias", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             filtrosRow.transform.SetParent(layout.transform, false);
-            filtrosRow.GetComponent<LayoutElement>().preferredHeight = 32f;
+            LayoutElement filtLe = filtrosRow.GetComponent<LayoutElement>();
+            filtLe.minHeight = 36f;
+            filtLe.preferredHeight = 36f;
+            filtLe.flexibleHeight = 0f;
             HorizontalLayoutGroup fHlg = filtrosRow.GetComponent<HorizontalLayoutGroup>();
             fHlg.spacing = 8f;
             fHlg.childControlWidth = true;
@@ -1454,7 +1459,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (_modalHistorialRoot != null)
             {
                 _veloHistorialBg.color = p.backdropVeilColor;
-                _ventanaHistorialBg.color = p.modalPanelBackground;
+                _ventanaHistorialBg.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
                 _ventanaHistorialOutline.effectColor = p.headerDividerColor;
                 _franjaTopHistorial.color = p.topAccentStripColor;
                 _lineaDivHistorial.color = p.headerDividerColor;

@@ -244,15 +244,11 @@ namespace GameStudioDeals.UI.Gameplay
             btnVelo.transition = Selectable.Transition.None;
             btnVelo.onClick.AddListener(CerrarMenuProyectos);
 
-            // Panel modal centrado
+            // Panel a pantalla completa (responsivo para PC y dispositivos móviles)
             GameObject panelObj = new GameObject("PanelModal", typeof(RectTransform), typeof(Image));
             panelObj.transform.SetParent(_modalRoot.transform, false);
             RectTransform panelRt = panelObj.GetComponent<RectTransform>();
-            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRt.pivot = new Vector2(0.5f, 0.5f);
-            panelRt.sizeDelta = new Vector2(980f, 560f);
-            panelRt.anchoredPosition = new Vector2(0f, 4f);
+            EstirarRect(panelRt);
             _panelPrincipalImage = panelObj.GetComponent<Image>();
 
             // Franja superior de acento
@@ -282,7 +278,10 @@ namespace GameStudioDeals.UI.Gameplay
             // 1. Header
             GameObject headerObj = new GameObject("Header", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             headerObj.transform.SetParent(contenido.transform, false);
-            headerObj.GetComponent<LayoutElement>().preferredHeight = 76f;
+            LayoutElement headerLe = headerObj.GetComponent<LayoutElement>();
+            headerLe.minHeight = 76f;
+            headerLe.preferredHeight = 76f;
+            headerLe.flexibleHeight = 0f;
             VerticalLayoutGroup hVlg = headerObj.GetComponent<VerticalLayoutGroup>();
             hVlg.spacing = 4f;
             hVlg.childAlignment = TextAnchor.UpperLeft;
@@ -304,60 +303,58 @@ namespace GameStudioDeals.UI.Gameplay
 
             _lineaDivisoriaHeader = CrearLineaDivisoria(contenido.transform, "LineaDivisoriaHeader");
 
-            // 2. Cuadrícula 2x2 de 4 tarjetas grandes
-            GameObject gridCont = new GameObject("CuadriculaProyectos", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            // 2. Contenedor central con 4 tarjetas catálogo verticales (estrechas y alargadas) centradas
+            GameObject gridCont = new GameObject("CatalogoProyectosCentrado", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             gridCont.transform.SetParent(contenido.transform, false);
             LayoutElement gridLe = gridCont.GetComponent<LayoutElement>();
             gridLe.flexibleHeight = 1f;
-            gridLe.minHeight = 340f;
-            VerticalLayoutGroup gridVlg = gridCont.GetComponent<VerticalLayoutGroup>();
-            gridVlg.spacing = 14f;
-            gridVlg.childAlignment = TextAnchor.MiddleCenter;
-            gridVlg.childControlWidth = true;
-            gridVlg.childControlHeight = true;
-            gridVlg.childForceExpandWidth = true;
-            gridVlg.childForceExpandHeight = true;
-
-            Transform filaSuperior = CrearFilaDosTarjetas(gridCont.transform, "FilaProyectos_1");
-            Transform filaInferior = CrearFilaDosTarjetas(gridCont.transform, "FilaProyectos_2");
+            gridLe.minHeight = 360f;
+            HorizontalLayoutGroup gridHlg = gridCont.GetComponent<HorizontalLayoutGroup>();
+            gridHlg.spacing = 20f;
+            gridHlg.padding = new RectOffset(16, 16, 12, 12);
+            gridHlg.childAlignment = TextAnchor.MiddleCenter;
+            gridHlg.childControlWidth = true;
+            gridHlg.childControlHeight = true;
+            gridHlg.childForceExpandWidth = false;
+            gridHlg.childForceExpandHeight = false;
 
             _tarjetas[0] = CrearTarjetaProyecto(
-                filaSuperior,
+                gridCont.transform,
                 "Tarjeta_NuevaIP",
-                titulo: "Nuevo Juego / Nueva IP",
-                badge: "PASO 1 • DISPONIBLE",
-                descripcion: "Crea una franquicia original desde cero eligiendo temática, género, dimensión, narrativa, gráficos, audio y doblaje. Arranca con Hype base estándar.",
-                accionInferior: "ELEGIR MOTOR GRÁFICO Y COMENZAR  >",
+                titulo: "Nuevo Juego\nNueva IP",
+                badge: "DISPONIBLE",
+                descripcion: "Crea una franquicia original desde cero eligiendo motor gráfico, temática, género, estilo visual, narrativa y plataformas.",
+                accionInferior: "ELEGIR MOTOR  →",
                 habilitada: true,
                 onClick: OnNuevoJuegoSeleccionado);
 
             _tarjetas[1] = CrearTarjetaProyecto(
-                filaSuperior,
+                gridCont.transform,
                 "Tarjeta_Secuela",
-                titulo: "Secuela / Continuación",
+                titulo: "Secuela /\nSaga",
                 badge: "PRÓXIMAMENTE",
-                descripcion: "Continúa una saga ya lanzada conservando su temática y género base, con nueva historia, tecnología actualizada y un bono gratuito de Hype inicial.",
-                accionInferior: "Sin función activa por el momento",
+                descripcion: "Continúa una saga ya lanzada conservando su temática y género base, con tecnología actualizada y bono de Hype inicial.",
+                accionInferior: "Próximamente",
                 habilitada: false,
                 onClick: null);
 
             _tarjetas[2] = CrearTarjetaProyecto(
-                filaInferior,
+                gridCont.transform,
                 "Tarjeta_Remake",
-                titulo: "Remake",
+                titulo: "Remake\nClásico",
                 badge: "PRÓXIMAMENTE",
-                descripcion: "Reconstruye un clásico de tu catálogo con gráficos, audio y doblaje modernos, ahorrando semanas y presupuesto al reutilizar historia, temática y género.",
-                accionInferior: "Sin función activa por el momento",
+                descripcion: "Reconstruye un clásico de tu catálogo con gráficos, audio y doblaje modernos ahorrando semanas y presupuesto.",
+                accionInferior: "Próximamente",
                 habilitada: false,
                 onClick: null);
 
             _tarjetas[3] = CrearTarjetaProyecto(
-                filaInferior,
+                gridCont.transform,
                 "Tarjeta_ActualizarVivo",
-                titulo: "Actualizar Juego / En Vivo",
+                titulo: "Juego\nEn Vivo",
                 badge: "PRÓXIMAMENTE",
-                descripcion: "Lanza parches, expansiones y pases de batalla en pocas semanas para dar soporte a lanzamientos recientes y títulos como servicio (MMO, MOBA, Gacha, BR).",
-                accionInferior: "Sin función activa por el momento",
+                descripcion: "Lanza parches, expansiones y contenido recurrente para títulos activos y juegos como servicio.",
+                accionInferior: "Próximamente",
                 habilitada: false,
                 onClick: null);
 
@@ -366,25 +363,34 @@ namespace GameStudioDeals.UI.Gameplay
             // 3. Footer
             GameObject footerObj = new GameObject("Footer", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             footerObj.transform.SetParent(contenido.transform, false);
-            footerObj.GetComponent<LayoutElement>().preferredHeight = 46f;
+            LayoutElement footerLe = footerObj.GetComponent<LayoutElement>();
+            footerLe.minHeight = 46f;
+            footerLe.preferredHeight = 46f;
+            footerLe.flexibleHeight = 0f;
             HorizontalLayoutGroup fHlg = footerObj.GetComponent<HorizontalLayoutGroup>();
-            fHlg.spacing = 16f;
+            fHlg.spacing = 14f;
             fHlg.childAlignment = TextAnchor.MiddleLeft;
             fHlg.childControlWidth = true;
             fHlg.childControlHeight = true;
             fHlg.childForceExpandWidth = false;
-            fHlg.childForceExpandHeight = true;
+            fHlg.childForceExpandHeight = false;
 
             CrearBotonSimple(footerObj.transform, "BtnCerrar", "<  CERRAR", 13.5f, FontStyles.Bold, out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
             LayoutElement cerrarLe = _btnCerrar.gameObject.AddComponent<LayoutElement>();
             cerrarLe.preferredWidth = 140f;
             cerrarLe.minWidth = 140f;
+            cerrarLe.minHeight = 42f;
+            cerrarLe.preferredHeight = 42f;
+            cerrarLe.flexibleHeight = 0f;
             _btnCerrar.onClick.AddListener(CerrarMenuProyectos);
 
             CrearBotonSimple(footerObj.transform, "BtnGestionarMotor", "MI MOTOR GRÁFICO", 13f, FontStyles.Bold, out _btnGestionarMotor, out _bgBtnGestionarMotor, out _txtBtnGestionarMotor);
             LayoutElement motorLe = _btnGestionarMotor.gameObject.AddComponent<LayoutElement>();
             motorLe.preferredWidth = 205f;
             motorLe.minWidth = 205f;
+            motorLe.minHeight = 42f;
+            motorLe.preferredHeight = 42f;
+            motorLe.flexibleHeight = 0f;
             _btnGestionarMotor.onClick.AddListener(OnGestionarMotorSeleccionado);
 
             _notaFooterText = CrearTexto(footerObj.transform, "NotaFooter",
@@ -392,24 +398,6 @@ namespace GameStudioDeals.UI.Gameplay
                 11.5f, FontStyles.Italic, TextAlignmentOptions.Right);
             LayoutElement notaLe = _notaFooterText.gameObject.AddComponent<LayoutElement>();
             notaLe.flexibleWidth = 1f;
-        }
-
-        private static Transform CrearFilaDosTarjetas(Transform parent, string nombre)
-        {
-            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            row.transform.SetParent(parent, false);
-            LayoutElement le = row.GetComponent<LayoutElement>();
-            le.flexibleHeight = 1f;
-            le.minHeight = 160f;
-
-            HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 14f;
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
-            return row.transform;
         }
 
         private TarjetaProyectoUI CrearTarjetaProyecto(
@@ -425,8 +413,12 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject cardObj = new GameObject(nombreObj, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             cardObj.transform.SetParent(parent, false);
             LayoutElement cardLe = cardObj.GetComponent<LayoutElement>();
-            cardLe.flexibleWidth = 1f;
-            cardLe.flexibleHeight = 1f;
+            cardLe.minWidth = 216f;
+            cardLe.preferredWidth = 228f;
+            cardLe.flexibleWidth = 0f;
+            cardLe.minHeight = 330f;
+            cardLe.preferredHeight = 348f;
+            cardLe.flexibleHeight = 0f;
 
             Image cardBg = cardObj.GetComponent<Image>();
             Button cardBtn = cardObj.GetComponent<Button>();
@@ -437,76 +429,79 @@ namespace GameStudioDeals.UI.Gameplay
                 cardBtn.onClick.AddListener(() => onClick.Invoke());
             }
 
-            // Franja vertical izquierda
-            GameObject stripObj = new GameObject("FranjaLateral", typeof(RectTransform), typeof(Image));
+            // Franja superior de acento (4px) estilo catálogo vertical
+            GameObject stripObj = new GameObject("FranjaSuperiorTarjeta", typeof(RectTransform), typeof(Image));
             stripObj.transform.SetParent(cardObj.transform, false);
             RectTransform stripRt = stripObj.GetComponent<RectTransform>();
-            stripRt.anchorMin = new Vector2(0f, 0f);
-            stripRt.anchorMax = new Vector2(0f, 1f);
-            stripRt.pivot = new Vector2(0f, 0.5f);
-            stripRt.sizeDelta = new Vector2(5f, 0f);
+            stripRt.anchorMin = new Vector2(0f, 1f);
+            stripRt.anchorMax = new Vector2(1f, 1f);
+            stripRt.pivot = new Vector2(0.5f, 1f);
+            stripRt.sizeDelta = new Vector2(0f, 4f);
             stripRt.anchoredPosition = Vector2.zero;
             Image franjaImg = stripObj.GetComponent<Image>();
             franjaImg.raycastTarget = false;
 
-            // Contenido interno
+            // Contenido interno centrado verticalmente
             GameObject inner = new GameObject("ContenidoTarjeta", typeof(RectTransform), typeof(VerticalLayoutGroup));
             inner.transform.SetParent(cardObj.transform, false);
-            EstirarRect(inner.GetComponent<RectTransform>(), 20f, 14f, 18f, 14f);
+            EstirarRect(inner.GetComponent<RectTransform>(), 16f, 18f, 16f, 16f);
             VerticalLayoutGroup vlg = inner.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 8f;
-            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.spacing = 12f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Fila superior: Título + Badge
-            GameObject topRow = new GameObject("CabeceraTarjeta", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            topRow.transform.SetParent(inner.transform, false);
-            topRow.GetComponent<LayoutElement>().preferredHeight = 28f;
-            HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
-            topHlg.spacing = 10f;
-            topHlg.childAlignment = TextAnchor.MiddleLeft;
-            topHlg.childControlWidth = true;
-            topHlg.childControlHeight = true;
-            topHlg.childForceExpandWidth = false;
-            topHlg.childForceExpandHeight = false;
-
-            TextMeshProUGUI txtTitulo = CrearTexto(topRow.transform, "Titulo", titulo, 17f, FontStyles.Bold, TextAlignmentOptions.Left);
-            txtTitulo.enableAutoSizing = true;
-            txtTitulo.fontSizeMin = 13f;
-            txtTitulo.fontSizeMax = 17f;
-            LayoutElement titLe = txtTitulo.gameObject.AddComponent<LayoutElement>();
-            titLe.flexibleWidth = 1f;
-            titLe.preferredHeight = 26f;
+            // Badge superior centrado
+            GameObject badgeWrap = new GameObject("BadgeWrap", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            badgeWrap.transform.SetParent(inner.transform, false);
+            LayoutElement bwLe = badgeWrap.GetComponent<LayoutElement>();
+            bwLe.minHeight = 22f; bwLe.preferredHeight = 22f; bwLe.flexibleHeight = 0f;
+            HorizontalLayoutGroup bwHlg = badgeWrap.GetComponent<HorizontalLayoutGroup>();
+            bwHlg.childAlignment = TextAnchor.MiddleCenter;
+            bwHlg.childControlWidth = true;
+            bwHlg.childControlHeight = true;
+            bwHlg.childForceExpandWidth = false;
 
             GameObject badgeObj = new GameObject("BadgeEstado", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            badgeObj.transform.SetParent(topRow.transform, false);
+            badgeObj.transform.SetParent(badgeWrap.transform, false);
             LayoutElement badgeLe = badgeObj.GetComponent<LayoutElement>();
-            badgeLe.preferredWidth = habilitada ? 138f : 112f;
-            badgeLe.minWidth = habilitada ? 138f : 112f;
+            badgeLe.preferredWidth = 114f;
+            badgeLe.minWidth = 114f;
             badgeLe.preferredHeight = 22f;
             Image badgeBg = badgeObj.GetComponent<Image>();
             badgeBg.raycastTarget = false;
 
-            TextMeshProUGUI txtBadge = CrearTexto(badgeObj.transform, "TextoBadge", badge, 10f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI txtBadge = CrearTexto(badgeObj.transform, "TextoBadge", badge, 9.5f, FontStyles.Bold, TextAlignmentOptions.Center);
             EstirarRect(txtBadge.rectTransform, 6f, 2f, 6f, 2f);
 
-            // Descripción principal
-            TextMeshProUGUI txtDesc = CrearTexto(inner.transform, "Descripcion", descripcion, 12.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            // Título centrado (2 líneas limpias)
+            TextMeshProUGUI txtTitulo = CrearTexto(inner.transform, "Titulo", titulo, 18f, FontStyles.Bold, TextAlignmentOptions.Center);
+            txtTitulo.textWrappingMode = TextWrappingModes.Normal;
+            txtTitulo.enableAutoSizing = true;
+            txtTitulo.fontSizeMin = 14f;
+            txtTitulo.fontSizeMax = 18f;
+            LayoutElement titLe = txtTitulo.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 46f;
+            titLe.preferredHeight = 46f;
+            titLe.flexibleHeight = 0f;
+
+            // Descripción compacta centrada
+            TextMeshProUGUI txtDesc = CrearTexto(inner.transform, "Descripcion", descripcion, 11.5f, FontStyles.Normal, TextAlignmentOptions.Top);
             txtDesc.textWrappingMode = TextWrappingModes.Normal;
             txtDesc.overflowMode = TextOverflowModes.Ellipsis;
             LayoutElement descLe = txtDesc.gameObject.AddComponent<LayoutElement>();
             descLe.flexibleHeight = 1f;
-            descLe.minHeight = 62f;
+            descLe.minHeight = 120f;
 
-            // Línea de acción inferior
+            // Línea de acción inferior centrada
             TextMeshProUGUI txtAccion = CrearTexto(inner.transform, "AccionInferior", accionInferior, 12f,
-                habilitada ? FontStyles.Bold : FontStyles.Italic, TextAlignmentOptions.BottomLeft);
+                habilitada ? FontStyles.Bold : FontStyles.Italic, TextAlignmentOptions.Center);
             LayoutElement accLe = txtAccion.gameObject.AddComponent<LayoutElement>();
-            accLe.preferredHeight = 20f;
-            accLe.minHeight = 20f;
+            accLe.preferredHeight = 24f;
+            accLe.minHeight = 24f;
+            accLe.flexibleHeight = 0f;
 
             return new TarjetaProyectoUI
             {
@@ -534,7 +529,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
             _veloFondoImage.color = p.backdropVeilColor;
-            _panelPrincipalImage.color = p.modalPanelBackground;
+            _panelPrincipalImage.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _lineaDivisoriaHeader.color = p.headerDividerColor;
             _lineaDivisoriaFooter.color = p.headerDividerColor;
@@ -630,6 +625,7 @@ namespace GameStudioDeals.UI.Gameplay
             LayoutElement le = obj.GetComponent<LayoutElement>();
             le.preferredHeight = 1.5f;
             le.minHeight = 1.5f;
+            le.flexibleHeight = 0f;
             Image img = obj.GetComponent<Image>();
             img.raycastTarget = false;
             return img;

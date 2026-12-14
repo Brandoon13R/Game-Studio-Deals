@@ -426,11 +426,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject panel = new GameObject("VentanaResenas", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform pRt = panel.GetComponent<RectTransform>();
-            pRt.anchorMin = new Vector2(0.5f, 0.5f);
-            pRt.anchorMax = new Vector2(0.5f, 0.5f);
-            pRt.pivot = new Vector2(0.5f, 0.5f);
-            pRt.sizeDelta = new Vector2(1040f, 780f);
-            pRt.anchoredPosition = Vector2.zero;
+            EstirarRect(pRt);
             _panelPrincipalImage = panel.GetComponent<Image>();
 
             GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
@@ -456,7 +452,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Encabezado
             GameObject header = new GameObject("Encabezado", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             header.transform.SetParent(layoutObj.transform, false);
-            header.GetComponent<LayoutElement>().preferredHeight = 64f;
+            LayoutElement hLe = header.GetComponent<LayoutElement>();
+            hLe.minHeight = 64f;
+            hLe.preferredHeight = 64f;
+            hLe.flexibleHeight = 0f;
             VerticalLayoutGroup hVlg = header.GetComponent<VerticalLayoutGroup>();
             hVlg.spacing = 2f;
             hVlg.childControlWidth = true;
@@ -468,7 +467,10 @@ namespace GameStudioDeals.UI.Gameplay
 
             GameObject div = new GameObject("Divisoria", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             div.transform.SetParent(layoutObj.transform, false);
-            div.GetComponent<LayoutElement>().preferredHeight = 2f;
+            LayoutElement divLe = div.GetComponent<LayoutElement>();
+            divLe.minHeight = 2f;
+            divLe.preferredHeight = 2f;
+            divLe.flexibleHeight = 0f;
             _lineaDivisoriaHeader = div.GetComponent<Image>();
             _lineaDivisoriaHeader.raycastTarget = false;
 
@@ -491,7 +493,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Franja de avisos especiales (Fatiga / Sobrecarga / Último título)
             _panelAvisosObj = new GameObject("PanelAvisosEspeciales", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             _panelAvisosObj.transform.SetParent(layoutObj.transform, false);
-            _panelAvisosObj.GetComponent<LayoutElement>().preferredHeight = 32f;
+            LayoutElement avLe = _panelAvisosObj.GetComponent<LayoutElement>();
+            avLe.minHeight = 32f;
+            avLe.preferredHeight = 32f;
+            avLe.flexibleHeight = 0f;
             _panelAvisosBg = _panelAvisosObj.GetComponent<Image>();
             _textoAvisosEspeciales = CrearTexto(_panelAvisosObj.transform, "TextoAvisos", "", 11.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             _textoAvisosEspeciales.overflowMode = TextOverflowModes.Ellipsis;
@@ -500,7 +505,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Bloque Nota Final + Botón Confirmar
             _bloqueFinalObj = new GameObject("BloqueNotaFinal", typeof(RectTransform), typeof(Image), typeof(CanvasGroup), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             _bloqueFinalObj.transform.SetParent(layoutObj.transform, false);
-            _bloqueFinalObj.GetComponent<LayoutElement>().preferredHeight = 76f;
+            LayoutElement bfLe = _bloqueFinalObj.GetComponent<LayoutElement>();
+            bfLe.minHeight = 76f;
+            bfLe.preferredHeight = 76f;
+            bfLe.flexibleHeight = 0f;
             _fondoBloqueFinal = _bloqueFinalObj.GetComponent<Image>();
             _bloqueFinalCg = _bloqueFinalObj.GetComponent<CanvasGroup>();
 
@@ -632,7 +640,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
             _veloFondoImage.color = p.backdropVeilColor;
-            _panelPrincipalImage.color = p.modalPanelBackground;
+            _panelPrincipalImage.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _lineaDivisoriaHeader.color = p.headerDividerColor;
 

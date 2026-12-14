@@ -696,6 +696,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (panelGenerosRoot != null)
             {
                 panelGenerosRoot.SetActive(true);
+                MenuThemeController.ExpandirModalEscenaAPantallaCompleta(panelGenerosRoot, "GenerosMainCard_Panel", themeController);
             }
 
             if (panelGenerosCanvasGroup != null)

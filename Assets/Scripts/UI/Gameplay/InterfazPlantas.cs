@@ -263,35 +263,45 @@ namespace GameStudioDeals.UI.Gameplay
             vlg.childForceExpandHeight = false;
 
             // 1. HEADER
-            GameObject header = CrearFilaHorizontal(contenido.transform, "Header", 60f, 14f);
+            GameObject header = CrearFilaHorizontal(contenido.transform, "Header", 56f, 12f);
             GameObject hIzq = new GameObject("HeaderIzq", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             hIzq.transform.SetParent(header.transform, false);
-            hIzq.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            LayoutElement hIzqLe = hIzq.GetComponent<LayoutElement>();
+            hIzqLe.flexibleWidth = 1f;
+            hIzqLe.minHeight = 52f;
+            hIzqLe.preferredHeight = 52f;
+            hIzqLe.flexibleHeight = 0f;
             VerticalLayoutGroup hv = hIzq.GetComponent<VerticalLayoutGroup>();
             hv.spacing = 2f;
+            hv.childAlignment = TextAnchor.MiddleLeft;
             hv.childControlWidth = true;
             hv.childControlHeight = true;
+            hv.childForceExpandWidth = true;
+            hv.childForceExpandHeight = false;
 
-            _txtMigas = CrearTexto(hIzq.transform, "Migas", "EXPANSIÓN E INSTALACIONES DEL ESTUDIO • 4 DEPARTAMENTOS", 11.5f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtMigas.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
-            _txtTitulo = CrearTexto(hIzq.transform, "Titulo", "Plantas y Oficinas del Estudio", 25f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtTitulo.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
+            _txtMigas = CrearTexto(hIzq.transform, "Migas", "EXPANSIÓN E INSTALACIONES DEL ESTUDIO • 4 DEPARTAMENTOS", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement mLe = _txtMigas.gameObject.AddComponent<LayoutElement>();
+            mLe.minHeight = 16f; mLe.preferredHeight = 16f; mLe.flexibleHeight = 0f;
+            _txtTitulo = CrearTexto(hIzq.transform, "Titulo", "Plantas y Oficinas del Estudio", 23f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement tLe = _txtTitulo.gameObject.AddComponent<LayoutElement>();
+            tLe.minHeight = 30f; tLe.preferredHeight = 30f; tLe.flexibleHeight = 0f;
 
             _txtResumenGlobal = CrearTexto(header.transform, "ResumenGlobal", "", 13f, FontStyles.Bold, TextAlignmentOptions.Right);
-            _txtResumenGlobal.gameObject.AddComponent<LayoutElement>().preferredWidth = 360f;
+            LayoutElement rgLe = _txtResumenGlobal.gameObject.AddComponent<LayoutElement>();
+            rgLe.preferredWidth = 360f; rgLe.minHeight = 36f; rgLe.preferredHeight = 36f; rgLe.flexibleHeight = 0f;
 
-            CrearBoton(header.transform, "BtnEmpleados", "CONTRATAR PERSONAL  →", 210f, 40f, OnClickIrAEmpleados,
+            CrearBoton(header.transform, "BtnEmpleados", "CONTRATAR PERSONAL  →", 200f, 38f, OnClickIrAEmpleados,
                 out _btnIrAEmpleados, out _bgBtnIrAEmpleados, out _txtBtnIrAEmpleados);
-            CrearBoton(header.transform, "BtnCerrar", "VOLVER AL JUEGO (ESC)", 200f, 40f, CerrarInterfazPlantas,
+            CrearBoton(header.transform, "BtnCerrar", "VOLVER AL JUEGO (ESC)", 190f, 38f, CerrarInterfazPlantas,
                 out _btnCerrar, out _bgBtnCerrar, out _txtBtnCerrar);
 
             // 2. BARRA DE 4 PESTAÑAS (DESARROLLO | TESTER | DISEÑO | CIBERSEGURIDAD)
-            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra4Pestanas", 44f, 10f);
+            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra4Pestanas", 42f, 10f);
             string[] nombresTabs = { "1. DESARROLLO", "2. TESTER", "3. DISEÑO", "4. CIBERSEGURIDAD" };
             for (int i = 0; i < 4; i++)
             {
                 TipoOficinaPlanta cap = (TipoOficinaPlanta)i;
-                CrearBotonFlexible(barraTabs.transform, $"Tab_{cap}", nombresTabs[i], 44f, () =>
+                CrearBotonFlexible(barraTabs.transform, $"Tab_{cap}", nombresTabs[i], 42f, () =>
                 {
                     _oficinaActual = cap;
                     _mensajeFeedback = "";
@@ -302,27 +312,39 @@ namespace GameStudioDeals.UI.Gameplay
             // 3. BANNER INFORMATIVO DEL DEPARTAMENTO
             GameObject infoDept = new GameObject("BannerDepartamento", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             infoDept.transform.SetParent(contenido.transform, false);
-            infoDept.GetComponent<LayoutElement>().preferredHeight = 76f;
+            LayoutElement infoDeptLe = infoDept.GetComponent<LayoutElement>();
+            infoDeptLe.minHeight = 68f;
+            infoDeptLe.preferredHeight = 68f;
+            infoDeptLe.flexibleHeight = 0f;
             _bgInfoDept = infoDept.GetComponent<Image>();
             VerticalLayoutGroup dv = infoDept.GetComponent<VerticalLayoutGroup>();
             dv.padding = new RectOffset(18, 18, 10, 10);
             dv.spacing = 4f;
             dv.childControlWidth = true;
             dv.childControlHeight = true;
+            dv.childForceExpandWidth = true;
+            dv.childForceExpandHeight = false;
 
-            GameObject dTop = CrearFilaHorizontal(infoDept.transform, "DeptTop", 24f, 10f);
-            _txtDeptTitulo = CrearTexto(dTop.transform, "DeptTit", "Oficina de Desarrollo", 17f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtDeptTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            _txtDeptBonoActivo = CrearTexto(dTop.transform, "DeptBono", "", 13f, FontStyles.Bold, TextAlignmentOptions.Right);
-            _txtDeptBonoActivo.gameObject.AddComponent<LayoutElement>().preferredWidth = 480f;
+            GameObject dTop = CrearFilaHorizontal(infoDept.transform, "DeptTop", 22f, 10f);
+            _txtDeptTitulo = CrearTexto(dTop.transform, "DeptTit", "Oficina de Desarrollo", 16f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement dtLe = _txtDeptTitulo.gameObject.AddComponent<LayoutElement>();
+            dtLe.flexibleWidth = 1f; dtLe.minHeight = 22f; dtLe.preferredHeight = 22f; dtLe.flexibleHeight = 0f;
+            _txtDeptBonoActivo = CrearTexto(dTop.transform, "DeptBono", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.Right);
+            LayoutElement dbLe = _txtDeptBonoActivo.gameObject.AddComponent<LayoutElement>();
+            dbLe.preferredWidth = 480f; dbLe.minHeight = 22f; dbLe.preferredHeight = 22f; dbLe.flexibleHeight = 0f;
 
-            _txtDeptDescripcion = CrearTexto(infoDept.transform, "DeptDesc", "", 12.5f, FontStyles.Normal, TextAlignmentOptions.Left);
+            _txtDeptDescripcion = CrearTexto(infoDept.transform, "DeptDesc", "", 12f, FontStyles.Normal, TextAlignmentOptions.Left);
             _txtDeptDescripcion.textWrappingMode = TextWrappingModes.Normal;
-            _txtDeptDescripcion.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+            LayoutElement ddLe = _txtDeptDescripcion.gameObject.AddComponent<LayoutElement>();
+            ddLe.minHeight = 22f; ddLe.preferredHeight = 22f; ddLe.flexibleHeight = 0f;
 
             // 4. CUERPO CENTRAL (IZQ: PLANO DE 9 ESCRITORIOS | DER: 3 TARJETAS DE NIVEL)
             GameObject cuerpo = CrearFilaHorizontal(contenido.transform, "CuerpoPrincipal", 420f, 16f);
-            cuerpo.GetComponent<LayoutElement>().flexibleHeight = 1f;
+            LayoutElement cuerpoLe = cuerpo.GetComponent<LayoutElement>();
+            cuerpoLe.minHeight = 320f;
+            cuerpoLe.preferredHeight = -1f;
+            cuerpoLe.flexibleHeight = 1f;
+            cuerpo.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
 
             // Columna Izquierda: Plano visual de escritorios (3x3 = 9 plazas)
             GameObject plano = new GameObject("PlanoOficina", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
@@ -337,14 +359,19 @@ namespace GameStudioDeals.UI.Gameplay
             pv.childForceExpandWidth = true;
             pv.childForceExpandHeight = false;
 
-            _txtPlanoTitulo = CrearTexto(plano.transform, "PlanoTit", "DISEÑO DE PLANTA • ESCRITORIOS (0 / 0)", 13.5f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtPlanoTitulo.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+            _txtPlanoTitulo = CrearTexto(plano.transform, "PlanoTit", "DISEÑO DE PLANTA • ESCRITORIOS (0 / 0)", 13f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement ptLe = _txtPlanoTitulo.gameObject.AddComponent<LayoutElement>();
+            ptLe.minHeight = 22f; ptLe.preferredHeight = 22f; ptLe.flexibleHeight = 0f;
 
             // 3 filas de 3 escritorios (Fila 1 = Nivel 1, Fila 2 = Nivel 2, Fila 3 = Nivel 3)
             for (int r = 0; r < 3; r++)
             {
                 GameObject filaEsc = CrearFilaHorizontal(plano.transform, $"FilaEscritorios_Nv{r + 1}", 105f, 10f);
-                filaEsc.GetComponent<LayoutElement>().flexibleHeight = 1f;
+                LayoutElement feLe = filaEsc.GetComponent<LayoutElement>();
+                feLe.minHeight = 84f;
+                feLe.preferredHeight = -1f;
+                feLe.flexibleHeight = 1f;
+                filaEsc.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = true;
                 for (int c = 0; c < 3; c++)
                 {
                     int idx = r * 3 + c;
@@ -370,7 +397,8 @@ namespace GameStudioDeals.UI.Gameplay
 
             // 5. FOOTER FEEDBACK
             _txtFeedback = CrearTexto(contenido.transform, "Feedback", "", 13f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtFeedback.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+            LayoutElement fbLe = _txtFeedback.gameObject.AddComponent<LayoutElement>();
+            fbLe.minHeight = 22f; fbLe.preferredHeight = 22f; fbLe.flexibleHeight = 0f;
         }
 
         private CeldaEscritorioUI CrearCeldaEscritorio(Transform parent, int numeroPuesto, int nivelRequerido)
@@ -686,14 +714,17 @@ namespace GameStudioDeals.UI.Gameplay
         {
             GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().preferredHeight = alto;
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            le.minHeight = alto;
+            le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             HorizontalLayoutGroup hl = go.GetComponent<HorizontalLayoutGroup>();
             hl.spacing = spacing;
             hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = true;
             hl.childControlHeight = true;
             hl.childForceExpandWidth = false;
-            hl.childForceExpandHeight = true;
+            hl.childForceExpandHeight = false;
             return go;
         }
 
@@ -720,7 +751,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.preferredWidth = ancho;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -736,7 +769,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.flexibleWidth = 1f;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;

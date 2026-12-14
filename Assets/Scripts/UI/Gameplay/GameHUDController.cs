@@ -888,6 +888,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (baseFeatureModalRoot != null)
             {
                 baseFeatureModalRoot.SetActive(true);
+                MenuThemeController.ExpandirModalEscenaAPantallaCompleta(baseFeatureModalRoot, "BaseFeatureModalCard_Panel", themeController);
             }
 
             if (baseFeatureModalCanvasGroup != null)

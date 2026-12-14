@@ -479,11 +479,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject panel = new GameObject("VentanaMotores", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform pRt = panel.GetComponent<RectTransform>();
-            pRt.anchorMin = new Vector2(0.5f, 0.5f);
-            pRt.anchorMax = new Vector2(0.5f, 0.5f);
-            pRt.pivot = new Vector2(0.5f, 0.5f);
-            pRt.sizeDelta = new Vector2(1080f, 650f);
-            pRt.anchoredPosition = new Vector2(0f, 4f);
+            EstirarRect(pRt);
             _panelBg = panel.GetComponent<Image>();
 
             GameObject strip = new GameObject("FranjaTop", typeof(RectTransform), typeof(Image));
@@ -511,22 +507,32 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject header = CrearFilaHorizontal(contenido.transform, "Header", 54f, 12f);
             GameObject hIzq = new GameObject("HeaderIzq", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             hIzq.transform.SetParent(header.transform, false);
-            hIzq.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            LayoutElement hIzqLe = hIzq.GetComponent<LayoutElement>();
+            hIzqLe.flexibleWidth = 1f;
+            hIzqLe.minHeight = 50f;
+            hIzqLe.preferredHeight = 50f;
+            hIzqLe.flexibleHeight = 0f;
             VerticalLayoutGroup hv = hIzq.GetComponent<VerticalLayoutGroup>();
             hv.spacing = 2f;
+            hv.childAlignment = TextAnchor.MiddleLeft;
             hv.childControlWidth = true;
             hv.childControlHeight = true;
+            hv.childForceExpandWidth = true;
             hv.childForceExpandHeight = false;
 
             _txtMigas = CrearTexto(hIzq.transform, "Migas", "PASO 1 • MOTOR GRÁFICO", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtMigas.gameObject.AddComponent<LayoutElement>().preferredHeight = 15f;
+            LayoutElement mLe = _txtMigas.gameObject.AddComponent<LayoutElement>();
+            mLe.minHeight = 15f; mLe.preferredHeight = 15f; mLe.flexibleHeight = 0f;
             _txtTitulo = CrearTexto(hIzq.transform, "Titulo", "Motores Gráficos (1998–2026)", 22f, FontStyles.Bold, TextAlignmentOptions.Left);
-            _txtTitulo.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f;
+            LayoutElement tLe = _txtTitulo.gameObject.AddComponent<LayoutElement>();
+            tLe.minHeight = 30f; tLe.preferredHeight = 30f; tLe.flexibleHeight = 0f;
 
             _txtRecursos = CrearTexto(header.transform, "Recursos", "Año 2000 • 100 PTS • $100M USD", 12.5f, FontStyles.Bold, TextAlignmentOptions.Right);
             LayoutElement rLe = _txtRecursos.gameObject.AddComponent<LayoutElement>();
             rLe.preferredWidth = 310f;
+            rLe.minHeight = 36f;
             rLe.preferredHeight = 36f;
+            rLe.flexibleHeight = 0f;
 
             CrearBoton(header.transform, "BtnCerrarX", "X", 36f, 36f, CerrarModal, out _btnCerrarX, out _bgBtnCerrarX, out _txtBtnCerrarX);
 
@@ -550,7 +556,8 @@ namespace GameStudioDeals.UI.Gameplay
             // 4. LÍNEA DIVISORIA + FOOTER
             GameObject div = new GameObject("DivisorFooter", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             div.transform.SetParent(contenido.transform, false);
-            div.GetComponent<LayoutElement>().preferredHeight = 1f;
+            LayoutElement divLe = div.GetComponent<LayoutElement>();
+            divLe.minHeight = 1f; divLe.preferredHeight = 1f; divLe.flexibleHeight = 0f;
             _lineaFooter = div.GetComponent<Image>();
             _lineaFooter.raycastTarget = false;
 
@@ -558,10 +565,12 @@ namespace GameStudioDeals.UI.Gameplay
             _txtFeedback = CrearTexto(footer.transform, "Feedback", "", 12f, FontStyles.Bold, TextAlignmentOptions.Left);
             LayoutElement fbLe = _txtFeedback.gameObject.AddComponent<LayoutElement>();
             fbLe.flexibleWidth = 1f;
-            fbLe.preferredHeight = 38f;
+            fbLe.minHeight = 36f;
+            fbLe.preferredHeight = 36f;
+            fbLe.flexibleHeight = 0f;
 
-            CrearBoton(footer.transform, "BtnVolver", "CERRAR", 110f, 38f, CerrarModal, out _btnVolver, out _bgBtnVolver, out _txtBtnVolver);
-            CrearBoton(footer.transform, "BtnContinuar", "CONTINUAR CON DESARROLLO  →", 270f, 38f, OnClickContinuarConDesarrollo,
+            CrearBoton(footer.transform, "BtnVolver", "CERRAR", 120f, 38f, CerrarModal, out _btnVolver, out _bgBtnVolver, out _txtBtnVolver);
+            CrearBoton(footer.transform, "BtnContinuar", "USAR MOTOR Y CONTINUAR  →", 310f, 38f, OnClickContinuarConDesarrollo,
                 out _btnContinuarDesarrollo, out _bgBtnContinuarDesarrollo, out _txtBtnContinuarDesarrollo);
         }
 
@@ -577,19 +586,20 @@ namespace GameStudioDeals.UI.Gameplay
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            // Columna Izquierda: Scroll de motores (Vigentes primero, Obsoletos al final)
+            // Columna Izquierda (AMPLIA ~62%): Cuadrícula de 2 columnas (1-2, 3-4, 5-6 de izquierda a derecha)
             GameObject scrollObj = new GameObject("ScrollTerceros", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
             scrollObj.transform.SetParent(_panelTercerosRoot.transform, false);
             LayoutElement scLe = scrollObj.GetComponent<LayoutElement>();
-            scLe.preferredWidth = 430f;
+            scLe.flexibleWidth = 1.65f;
+            scLe.minWidth = 520f;
             scLe.flexibleHeight = 1f;
             _fondoScrollTerceros = scrollObj.GetComponent<Image>();
 
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
             viewport.transform.SetParent(scrollObj.transform, false);
-            EstirarRect(viewport.GetComponent<RectTransform>(), 6f, 6f, 6f, 6f);
+            EstirarRect(viewport.GetComponent<RectTransform>(), 10f, 10f, 10f, 10f);
 
-            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
             content.transform.SetParent(viewport.transform, false);
             _contenedorListaTerceros = content.GetComponent<RectTransform>();
             _contenedorListaTerceros.anchorMin = new Vector2(0f, 1f);
@@ -598,13 +608,15 @@ namespace GameStudioDeals.UI.Gameplay
             _contenedorListaTerceros.anchoredPosition = Vector2.zero;
             _contenedorListaTerceros.sizeDelta = Vector2.zero;
 
-            VerticalLayoutGroup cv = content.GetComponent<VerticalLayoutGroup>();
-            cv.spacing = 6f;
-            cv.padding = new RectOffset(4, 4, 4, 4);
-            cv.childControlWidth = true;
-            cv.childControlHeight = true;
-            cv.childForceExpandWidth = true;
-            cv.childForceExpandHeight = false;
+            GridLayoutGroup glg = content.GetComponent<GridLayoutGroup>();
+            glg.cellSize = new Vector2(340f, 76f);
+            glg.spacing = new Vector2(12f, 10f);
+            glg.padding = new RectOffset(4, 4, 4, 4);
+            glg.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            glg.startAxis = GridLayoutGroup.Axis.Horizontal;
+            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            glg.constraintCount = 2;
+            glg.childAlignment = TextAnchor.UpperLeft;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             ScrollRect sr = scrollObj.GetComponent<ScrollRect>();
@@ -614,10 +626,13 @@ namespace GameStudioDeals.UI.Gameplay
             sr.vertical = true;
             sr.scrollSensitivity = 28f;
 
-            // Columna Derecha: Inspector del motor seleccionado
+            // Columna Derecha (COMPACTA ~38%): Inspector de potencias y estadísticas del motor seleccionado
             GameObject insp = new GameObject("InspectorMotorTercero", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             insp.transform.SetParent(_panelTercerosRoot.transform, false);
-            insp.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            LayoutElement inspLe = insp.GetComponent<LayoutElement>();
+            inspLe.preferredWidth = 460f;
+            inspLe.minWidth = 410f;
+            inspLe.flexibleWidth = 0.85f;
             _bgInspectorTercero = insp.GetComponent<Image>();
             VerticalLayoutGroup iv = insp.GetComponent<VerticalLayoutGroup>();
             iv.padding = new RectOffset(18, 18, 14, 14);
@@ -1117,6 +1132,27 @@ namespace GameStudioDeals.UI.Gameplay
             _txtInspConsolas.text = minHw > 0
                 ? $"Compatibilidad: {seleccionado.ObtenerEtiquetaGeneraciones()}. Consolas con potencia inferior a {minHw} (ej. PlayMax 1/2) quedarán incompatibles."
                 : $"Compatibilidad: {seleccionado.ObtenerEtiquetaGeneraciones()}. Compatible con consolas clásicas dentro de su generación.";
+
+            AjustarCeldasCuadricula2ColumnasMotores();
+        }
+
+        private void AjustarCeldasCuadricula2ColumnasMotores()
+        {
+            if (_contenedorListaTerceros == null) return;
+            GridLayoutGroup glg = _contenedorListaTerceros.GetComponent<GridLayoutGroup>();
+            RectTransform vp = _contenedorListaTerceros.parent as RectTransform;
+            if (glg == null || vp == null) return;
+
+            Canvas.ForceUpdateCanvases();
+            float ancho = vp.rect.width;
+            if (ancho < 320f) ancho = 740f;
+
+            const int columnas = 2;
+            float esp = glg.padding.left + glg.padding.right + (glg.spacing.x * (columnas - 1));
+            float celdaAncho = Mathf.Max(220f, Mathf.Floor((ancho - esp) / columnas));
+            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            glg.constraintCount = columnas;
+            glg.cellSize = new Vector2(celdaAncho, 76f);
         }
 
         private void RefrescarVistaMotorPropio(int anoActual)
@@ -1282,7 +1318,7 @@ namespace GameStudioDeals.UI.Gameplay
             MenuColorTheme t = ObtenerTemaActual();
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(t);
 
-            Color panelOpaco = new Color(t.primary60Background.r, t.primary60Background.g, t.primary60Background.b, 0.985f);
+            Color panelOpaco = new Color(t.primary60Background.r, t.primary60Background.g, t.primary60Background.b, 1f);
             Color surfaceOpaca = new Color(t.secondary30Panel.r, t.secondary30Panel.g, t.secondary30Panel.b, 1f);
             Color cardOpaca = new Color(t.secondary30Surface.r, t.secondary30Surface.g, t.secondary30Surface.b, 1f);
             Color acento = t.tertiary10Accent;
@@ -1328,13 +1364,22 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 FilaListaMotorUI f = _filasTerceros[i];
                 bool sel = string.Equals(f.idMotor, _idMotorTerceroSeleccionado, StringComparison.OrdinalIgnoreCase);
-                Color bgFila = sel ? Color.Lerp(cardOpaca, acento, 0.22f) : cardOpaca;
+
+                // Botones estilo traslúcido con tinte verde/azul para vigentes y rojo para obsoletos
+                Color tinteEstado = f.obsoleto ? PotenciaGraficaHardware.ColorRojo : PotenciaGraficaHardware.ColorVerde;
+                Color bgBase = f.obsoleto
+                    ? Color.Lerp(cardOpaca, PotenciaGraficaHardware.ColorRojo, sel ? 0.34f : 0.16f)
+                    : Color.Lerp(cardOpaca, sel ? acento : PotenciaGraficaHardware.ColorVerde, sel ? 0.34f : 0.17f);
+                Color bgFila = new Color(bgBase.r, bgBase.g, bgBase.b, sel ? 0.94f : 0.78f);
+
                 f.fondo.color = bgFila;
-                f.franja.color = sel ? acento : (f.obsoleto ? PotenciaGraficaHardware.ColorRojo : PotenciaGraficaHardware.ColorVerde);
-                f.txtNombre.color = MenuThemeController.ObtenerTextoContrastado(bgFila);
+                f.franja.color = sel ? acento : tinteEstado;
+                f.txtNombre.color = MenuThemeController.ObtenerTextoContrastado(bgBase);
                 f.txtMeta.color = txtSec;
-                f.bgBadge.color = f.obsoleto ? PotenciaGraficaHardware.ColorRojo : PotenciaGraficaHardware.ColorVerde;
-                f.txtBadge.color = MenuThemeController.ObtenerTextoContrastado(f.bgBadge.color);
+                f.bgBadge.color = f.obsoleto
+                    ? new Color(PotenciaGraficaHardware.ColorRojo.r, PotenciaGraficaHardware.ColorRojo.g, PotenciaGraficaHardware.ColorRojo.b, 0.85f)
+                    : new Color(PotenciaGraficaHardware.ColorVerde.r, PotenciaGraficaHardware.ColorVerde.g, PotenciaGraficaHardware.ColorVerde.b, 0.85f);
+                f.txtBadge.color = MenuThemeController.ObtenerTextoContrastado(tinteEstado);
             }
 
             // Motor Propio Bloqueado
@@ -1417,14 +1462,17 @@ namespace GameStudioDeals.UI.Gameplay
         {
             GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().preferredHeight = alto;
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            le.minHeight = alto;
+            le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             HorizontalLayoutGroup hl = go.GetComponent<HorizontalLayoutGroup>();
             hl.spacing = spacing;
             hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = true;
             hl.childControlHeight = true;
             hl.childForceExpandWidth = false;
-            hl.childForceExpandHeight = true;
+            hl.childForceExpandHeight = false;
             return go;
         }
 
@@ -1451,7 +1499,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.preferredWidth = ancho;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -1467,7 +1517,9 @@ namespace GameStudioDeals.UI.Gameplay
             go.transform.SetParent(parent, false);
             LayoutElement le = go.GetComponent<LayoutElement>();
             le.flexibleWidth = 1f;
+            le.minHeight = alto;
             le.preferredHeight = alto;
+            le.flexibleHeight = 0f;
             bg = go.GetComponent<Image>();
             btn = go.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;

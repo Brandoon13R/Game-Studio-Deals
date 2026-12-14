@@ -927,11 +927,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject panel = new GameObject("VentanaGalaGoty", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform pRt = panel.GetComponent<RectTransform>();
-            pRt.anchorMin = new Vector2(0.5f, 0.5f);
-            pRt.anchorMax = new Vector2(0.5f, 0.5f);
-            pRt.pivot = new Vector2(0.5f, 0.5f);
-            pRt.sizeDelta = new Vector2(1140f, 680f);
-            pRt.anchoredPosition = Vector2.zero;
+            EstirarRect(pRt);
             _panelPrincipalImage = panel.GetComponent<UnityEngine.UI.Image>();
 
             GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(UnityEngine.UI.Image));
@@ -1428,7 +1424,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
             _veloFondoImage.color = p.backdropVeilColor;
-            _panelPrincipalImage.color = p.modalPanelBackground;
+            _panelPrincipalImage.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _lineaDivisoriaHeader.color = p.headerDividerColor;
 

@@ -484,11 +484,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject panel = new GameObject("VentanaEtapaLanzamiento", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(_modalRoot.transform, false);
             RectTransform panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(1080f, 650f);
-            panelRect.anchoredPosition = Vector2.zero;
+            EstirarRect(panelRect);
             _panelPrincipalImage = panel.GetComponent<Image>();
 
             GameObject franja = new GameObject("FranjaSuperior", typeof(RectTransform), typeof(Image));
@@ -516,7 +512,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Encabezado
             GameObject header = new GameObject("Encabezado", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             header.transform.SetParent(layoutObj.transform, false);
-            header.GetComponent<LayoutElement>().preferredHeight = 66f;
+            LayoutElement headerLe = header.GetComponent<LayoutElement>();
+            headerLe.minHeight = 66f;
+            headerLe.preferredHeight = 66f;
+            headerLe.flexibleHeight = 0f;
             VerticalLayoutGroup headerVlg = header.GetComponent<VerticalLayoutGroup>();
             headerVlg.spacing = 2f;
             headerVlg.childControlWidth = true;
@@ -581,7 +580,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Footer
             GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             footer.transform.SetParent(layoutObj.transform, false);
-            footer.GetComponent<LayoutElement>().preferredHeight = 52f;
+            LayoutElement footerLe = footer.GetComponent<LayoutElement>();
+            footerLe.minHeight = 52f;
+            footerLe.preferredHeight = 52f;
+            footerLe.flexibleHeight = 0f;
             HorizontalLayoutGroup footerHlg = footer.GetComponent<HorizontalLayoutGroup>();
             footerHlg.spacing = 16f;
             footerHlg.childAlignment = TextAnchor.MiddleCenter;
@@ -1256,7 +1258,7 @@ namespace GameStudioDeals.UI.Gameplay
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
 
             _veloFondoImage.color = p.backdropVeilColor;
-            _panelPrincipalImage.color = p.modalPanelBackground;
+            _panelPrincipalImage.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
             _franjaSuperiorImage.color = p.topAccentStripColor;
             _lineaDivisoriaHeader.color = p.headerDividerColor;
 

@@ -520,6 +520,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (panelTematicasRoot != null)
             {
                 panelTematicasRoot.SetActive(true);
+                MenuThemeController.ExpandirModalEscenaAPantallaCompleta(panelTematicasRoot, "TematicasMainCard_Panel", themeController);
             }
 
             if (panelTematicasCanvasGroup != null)

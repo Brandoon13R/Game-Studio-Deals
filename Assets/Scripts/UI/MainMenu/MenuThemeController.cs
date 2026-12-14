@@ -908,5 +908,81 @@ namespace GameStudioDeals.UI.MainMenu
                 targetLbl.color = isActive ? palette.paginationActiveText : palette.paginationInactiveText;
             }
         }
+
+        /// <summary>
+        /// Expande un modal de escena (Temáticas, Géneros, Dimensión, Nombre o FeatureModal) para cubrir
+        /// toda la pantalla de forma proporcional y legible tanto en PC como en dispositivos móviles,
+        /// conservando intacta la alineación interna de sus cuadrículas y botones.
+        /// </summary>
+        public static void ExpandirModalEscenaAPantallaCompleta(
+            GameObject modalRoot,
+            string nombreTarjetaPrincipal,
+            MenuThemeController themeController = null)
+        {
+            if (modalRoot == null) return;
+
+            RectTransform rootRt = modalRoot.GetComponent<RectTransform>();
+            if (rootRt != null)
+            {
+                rootRt.anchorMin = Vector2.zero;
+                rootRt.anchorMax = Vector2.one;
+                rootRt.offsetMin = Vector2.zero;
+                rootRt.offsetMax = Vector2.zero;
+            }
+
+            // Velo de fondo sólido/opaco acorde al tema activo para aspecto nativo a pantalla completa
+            Image rootImg = modalRoot.GetComponent<Image>();
+            if (rootImg != null)
+            {
+                MenuColorTheme theme = (themeController != null && themeController.ActiveTheme != null)
+                    ? themeController.ActiveTheme
+                    : CrearTemasProfesionalesPorDefecto()[0];
+                rootImg.color = new Color(theme.primary60Background.r, theme.primary60Background.g, theme.primary60Background.b, 0.96f);
+            }
+
+            if (string.IsNullOrWhiteSpace(nombreTarjetaPrincipal)) return;
+
+            Transform cardTr = modalRoot.transform.Find(nombreTarjetaPrincipal);
+            if (cardTr == null)
+            {
+                Transform[] all = modalRoot.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && string.Equals(all[i].name, nombreTarjetaPrincipal, StringComparison.Ordinal))
+                    {
+                        cardTr = all[i];
+                        break;
+                    }
+                }
+            }
+
+            RectTransform cardRt = cardTr as RectTransform;
+            if (cardRt == null || rootRt == null) return;
+
+            Canvas.ForceUpdateCanvases();
+
+            float rootW = rootRt.rect.width;
+            float rootH = rootRt.rect.height;
+            if (rootW < 100f || rootH < 100f)
+            {
+                Canvas canvas = modalRoot.GetComponentInParent<Canvas>();
+                RectTransform cRt = canvas != null ? canvas.GetComponent<RectTransform>() : null;
+                if (cRt != null)
+                {
+                    rootW = cRt.rect.width;
+                    rootH = cRt.rect.height;
+                }
+            }
+
+            float cardW = cardRt.sizeDelta.x > 10f ? cardRt.sizeDelta.x : cardRt.rect.width;
+            float cardH = cardRt.sizeDelta.y > 10f ? cardRt.sizeDelta.y : cardRt.rect.height;
+
+            if (rootW > 100f && rootH > 100f && cardW > 10f && cardH > 10f)
+            {
+                float escala = Mathf.Clamp(Mathf.Min(rootW / cardW, rootH / cardH) * 0.96f, 0.85f, 2.25f);
+                cardRt.anchoredPosition = Vector2.zero;
+                cardRt.localScale = new Vector3(escala, escala, 1f);
+            }
+        }
     }
 }

@@ -153,6 +153,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (panelNombreRoot != null)
             {
                 panelNombreRoot.SetActive(true);
+                MenuThemeController.ExpandirModalEscenaAPantallaCompleta(panelNombreRoot, "NombreMainCard_Panel", themeController);
             }
 
             if (panelNombreCanvasGroup != null)
