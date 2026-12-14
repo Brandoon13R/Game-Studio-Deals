@@ -2221,17 +2221,23 @@ namespace GameStudioDeals.UI.Gameplay
                     var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
                     var mec = datosProy?.mecanicasSistemas;
                     int activas = mec != null ? mec.ContarMecanicasActivas() : 0;
+                    int bugsBaseMec = MecanicasSistemasJuegos.CalcularBugsBaseMecanicas(mec);
+                    Empleados empQa = FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
+                    var cargaBugsPrev = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(datosProy, logicaVideoJuegos.AnoActualJuego, logicaVideoJuegos.ConsolasJuegoManager, empQa);
+                    string qaTxt = cargaBugsPrev.cantidadTesters > 0
+                        ? $"CEO + {cargaBugsPrev.cantidadTesters} Tester{(cargaBugsPrev.cantidadTesters == 1 ? "" : "s")}"
+                        : "Solo CEO (contrata Testers QA)";
                     ResumenEvaluacionMecanicas ev = datosProy != null ? datosProy.evaluacionMecanicas : default;
                     if (ev.esencialesTotales > 0)
                     {
                         string estadoEsenc = ev.esencialesFaltantes > 0
                             ? $"Esenciales: {ev.esencialesActivas}/{ev.esencialesTotales} (faltan {ev.esencialesFaltantes}: -{ev.penalizacionResenaFaltantes:0} nota)"
-                            : $"¡Todas las Esenciales activas ({ev.esencialesActivas}/{ev.esencialesTotales})!";
-                        aviso = $"{estadoEsenc} • +Sinergia activas: {ev.sinergiasActivas} (+{ev.bonoHypePorcentaje:0}% Hype) • Total: {activas}/{MecanicasSistemasJuegos.CatalogoMecanicas.Length}";
+                            : $"¡Esenciales: {ev.esencialesActivas}/{ev.esencialesTotales}!";
+                        aviso = $"{estadoEsenc} • Bugs est.: ~{cargaBugsPrev.bugsTotalesEstimados} (mec: +{bugsBaseMec}) • Depura: {qaTxt}";
                     }
                     else
                     {
-                        aviso = $"Mecánicas activas: {activas} / {MecanicasSistemasJuegos.CatalogoMecanicas.Length} • +Sinergia activas: {ev.sinergiasActivas} (+{ev.bonoHypePorcentaje:0}% Hype)";
+                        aviso = $"Mecánicas: {activas}/{MecanicasSistemasJuegos.CatalogoMecanicas.Length} • Bugs est.: ~{cargaBugsPrev.bugsTotalesEstimados} (mec: +{bugsBaseMec}) • Depura: {qaTxt}";
                     }
                 }
             }

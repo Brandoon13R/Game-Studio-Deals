@@ -57,12 +57,16 @@ namespace GameStudioDeals.UI.Gameplay
 
         private VideoJuegos.DatosProyectoVideojuego _proyectoActual;
         private InformeResenasLanzamiento _ultimoInformeResenas;
+        private EstadoDepuracionBugs _estadoBugs = new EstadoDepuracionBugs();
         private int _diasTotales = 1;
         private int _diasTranscurridos = 0;
         private int _contadorDiasBurbuja = 0;
 
         public VideoJuegos.DatosProyectoVideojuego ProyectoActual => _proyectoActual;
         public InformeResenasLanzamiento UltimoInformeResenas => _ultimoInformeResenas;
+        public EstadoDepuracionBugs EstadoBugsActual => _estadoBugs;
+        public int BugsTotalesProgramados => _estadoBugs != null ? _estadoBugs.bugsTotalesProgramados : 0;
+        public int BugsCorregidosEnDesarrollo => _estadoBugs != null ? _estadoBugs.TotalBugsCorregidos : 0;
         public bool EnDesarrollo => enDesarrollo;
         public bool ListoParaLanzar => listoParaLanzar;
         public FaseDesarrolloJuego FaseActual => faseActual;
@@ -225,6 +229,15 @@ namespace GameStudioDeals.UI.Gameplay
             bugsActuales = 0;
             progresoPorcentaje = 0f;
 
+            // Calcular carga real de bugs según mecánicas elegidas, sobrecarga, motor, hardware y QA
+            int anoInicio = timeControlManager != null
+                ? timeControlManager.CurrentYear
+                : (_proyectoActual.anoInicioDesarrollo >= 2000 ? _proyectoActual.anoInicioDesarrollo : 2000);
+            ResumenCargaBugsProyecto cargaBugs = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(
+                _proyectoActual, anoInicio, consolasJuego, empleadosManager);
+            if (_estadoBugs == null) _estadoBugs = new EstadoDepuracionBugs();
+            _estadoBugs.Reiniciar(cargaBugs.bugsTotalesEstimados);
+
             semanasTotales = Mathf.Max(1, proyecto.semanasTotalesEstimadas);
             _diasTotales = Mathf.Max(7, semanasTotales * 7);
             _diasTranscurridos = 0;
@@ -244,7 +257,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             mensajeError = "";
-            Debug.Log($"[DesarrolloJuegoManager] Desarrollo iniciado: '{_proyectoActual.nombreVideojuego}' ({semanasTotales} sem., costo ${costoInicialUSD:N0} USD, Hype {_proyectoActual.porcentajeHypeProyecto:0}%).");
+            Debug.Log($"[DesarrolloJuegoManager] Desarrollo iniciado: '{_proyectoActual.nombreVideojuego}' ({semanasTotales} sem., costo ${costoInicialUSD:N0} USD, Hype {_proyectoActual.porcentajeHypeProyecto:0}%, Bugs programados: {cargaBugs.bugsTotalesEstimados} [mecánicas: {cargaBugs.bugsBaseMecanicas}]).");
             OnDesarrolloIniciado?.Invoke(_proyectoActual);
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
             return true;
@@ -316,7 +329,34 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
             }
 
-            // Emitir burbujas según ritmo configurado + aceleración por Velocidad del equipo contratado
+            // Generación progresiva de bugs según mecánicas + depuración diaria activa por CEO y Testers QA
+            if (_estadoBugs != null)
+            {
+                float capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual);
+                float multFaseTesters = SistemaBugsYDepuracion.ObtenerMultiplicadorFaseTesters(faseActual);
+                float capTesters = empleadosManager != null
+                    ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(multFaseTesters)
+                    : 0f;
+
+                _estadoBugs.AvanzarUnDia(
+                    progresoPorcentaje / 100f,
+                    ref bugsActuales,
+                    capCEO,
+                    capTesters,
+                    out int bugsNuevosHoy,
+                    out int bugsCorregidosHoy);
+
+                if (bugsNuevosHoy > 0)
+                {
+                    OnBurbujaGenerada?.Invoke(TipoBurbuja.Bug, bugsNuevosHoy);
+                }
+                if (bugsCorregidosHoy > 0)
+                {
+                    OnBurbujaGenerada?.Invoke(TipoBurbuja.BugCorregido, bugsCorregidosHoy);
+                }
+            }
+
+            // Emitir burbujas de Diseño y Tecnología según ritmo configurado + aceleración por Velocidad del equipo contratado
             _contadorDiasBurbuja++;
             int intervalo = Mathf.Max(1, diasPorBurbuja);
             if (_contadorDiasBurbuja >= intervalo)
@@ -351,25 +391,17 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 case FaseDesarrolloJuego.Fase1PreProduccion:
                     // Fase 1 (0–35%): genera más Diseño
-                    if (r < 0.65f) return TipoBurbuja.Diseno;
-                    if (r < 0.85f) return TipoBurbuja.Tecnologia;
-                    return TipoBurbuja.Investigacion;
+                    if (r < 0.72f) return TipoBurbuja.Diseno;
+                    return TipoBurbuja.Tecnologia;
 
                 case FaseDesarrolloJuego.Fase2Produccion:
-                    // Fase 2 (35–75%): Diseño, Tecnología y algunos Bugs (mitigados por QA)
-                    float probBug = CalcularProbabilidadBugFase2();
-                    if (r < probBug) return TipoBurbuja.Bug;
-                    float rem = (r - probBug) / Mathf.Max(0.01f, 1f - probBug);
-                    if (rem < 0.42f) return TipoBurbuja.Diseno;
-                    if (rem < 0.88f) return TipoBurbuja.Tecnologia;
-                    return TipoBurbuja.Investigacion;
+                    // Fase 2 (35–75%): Diseño y Tecnología (los Bugs se generan por mecánicas en SistemaBugsYDepuracion)
+                    if (r < 0.48f) return TipoBurbuja.Diseno;
+                    return TipoBurbuja.Tecnologia;
 
                 case FaseDesarrolloJuego.Fase3PulidoYQA:
-                    // Fase 3 (75–100%): Tecnología, PTS y burbujas de corrección que restan Bugs (potenciadas por Testers QA)
-                    float probFix = 0.38f + (empleadosManager != null ? empleadosManager.ObtenerReduccionBugsTesters01() * 0.45f : 0f);
-                    if (bugsActuales > 0 && r < Mathf.Clamp(probFix, 0.38f, 0.72f)) return TipoBurbuja.BugCorregido;
-                    if (r < 0.68f) return TipoBurbuja.Tecnologia;
-                    if (r < 0.90f) return TipoBurbuja.Investigacion;
+                    // Fase 3 (75–100%): Pulido técnico y de diseño (el CEO y Testers depuran bugs diariamente en paralelo)
+                    if (r < 0.70f) return TipoBurbuja.Tecnologia;
                     return TipoBurbuja.Diseno;
 
                 default:
@@ -771,6 +803,7 @@ namespace GameStudioDeals.UI.Gameplay
             puntosDiseno = 0;
             puntosTecnologia = 0;
             bugsActuales = 0;
+            _estadoBugs?.Reiniciar(0);
             progresoPorcentaje = 0f;
             semanasTotales = 0;
             _diasTotales = 1;
@@ -828,7 +861,8 @@ namespace GameStudioDeals.UI.Gameplay
                 semanasTotales = semanasTotales,
                 diasTotales = _diasTotales,
                 diasTranscurridos = _diasTranscurridos,
-                contadorDiasBurbuja = _contadorDiasBurbuja
+                contadorDiasBurbuja = _contadorDiasBurbuja,
+                estadoBugs = _estadoBugs != null ? _estadoBugs.Clonar() : new EstadoDepuracionBugs()
             };
         }
 
@@ -871,6 +905,19 @@ namespace GameStudioDeals.UI.Gameplay
             puntosTecnologia = Mathf.Max(0, datos.puntosTecnologia);
             bugsActuales = Mathf.Max(0, datos.bugsActuales);
             progresoPorcentaje = Mathf.Clamp(datos.progresoPorcentaje, 0f, 100f);
+
+            if (datos.estadoBugs != null && datos.estadoBugs.bugsTotalesProgramados > 0)
+            {
+                _estadoBugs = datos.estadoBugs.Clonar();
+            }
+            else
+            {
+                int anoRest = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+                var cargaRest = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(_proyectoActual, anoRest, consolasJuego, empleadosManager);
+                _estadoBugs = new EstadoDepuracionBugs();
+                _estadoBugs.Reiniciar(cargaRest.bugsTotalesEstimados);
+                _estadoBugs.bugsYaGenerados = Mathf.Min(_estadoBugs.bugsTotalesProgramados, Mathf.RoundToInt(_estadoBugs.bugsTotalesProgramados * Mathf.Clamp01(progresoPorcentaje / 100f)));
+            }
 
             listoParaLanzar = datos.listoParaLanzar || progresoPorcentaje >= 100f;
             enDesarrollo = datos.enDesarrollo || listoParaLanzar;

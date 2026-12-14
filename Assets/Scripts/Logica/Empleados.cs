@@ -362,6 +362,25 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Calcula cuántos bugs por día corrigen todos los Testers QA contratados según sus estadísticas
+        /// reales de Detección y Velocidad. Reutilizable tanto en desarrollo de juegos como en contratos de software.
+        /// </summary>
+        public float CalcularCapacidadDepuracionDiariaTesters(float multiplicadorFase = 1f)
+        {
+            if (personalContratado == null || personalContratado.Count == 0) return 0f;
+            float sumaDiaria = 0f;
+            for (int i = 0; i < personalContratado.Count; i++)
+            {
+                Trabajadores t = personalContratado[i];
+                if (t == null || t.rol != RolEmpleado.TesterQA) continue;
+                float aporteDet = (Mathf.Clamp(t.deteccion, 10, 100) / 100f) * 0.14f;
+                float aporteVel = (Mathf.Clamp(t.velocidad, 10, 100) / 100f) * 0.08f;
+                sumaDiaria += aporteDet + aporteVel;
+            }
+            return sumaDiaria * Mathf.Max(0f, multiplicadorFase);
+        }
+
+        /// <summary>
         /// Devuelve un nivel equivalente de QA (0..5) para hooks del evaluador de reseñas.
         /// </summary>
         public int ObtenerNivelQATesters()

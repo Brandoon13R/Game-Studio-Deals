@@ -534,11 +534,11 @@ namespace GameStudioDeals.UI.MainMenu
             lblTitulo.fontSizeMax = 13f;
             lblTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            string costoTxt = $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoUSD)} • +{def.semanasExtra}s";
-            TextMeshProUGUI lblCosto = CrearTexto(topRow.transform, "Costo", costoTxt, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
+            string costoTxt = $"+{IdiomaDoblajeJuegos.FormatearCostoCorto(def.costoUSD)} • +{def.semanasExtra}s • +{def.bugsBase} bugs";
+            TextMeshProUGUI lblCosto = CrearTexto(topRow.transform, "Costo", costoTxt, 9.5f, FontStyles.Bold, TextAlignmentOptions.Right);
             LayoutElement costLe = lblCosto.gameObject.AddComponent<LayoutElement>();
-            costLe.preferredWidth = 76f;
-            costLe.minWidth = 70f;
+            costLe.preferredWidth = 128f;
+            costLe.minWidth = 114f;
 
             CrearBadgeRecomendacion(topRow.transform, out GameObject badgeObj, out LayoutElement badgeLe, out Image badgeBg, out TextMeshProUGUI badgeTxt);
 
