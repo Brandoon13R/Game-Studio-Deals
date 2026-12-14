@@ -577,28 +577,36 @@ namespace GameStudioDeals.UI.Gameplay
                 ? logicaVideoJuegos.HistorialResenas
                 : null;
 
-            InformeResenasLanzamiento informe = SistemaResenasJuego.EvaluarProyectoTerminado(new ParametrosEvaluacionResena
+            InformeResenasLanzamiento informe;
+            if (lanzado.esPortConsola)
             {
-                proyecto = lanzado,
-                puntosDiseno = disenoFinal,
-                puntosTecnologia = techFinal,
-                bugsActuales = bugsFinal,
-                anoActual = fechaActual.ano,
-                fechaLanzamiento = fechaActual,
-                cantidadEmpleados = 1 + (empleadosManager != null ? empleadosManager.TotalContratados : 0),
-                nivelQA = Mathf.Max(
-                    lanzado.calidadTecnica != null ? (int)lanzado.calidadTecnica.nivelTestingQA : 0,
-                    empleadosManager != null ? empleadosManager.ObtenerNivelQATesters() : 0),
-                historialEstudio = historial,
-                contratoExclusividadActivo = contratoActivo,
-                consolasJuego = consolasJuego
-            });
+                informe = SistemaPortsJuego.EvaluarLanzamientoPort(lanzado, bugsFinal, fechaActual, consolasJuego);
+            }
+            else
+            {
+                informe = SistemaResenasJuego.EvaluarProyectoTerminado(new ParametrosEvaluacionResena
+                {
+                    proyecto = lanzado,
+                    puntosDiseno = disenoFinal,
+                    puntosTecnologia = techFinal,
+                    bugsActuales = bugsFinal,
+                    anoActual = fechaActual.ano,
+                    fechaLanzamiento = fechaActual,
+                    cantidadEmpleados = 1 + (empleadosManager != null ? empleadosManager.TotalContratados : 0),
+                    nivelQA = Mathf.Max(
+                        lanzado.calidadTecnica != null ? (int)lanzado.calidadTecnica.nivelTestingQA : 0,
+                        empleadosManager != null ? empleadosManager.ObtenerNivelQATesters() : 0),
+                    historialEstudio = historial,
+                    contratoExclusividadActivo = contratoActivo,
+                    consolasJuego = consolasJuego
+                });
+            }
 
             _ultimoInformeResenas = informe;
             lanzado.calificacionFinal = informe.notaFinal;
 
-            // Registrar lanzamiento en historial para futuras evaluaciones de Estándar Móvil (récord) y Fatiga de Fórmula
-            if (historial != null)
+            // Registrar lanzamiento en historial (solo juegos originales, para no contaminar Fatiga de Fórmula con Ports)
+            if (historial != null && !lanzado.esPortConsola)
             {
                 historial.RegistrarLanzamiento(
                     lanzado.nombreVideojuego,
@@ -708,8 +716,26 @@ namespace GameStudioDeals.UI.Gameplay
                     proyectoLanzado.tipoProyecto);
             }
 
-            // 3. Validación del contrato de exclusividad activo (si existe)
-            if (exclusividadManager != null)
+            // 3. Validación del contrato de exclusividad activo (solo para juegos nuevos) o registro de Port
+            if (proyectoLanzado.esPortConsola)
+            {
+                SistemaPortsJuego.RegistrarPlataformasPorteadasEnOriginal(logicaVideoJuegos, proyectoLanzado);
+                Anuncios gestorAnuncios = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
+                if (gestorAnuncios != null)
+                {
+                    string emp = studioHudController != null && !string.IsNullOrWhiteSpace(studioHudController.CompanyName)
+                        ? studioHudController.CompanyName : "Tu Estudio";
+                    gestorAnuncios.EmitirAnuncioPersonalizado(
+                        $"port_lanzado_{proyectoLanzado.idProyecto}",
+                        "LANZAMIENTO DE PORT",
+                        $"{proyectoLanzado.nombreVideojuego} llega a nuevas plataformas",
+                        $"{emp} lanzó oficialmente {proyectoLanzado.nombreVideojuego} ({proyectoLanzado.anosDiferenciaPort} año(s) tras su estreno original), logrando una nota media de {informe.notaFinal}/100.",
+                        emp,
+                        proyectoLanzado.nombreVideojuego,
+                        fechaActual);
+                }
+            }
+            else if (exclusividadManager != null)
             {
                 Empresas contratoActivo = exclusividadManager.ObtenerContratoActivoEnCartera();
                 if (contratoActivo != null)

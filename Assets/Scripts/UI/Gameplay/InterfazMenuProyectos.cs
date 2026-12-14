@@ -35,6 +35,7 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Referencias del Sistema")]
         [SerializeField] private TematicasJuegos tematicasJuegos;
         [SerializeField] private InterfazMotoresGraficos interfazMotoresGraficos;
+        [SerializeField] private InterfazPortJuego interfazPortJuego;
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
 
@@ -58,7 +59,7 @@ namespace GameStudioDeals.UI.Gameplay
         private Image _bgBtnGestionarMotor;
         private TextMeshProUGUI _txtBtnGestionarMotor;
 
-        private readonly TarjetaProyectoUI[] _tarjetas = new TarjetaProyectoUI[4];
+        private readonly TarjetaProyectoUI[] _tarjetas = new TarjetaProyectoUI[5];
 
         private TMP_FontAsset _fuenteUI;
         private bool _uiConstruida;
@@ -108,6 +109,7 @@ namespace GameStudioDeals.UI.Gameplay
         {
             if (tematicasJuegos == null) tematicasJuegos = GetComponent<TematicasJuegos>() ?? FindAnyObjectByType<TematicasJuegos>(FindObjectsInactive.Include);
             if (interfazMotoresGraficos == null) interfazMotoresGraficos = GetComponent<InterfazMotoresGraficos>() ?? FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include);
+            if (interfazPortJuego == null) interfazPortJuego = GetComponent<InterfazPortJuego>() ?? FindAnyObjectByType<InterfazPortJuego>(FindObjectsInactive.Include);
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
             if (gameHudController == null) gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>(FindObjectsInactive.Include);
         }
@@ -221,6 +223,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private void OnPortearJuegoSeleccionado()
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            if (interfazPortJuego == null)
+            {
+                interfazPortJuego = gameObject.AddComponent<InterfazPortJuego>();
+            }
+            if (interfazPortJuego != null)
+            {
+                interfazPortJuego.AbrirInterfazPorts(_fuenteUI);
+            }
+        }
+
         // =====================================================================
         // CONSTRUCCIÓN PROCEDURAL DEL MODAL (PASO 0 - 4 TARJETAS 2x2)
         // =====================================================================
@@ -303,15 +319,15 @@ namespace GameStudioDeals.UI.Gameplay
 
             _lineaDivisoriaHeader = CrearLineaDivisoria(contenido.transform, "LineaDivisoriaHeader");
 
-            // 2. Contenedor central con 4 tarjetas catálogo verticales (estrechas y alargadas) centradas
+            // 2. Contenedor central con 5 tarjetas catálogo verticales (estrechas y alargadas) centradas
             GameObject gridCont = new GameObject("CatalogoProyectosCentrado", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             gridCont.transform.SetParent(contenido.transform, false);
             LayoutElement gridLe = gridCont.GetComponent<LayoutElement>();
             gridLe.flexibleHeight = 1f;
             gridLe.minHeight = 360f;
             HorizontalLayoutGroup gridHlg = gridCont.GetComponent<HorizontalLayoutGroup>();
-            gridHlg.spacing = 20f;
-            gridHlg.padding = new RectOffset(16, 16, 12, 12);
+            gridHlg.spacing = 16f;
+            gridHlg.padding = new RectOffset(14, 14, 12, 12);
             gridHlg.childAlignment = TextAnchor.MiddleCenter;
             gridHlg.childControlWidth = true;
             gridHlg.childControlHeight = true;
@@ -330,6 +346,16 @@ namespace GameStudioDeals.UI.Gameplay
 
             _tarjetas[1] = CrearTarjetaProyecto(
                 gridCont.transform,
+                "Tarjeta_PortJuego",
+                titulo: "Portear\nJuego",
+                badge: "DISPONIBLE",
+                descripcion: "Lleva uno de tus juegos lanzados a nuevas consolas o PC en pocas semanas para abrir ventas en esa plataforma.",
+                accionInferior: "ELEGIR JUEGO  →",
+                habilitada: true,
+                onClick: OnPortearJuegoSeleccionado);
+
+            _tarjetas[2] = CrearTarjetaProyecto(
+                gridCont.transform,
                 "Tarjeta_Secuela",
                 titulo: "Secuela /\nSaga",
                 badge: "PRÓXIMAMENTE",
@@ -338,7 +364,7 @@ namespace GameStudioDeals.UI.Gameplay
                 habilitada: false,
                 onClick: null);
 
-            _tarjetas[2] = CrearTarjetaProyecto(
+            _tarjetas[3] = CrearTarjetaProyecto(
                 gridCont.transform,
                 "Tarjeta_Remake",
                 titulo: "Remake\nClásico",
@@ -348,7 +374,7 @@ namespace GameStudioDeals.UI.Gameplay
                 habilitada: false,
                 onClick: null);
 
-            _tarjetas[3] = CrearTarjetaProyecto(
+            _tarjetas[4] = CrearTarjetaProyecto(
                 gridCont.transform,
                 "Tarjeta_ActualizarVivo",
                 titulo: "Juego\nEn Vivo",
@@ -413,11 +439,11 @@ namespace GameStudioDeals.UI.Gameplay
             GameObject cardObj = new GameObject(nombreObj, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             cardObj.transform.SetParent(parent, false);
             LayoutElement cardLe = cardObj.GetComponent<LayoutElement>();
-            cardLe.minWidth = 216f;
-            cardLe.preferredWidth = 228f;
+            cardLe.minWidth = 186f;
+            cardLe.preferredWidth = 198f;
             cardLe.flexibleWidth = 0f;
-            cardLe.minHeight = 330f;
-            cardLe.preferredHeight = 348f;
+            cardLe.minHeight = 326f;
+            cardLe.preferredHeight = 342f;
             cardLe.flexibleHeight = 0f;
 
             Image cardBg = cardObj.GetComponent<Image>();

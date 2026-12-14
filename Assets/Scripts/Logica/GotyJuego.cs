@@ -839,7 +839,7 @@ namespace GameStudioDeals.UI.Gameplay
                 for (int i = 0; i < historial.Count; i++)
                 {
                     var p = historial[i];
-                    if (p == null || !p.finalizado) continue;
+                    if (p == null || !p.finalizado || p.esPortConsola) continue;
                     int anoJuego = p.anoLanzamiento >= 2000 ? p.anoLanzamiento : p.fechaLanzamientoExacta.ano;
                     if (anoJuego != ano) continue;
 

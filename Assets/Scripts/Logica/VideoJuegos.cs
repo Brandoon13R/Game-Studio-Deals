@@ -134,6 +134,15 @@ namespace GameStudioDeals.UI.Gameplay
             public float calificacionFinal;
             public long unidadesVendidas;
             public float ingresosAcumuladosUSD;
+
+            [Header("Metadatos de Port a Otras Consolas")]
+            public bool esPortConsola = false;
+            public string idJuegoOriginalPort = "";
+            public string nombreJuegoOriginalPort = "";
+            public int anoLanzamientoOriginalPort = 0;
+            public int anosDiferenciaPort = 0;
+            public float factorAntiguedadPort = 1f;
+            public float notaOriginalPort = 0f;
         }
 
         [Header("Nombre y Costo de Producción Total Acumulado (USD)")]
@@ -865,6 +874,21 @@ namespace GameStudioDeals.UI.Gameplay
 
             AplicarDatosMotorAProyecto(proyectoActualEnConfiguracion, motor);
             SincronizarDatosProyectoEnConfiguracion();
+        }
+
+        /// <summary>
+        /// Registra un proyecto de Port en el historial y como proyecto activo en desarrollo
+        /// para que sea rastreado por VentasMensualesJuego y EmpresaJugador.
+        /// </summary>
+        public void RegistrarPortEnHistorial(DatosProyectoVideojuego port)
+        {
+            if (port == null) return;
+            proyectoActivoEnDesarrollo = port;
+            if (historialVideojuegosCreados == null)
+            {
+                historialVideojuegosCreados = new List<DatosProyectoVideojuego>();
+            }
+            historialVideojuegosCreados.Add(port);
         }
 
         /// <summary>
