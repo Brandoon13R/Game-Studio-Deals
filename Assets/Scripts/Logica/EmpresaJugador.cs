@@ -26,6 +26,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int diasTranscurridos;
         public int contadorDiasBurbuja;
         public EstadoDepuracionBugs estadoBugs = new EstadoDepuracionBugs();
+        public EstadoBarrasDesarrollo estadoBarras = new EstadoBarrasDesarrollo();
     }
 
     /// <summary>

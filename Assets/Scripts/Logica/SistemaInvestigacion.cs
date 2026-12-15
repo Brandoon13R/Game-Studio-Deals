@@ -6,8 +6,8 @@ using UnityEngine;
 namespace GameStudioDeals.UI.Gameplay
 {
     /// <summary>
-    /// Hook preparado para futuras especialidades / talentos del personaje CEO.
-    /// Elegir EspecialidadCEO.Investigador otorga bono directo de velocidad y recorte de semanas en I+D.
+    /// Especialidad elegida para el CEO al fundar la empresa en Nueva Partida.
+    /// Otorga bonificaciones reales y permanentes en desarrollo, depuración QA, I+D o finanzas.
     /// </summary>
     public enum EspecialidadCEO
     {
@@ -15,7 +15,8 @@ namespace GameStudioDeals.UI.Gameplay
         Investigador = 1,
         Disenador = 2,
         Programador = 3,
-        Productor = 4
+        Tester = 4,
+        Magnate = 5
     }
 
     public enum CategoriaInvestigacion
@@ -245,8 +246,10 @@ namespace GameStudioDeals.UI.Gameplay
             int numInvestigadores = empleadosManager != null ? empleadosManager.ContarEmpleadosPorRol(RolEmpleado.Investigador) : 0;
             bool desarrollandoJuego = desarrolloManager != null && desarrolloManager.EnDesarrollo;
 
-            float baseCEO = especialidadCEO == EspecialidadCEO.Investigador ? 1.35f : 1.0f;
-            float factorFocoCEO = (numInvestigadores == 0 && desarrollandoJuego) ? 0.55f : 1.0f;
+            float baseCEO = especialidadCEO == EspecialidadCEO.Investigador ? 1.40f : 1.0f;
+            float factorFocoCEO = (numInvestigadores == 0 && desarrollandoJuego)
+                ? (especialidadCEO == EspecialidadCEO.Investigador ? 0.80f : 0.55f)
+                : 1.0f;
             float aporteCEO = baseCEO * factorFocoCEO;
 
             float bonoInvestigadores = empleadosManager != null ? empleadosManager.ObtenerBonoVelocidadInvestigadores() : 0f;
@@ -275,7 +278,7 @@ namespace GameStudioDeals.UI.Gameplay
             float descuento = empleadosManager != null ? empleadosManager.ObtenerReduccionCostoInvestigacion01() : 0f;
             if (especialidadCEO == EspecialidadCEO.Investigador)
             {
-                descuento = Mathf.Min(0.45f, descuento + 0.10f);
+                descuento = Mathf.Min(0.48f, descuento + 0.15f);
             }
             long final = (long)Math.Round(costoBaseUSD * (1f - descuento));
             return Math.Max(10_000L, final);

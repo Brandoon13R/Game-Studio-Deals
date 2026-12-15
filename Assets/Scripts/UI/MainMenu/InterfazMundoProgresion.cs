@@ -70,8 +70,16 @@ namespace GameStudioDeals.UI.MainMenu
         private TarjetaSwitchMundoUI _swPostGame;
         private TarjetaSwitchMundoUI _swMods;
 
+        private class CabeceraSeccionMundoUI
+        {
+            public Image fondo;
+            public Image franja;
+            public TextMeshProUGUI texto;
+        }
+
         private readonly List<TarjetaSelectorMundoUI> _todosSelectores = new List<TarjetaSelectorMundoUI>();
         private readonly List<TarjetaSwitchMundoUI> _todosSwitches = new List<TarjetaSwitchMundoUI>();
+        private readonly List<CabeceraSeccionMundoUI> _cabecerasSeccion = new List<CabeceraSeccionMundoUI>();
 
         public GameObject PanelSub1 => _panelSub1;
         public GameObject PanelSub2 => _panelSub2;
@@ -95,66 +103,58 @@ namespace GameStudioDeals.UI.MainMenu
             _fuenteUI = fuenteUI;
             _todosSelectores.Clear();
             _todosSwitches.Clear();
+            _cabecerasSeccion.Clear();
 
-            // SUB-PESTAÑA 1: Estructura y Diseño del Mundo (3 filas x 2 columnas)
-            _panelSub1 = CrearSubPanelVertical(parent, "Mundo_Sub1_EstructuraDiseno");
+            // VISTA UNIFICADA MUNDO: 2 columnas simétricas (6 izq / 6 der) con cabeceras de sección
+            _panelSub1 = CrearSubPanelConScroll(parent, "Mundo_Unificado", out Transform munCont);
+            Transform filaCols = CrearFilaDosColumnas(munCont, "Fila_Mundo_DosCols");
+            Transform colIzq = CrearColumnaVertical(filaCols, "Col_Mundo_Izq");
+            Transform colDer = CrearColumnaVertical(filaCols, "Col_Mundo_Der");
 
-            // Fila 1: Estructura del Mapa | Variedad de Biomas
-            Transform f1 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Mundo1_R1");
-            _filaMapa = CrearTarjetaSelector(f1, "Estructura del Mapa",
+            // COLUMNA IZQUIERDA: Mapa, Biomas y Exploración
+            CrearEncabezadoSeccion(colIzq, "MAPA, BIOMAS Y EXPLORACIÓN");
+            _filaMapa = CrearTarjetaSelector(colIzq, "Estructura del Mapa",
                 "Escala base. Con Mundo Abierto (Pestaña 5), nivel 3 o 4 da sinergia.",
                 () => onCambiarMapa?.Invoke(-1), () => onCambiarMapa?.Invoke(1), conBotonDesbloqueo: true);
-            _filaBiomas = CrearTarjetaSelector(f1, "Biomas y Entornos",
+            _filaBiomas = CrearTarjetaSelector(colIzq, "Biomas y Entornos",
                 "Desde un lugar cerrado único (ej. nave o mansión) hasta ecosistemas completos.",
                 () => onCambiarBiomas?.Invoke(-1), () => onCambiarBiomas?.Invoke(1), conBotonDesbloqueo: false);
-
-            // Fila 2: Interiores Explorables | Diseño de Niveles
-            Transform f2 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Mundo1_R2");
-            _filaInteriores = CrearTarjetaSelector(f2, "Interiores Explorables",
+            _filaInteriores = CrearTarjetaSelector(colIzq, "Interiores Explorables",
                 "Sube mucho la inmersión en juegos urbanos, RPGs y mundo abierto.",
                 () => onCambiarInteriores?.Invoke(-1), () => onCambiarInteriores?.Invoke(1), conBotonDesbloqueo: false);
-            _filaDisenoNiveles = CrearTarjetaSelector(f2, "Diseño de Niveles",
+            _filaDisenoNiveles = CrearTarjetaSelector(colIzq, "Diseño de Niveles",
                 "Muy valorado por la crítica en Soulslike, Sigilo, Plataformas y Aventura.",
                 () => onCambiarDisenoNiveles?.Invoke(-1), () => onCambiarDisenoNiveles?.Invoke(1), conBotonDesbloqueo: false);
-
-            // Fila 3: Secretos y Coleccionables | Sistema de Viaje Rápido
-            Transform f3 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Mundo1_R3");
-            _filaSecretos = CrearTarjetaSelector(f3, "Secretos y Coleccionables",
+            _filaSecretos = CrearTarjetaSelector(colIzq, "Secretos y Coleccionables",
                 "Aumenta las horas de juego percibidas y la exploración.",
                 () => onCambiarSecretos?.Invoke(-1), () => onCambiarSecretos?.Invoke(1), conBotonDesbloqueo: false);
-            _swViajeRapido = CrearTarjetaSwitch(f3, "Sistema de Viaje Rápido (Gratis)",
+            _swViajeRapido = CrearTarjetaSwitch(colIzq, "Sistema de Viaje Rápido (Gratis)",
                 "Mejora la comodidad del jugador; muy recomendable en Semi-abierto o Mundo Abierto.",
                 onToggleViajeRapido);
 
-            // SUB-PESTAÑA 2: Dificultad y Rejugabilidad (3 filas x 2 columnas)
-            _panelSub2 = CrearSubPanelVertical(parent, "Mundo_Sub2_DificultadRejugabilidad");
-
-            // Fila 1: Esquema de Dificultad | Nueva Partida+ (New Game+)
-            Transform s2f1 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Mundo2_R1");
-            _filaDificultad = CrearTarjetaSelector(s2f1, "Esquema de Dificultad",
+            // COLUMNA DERECHA: Dificultad y Rejugabilidad
+            CrearEncabezadoSeccion(colDer, "DIFICULTAD Y REJUGABILIDAD");
+            _filaDificultad = CrearTarjetaSelector(colDer, "Esquema de Dificultad",
                 "Define el público; Desafiante da sinergia fuerte con Soulslike y Acción.",
                 () => onCambiarDificultad?.Invoke(-1), () => onCambiarDificultad?.Invoke(1), conBotonDesbloqueo: false);
-            _swNuevaPartidaPlus = CrearTarjetaSwitch(s2f1, "Nueva Partida+ (New Game+)",
+            _swNuevaPartidaPlus = CrearTarjetaSwitch(colDer, "Nueva Partida+ (New Game+)",
                 "Aumenta rejugabilidad y nota de duración sin crear otra campaña (I+D).",
                 onClickNuevaPartidaPlus);
-
-            // Fila 2: Sistema de Logros / Trofeos | Modo Foto (Photo Mode)
-            Transform s2f2 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Mundo2_R2");
-            _swLogros = CrearTarjetaSwitch(s2f2, "Sistema de Logros / Trofeos",
+            _swLogros = CrearTarjetaSwitch(colDer, "Sistema de Logros / Trofeos",
                 "Engancha a jugadores completistas y sube retención (2005 • I+D • Era 360/Steam).",
                 onClickLogros);
-            _swModoFoto = CrearTarjetaSwitch(s2f2, "Modo Foto (Photo Mode)",
+            _swModoFoto = CrearTarjetaSwitch(colDer, "Modo Foto (Photo Mode)",
                 "Genera Hype orgánico gratis en redes con buena Calidad Gráfica (2014 • I+D).",
                 onClickModoFoto);
-
-            // Fila 3: Contenido Post-Game | Soporte para Mods
-            Transform s2f3 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Mundo2_R3");
-            _swPostGame = CrearTarjetaSwitch(s2f3, "Contenido Post-Game",
+            _swPostGame = CrearTarjetaSwitch(colDer, "Contenido Post-Game",
                 "Jefes ocultos y mazmorras extra. Eleva reseñas en RPGs y juegos largos (I+D).",
                 onClickPostGame);
-            _swMods = CrearTarjetaSwitch(s2f3, "Soporte para Mods",
+            _swMods = CrearTarjetaSwitch(colDer, "Soporte para Mods",
                 "Extiende ventas durante meses extra y suma mucha reputación (2004 • I+D).",
                 onClickMods);
+
+            _panelSub2 = CrearSubPanelVertical(parent, "Mundo_Sub2_Oculto");
+            _panelSub2.SetActive(false);
         }
 
         public void Refrescar(
@@ -286,6 +286,17 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void AplicarTema(GameCreationModalPalette p)
         {
+            Color bgCabSec = p.isCoffeeCreamTheme
+                ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
+                : new Color(0.05f, 0.09f, 0.18f, 0.85f);
+            for (int i = 0; i < _cabecerasSeccion.Count; i++)
+            {
+                var c = _cabecerasSeccion[i];
+                if (c.fondo != null) c.fondo.color = bgCabSec;
+                if (c.franja != null) c.franja.color = p.topAccentStripColor;
+                if (c.texto != null) c.texto.color = p.headerTitleColor;
+            }
+
             for (int i = 0; i < _todosSelectores.Count; i++)
             {
                 TarjetaSelectorMundoUI s = _todosSelectores[i];
@@ -340,6 +351,81 @@ namespace GameStudioDeals.UI.MainMenu
         // =====================================================================
         // BUILDERS UI (3 FILAS EXACTAS x 2 COLUMNAS, ALINEACIÓN 50/50)
         // =====================================================================
+
+        private void CrearEncabezadoSeccion(Transform parent, string titulo)
+        {
+            GameObject headerObj = new GameObject($"Seccion_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerObj.transform.SetParent(parent, false);
+            LayoutElement hLe = headerObj.GetComponent<LayoutElement>();
+            hLe.minHeight = 22f; hLe.preferredHeight = 22f; hLe.flexibleHeight = 0f;
+            Image bg = headerObj.GetComponent<Image>();
+            bg.raycastTarget = false;
+
+            HorizontalLayoutGroup hlg = headerObj.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 8, 0, 0);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true; hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
+
+            GameObject stripObj = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            stripObj.transform.SetParent(headerObj.transform, false);
+            stripObj.GetComponent<LayoutElement>().preferredWidth = 3.5f;
+            Image franja = stripObj.GetComponent<Image>();
+            franja.raycastTarget = false;
+
+            TextMeshProUGUI lbl = CrearTexto(headerObj.transform, "TituloSeccion", titulo, 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            lbl.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _cabecerasSeccion.Add(new CabeceraSeccionMundoUI { fondo = bg, franja = franja, texto = lbl });
+        }
+
+        private static GameObject CrearSubPanelConScroll(Transform parent, string nombre, out Transform contenido)
+        {
+            GameObject root = new GameObject(nombre, typeof(RectTransform), typeof(ScrollRect));
+            root.transform.SetParent(parent, false);
+            EstirarRect(root.GetComponent<RectTransform>());
+
+            GameObject vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            vp.transform.SetParent(root.transform, false);
+            EstirarRect(vp.GetComponent<RectTransform>());
+
+            GameObject contentObj = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObj.transform.SetParent(vp.transform, false);
+            RectTransform cRt = contentObj.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f); cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f); cRt.offsetMin = Vector2.zero; cRt.offsetMax = Vector2.zero;
+
+            VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 0, 0, 6);
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+            contentObj.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = root.GetComponent<ScrollRect>();
+            sr.viewport = vp.GetComponent<RectTransform>();
+            sr.content = cRt;
+            sr.horizontal = false; sr.vertical = true; sr.scrollSensitivity = 32f;
+
+            contenido = contentObj.transform;
+            return root;
+        }
+
+        private static Transform CrearColumnaVertical(Transform parent, string nombre)
+        {
+            GameObject col = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            col.transform.SetParent(parent, false);
+            LayoutElement le = col.GetComponent<LayoutElement>();
+            le.minWidth = 0f; le.preferredWidth = 0f; le.flexibleWidth = 1f; le.flexibleHeight = 0f;
+            VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 5f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+            return col.transform;
+        }
 
         private static GameObject CrearSubPanelVertical(Transform parent, string nombre)
         {

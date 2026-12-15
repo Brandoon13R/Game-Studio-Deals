@@ -381,6 +381,44 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
+        /// Producción diaria de puntos de Tecnología aportada por todos los Programadores contratados
+        /// para llenar la barra de Tecnología en juegos y contratos de software.
+        /// </summary>
+        public float CalcularProduccionDiariaProgramadores()
+        {
+            if (personalContratado == null || personalContratado.Count == 0) return 0f;
+            float suma = 0f;
+            for (int i = 0; i < personalContratado.Count; i++)
+            {
+                Trabajadores t = personalContratado[i];
+                if (t == null || t.rol != RolEmpleado.Programador) continue;
+                float vel = Mathf.Clamp(t.velocidad, 10, 100) / 100f;
+                float cod = Mathf.Clamp(t.codigo, 10, 100) / 100f;
+                suma += 0.18f + (vel * 0.24f) + (cod * 0.12f);
+            }
+            return suma;
+        }
+
+        /// <summary>
+        /// Producción diaria de puntos de Diseño aportada por todos los Diseñadores contratados
+        /// para llenar la barra de Diseño en juegos y contratos de software.
+        /// </summary>
+        public float CalcularProduccionDiariaDisenadores()
+        {
+            if (personalContratado == null || personalContratado.Count == 0) return 0f;
+            float suma = 0f;
+            for (int i = 0; i < personalContratado.Count; i++)
+            {
+                Trabajadores t = personalContratado[i];
+                if (t == null || t.rol != RolEmpleado.Disenador) continue;
+                float vel = Mathf.Clamp(t.velocidad, 10, 100) / 100f;
+                float dis = Mathf.Clamp(t.diseno, 10, 100) / 100f;
+                suma += 0.18f + (vel * 0.24f) + (dis * 0.12f);
+            }
+            return suma;
+        }
+
+        /// <summary>
         /// Devuelve un nivel equivalente de QA (0..5) para hooks del evaluador de reseñas.
         /// </summary>
         public int ObtenerNivelQATesters()

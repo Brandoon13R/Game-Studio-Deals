@@ -92,8 +92,16 @@ namespace GameStudioDeals.UI.MainMenu
         private TarjetaSwitchTecnicoUI _swAccVisual;
         private TarjetaSwitchTecnicoUI _swAccJugabilidad;
 
+        private class CabeceraSeccionQAUI
+        {
+            public Image fondo;
+            public Image franja;
+            public TextMeshProUGUI texto;
+        }
+
         private readonly List<TarjetaSelectorTecnicoUI> _todosSelectores = new List<TarjetaSelectorTecnicoUI>();
         private readonly List<TarjetaSwitchTecnicoUI> _todosSwitches = new List<TarjetaSwitchTecnicoUI>();
+        private readonly List<CabeceraSeccionQAUI> _cabecerasSeccion = new List<CabeceraSeccionQAUI>();
 
         public GameObject PanelSub1 => _panelSub1;
         public GameObject PanelSub2 => _panelSub2;
@@ -118,64 +126,60 @@ namespace GameStudioDeals.UI.MainMenu
             _fuenteUI = fuenteUI;
             _todosSelectores.Clear();
             _todosSwitches.Clear();
+            _cabecerasSeccion.Clear();
 
-            // SUB-PESTAÑA 1: Testing QA, Estabilidad y Seguridad (3 filas exactas x 2 columnas)
-            _panelSub1 = CrearSubPanelVertical(parent, "Tecnica_Sub1_QASeguridad");
+            // VISTA UNIFICADA QA: 2 columnas simétricas (6 izq / 6 der) con 4 secciones etiquetadas
+            _panelSub1 = CrearSubPanelConScroll(parent, "Tecnica_Unificado_QA", out Transform qaCont);
+            Transform filaCols = CrearFilaDosColumnas(qaCont, "Fila_QA_DosCols");
+            Transform colIzq = CrearColumnaVertical(filaCols, "Col_QA_Izq");
+            Transform colDer = CrearColumnaVertical(filaCols, "Col_QA_Der");
 
-            // Fila 1: Nivel de Testing QA | Parche Día 1
-            Transform f1 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R1");
-            _filaQA = CrearTarjetaSelector(f1, "Nivel de Testing QA",
+            // COLUMNA IZQUIERDA: Testing/Estabilidad + Seguridad/Servidores
+            CrearEncabezadoSeccion(colIzq, "TESTING QA Y ESTABILIDAD");
+            _filaQA = CrearTarjetaSelector(colIzq, "Nivel de Testing QA",
                 "Reduce bugs al lanzamiento y mejora la nota de la crítica.",
                 () => onCambiarQA?.Invoke(-1), () => onCambiarQA?.Invoke(1), conBotonDesbloqueo: false);
-            _swParcheDia1 = CrearTarjetaSwitch(f1, "Parche Día 1 (2006)",
+            _swParcheDia1 = CrearTarjetaSwitch(colIzq, "Parche Día 1 (2006)",
                 "Elimina un bloque extra de bugs justo al salir (+$120K • +2 sem.).",
                 onToggleParcheDia1);
-
-            // Fila 2: Sistema Anti-Cheat (Switch + Selector) | Pruebas de Estrés
-            Transform f2 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R2");
-            _tarjetaAntiCheat = CrearTarjetaAntiCheat(f2, onToggleAntiCheat, onCambiarNivelAntiCheat);
-            _swPruebasEstres = CrearTarjetaSwitch(f2, "Pruebas de Estrés (Servidores)",
-                "Evita caídas de servidores el día del estreno (+$160K • +1 sem.).",
-                onTogglePruebasEstres);
-
-            // Fila 3: Protección Antipiratería (DRM) | Telemetría y Reporte de Crashes
-            Transform f3 = CrearFilaDosColumnas(_panelSub1.transform, "Fila_Tec1_R3");
-            _filaDRM = CrearTarjetaSelector(f3, "Protección Antipiratería (DRM)",
-                "Sin DRM gratis, activación online o nivel Denuvo (2014).",
-                () => onCambiarDRM?.Invoke(-1), () => onCambiarDRM?.Invoke(1), conBotonDesbloqueo: false);
-            _swTelemetria = CrearTarjetaSwitch(f3, "Telemetría y Reporte de Crashes",
+            _swTelemetria = CrearTarjetaSwitch(colIzq, "Telemetría y Reporte de Crashes",
                 "Recopila fallos en vivo para parches rápidos (2008 • I+D).",
                 onClickTelemetria);
 
-            // SUB-PESTAÑA 2: Optimización y Accesibilidad (3 filas exactas x 2 columnas)
-            _panelSub2 = CrearSubPanelVertical(parent, "Tecnica_Sub2_OptimizacionAccesibilidad");
+            CrearEncabezadoSeccion(colIzq, "SEGURIDAD Y SERVIDORES");
+            _tarjetaAntiCheat = CrearTarjetaAntiCheat(colIzq, onToggleAntiCheat, onCambiarNivelAntiCheat);
+            _swPruebasEstres = CrearTarjetaSwitch(colIzq, "Pruebas de Estrés (Servidores)",
+                "Evita caídas de servidores el día del estreno (+$160K • +1 sem.).",
+                onTogglePruebasEstres);
+            _filaDRM = CrearTarjetaSelector(colIzq, "Protección Antipiratería (DRM)",
+                "Sin DRM gratis, activación online o nivel Denuvo (2014).",
+                () => onCambiarDRM?.Invoke(-1), () => onCambiarDRM?.Invoke(1), conBotonDesbloqueo: false);
 
-            // Fila 1: Resolución Objetivo | Rendimiento Objetivo (FPS)
-            Transform s2f1 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R1");
-            _filaResolucion = CrearTarjetaSelector(s2f1, "Resolución Objetivo",
+            // COLUMNA DERECHA: Rendimiento/Resolución + Accesibilidad
+            CrearEncabezadoSeccion(colDer, "RENDIMIENTO, RESOLUCIÓN Y OPTIMIZACIÓN");
+            _filaResolucion = CrearTarjetaSelector(colDer, "Resolución Objetivo",
                 "De 480p gratis hasta 4K UHD (desbloqueo histórico + I+D).",
                 () => onCambiarResolucion?.Invoke(-1), () => onCambiarResolucion?.Invoke(1), conBotonDesbloqueo: true);
-            _filaFPS = CrearTarjetaSelector(s2f1, "Rendimiento Objetivo (FPS)",
+            _filaFPS = CrearTarjetaSelector(colDer, "Rendimiento Objetivo (FPS)",
                 "De 30 FPS gratis hasta 240 Hz desbloqueados (histórico + I+D).",
                 () => onCambiarFPS?.Invoke(-1), () => onCambiarFPS?.Invoke(1), conBotonDesbloqueo: true);
-
-            // Fila 2: Optimización de Hardware | Reescalado Inteligente (DLSS / FSR)
-            Transform s2f2 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R2");
-            _filaOptimizacion = CrearTarjetaSelector(s2f2, "Optimización de Hardware",
+            _filaOptimizacion = CrearTarjetaSelector(colDer, "Optimización de Hardware",
                 "Estándar, Gama Media-Baja o Carga SSD Ultra Optimizada (2018).",
                 () => onCambiarOptimizacion?.Invoke(-1), () => onCambiarOptimizacion?.Invoke(1), conBotonDesbloqueo: false);
-            _swReescalado = CrearTarjetaSwitch(s2f2, "Reescalado Inteligente (DLSS / FSR)",
+            _swReescalado = CrearTarjetaSwitch(colDer, "Reescalado Inteligente (DLSS / FSR)",
                 "Compensa gráficos Ultra y Ray Tracing sin perder FPS (2019 • I+D).",
                 onClickReescalado);
 
-            // Fila 3: Accesibilidad Visual y Auditiva | Accesibilidad de Jugabilidad
-            Transform s2f3 = CrearFilaDosColumnas(_panelSub2.transform, "Fila_Tec2_R3");
-            _swAccVisual = CrearTarjetaSwitch(s2f3, "Accesibilidad Visual y Auditiva",
+            CrearEncabezadoSeccion(colDer, "ACCESIBILIDAD");
+            _swAccVisual = CrearTarjetaSwitch(colDer, "Accesibilidad Visual y Auditiva",
                 "Daltonismo, alto contraste y subtítulos escalables. Suma reputación y fans (2005 • I+D).",
                 onClickAccVisual);
-            _swAccJugabilidad = CrearTarjetaSwitch(s2f3, "Accesibilidad de Jugabilidad",
+            _swAccJugabilidad = CrearTarjetaSwitch(colDer, "Accesibilidad de Jugabilidad",
                 "Remapeo completo, vibración ajustable y modo asistido. Reduce abandono casual (2000 • I+D).",
                 onClickAccJugabilidad);
+
+            _panelSub2 = CrearSubPanelVertical(parent, "Tecnica_Sub2_Oculto");
+            _panelSub2.SetActive(false);
         }
 
         public void Refrescar(
@@ -375,6 +379,17 @@ namespace GameStudioDeals.UI.MainMenu
 
         public void AplicarTema(GameCreationModalPalette p)
         {
+            Color bgCabSec = p.isCoffeeCreamTheme
+                ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
+                : new Color(0.05f, 0.09f, 0.18f, 0.85f);
+            for (int i = 0; i < _cabecerasSeccion.Count; i++)
+            {
+                var c = _cabecerasSeccion[i];
+                if (c.fondo != null) c.fondo.color = bgCabSec;
+                if (c.franja != null) c.franja.color = p.topAccentStripColor;
+                if (c.texto != null) c.texto.color = p.headerTitleColor;
+            }
+
             for (int i = 0; i < _todosSelectores.Count; i++)
             {
                 TarjetaSelectorTecnicoUI s = _todosSelectores[i];
@@ -456,6 +471,81 @@ namespace GameStudioDeals.UI.MainMenu
         // =====================================================================
         // BUILDERS UI (3 FILAS EXACTAS x 2 COLUMNAS, ALINEACIÓN 50/50)
         // =====================================================================
+
+        private void CrearEncabezadoSeccion(Transform parent, string titulo)
+        {
+            GameObject headerObj = new GameObject($"Seccion_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerObj.transform.SetParent(parent, false);
+            LayoutElement hLe = headerObj.GetComponent<LayoutElement>();
+            hLe.minHeight = 22f; hLe.preferredHeight = 22f; hLe.flexibleHeight = 0f;
+            Image bg = headerObj.GetComponent<Image>();
+            bg.raycastTarget = false;
+
+            HorizontalLayoutGroup hlg = headerObj.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 8, 0, 0);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true; hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
+
+            GameObject stripObj = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            stripObj.transform.SetParent(headerObj.transform, false);
+            stripObj.GetComponent<LayoutElement>().preferredWidth = 3.5f;
+            Image franja = stripObj.GetComponent<Image>();
+            franja.raycastTarget = false;
+
+            TextMeshProUGUI lbl = CrearTexto(headerObj.transform, "TituloSeccion", titulo, 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            lbl.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _cabecerasSeccion.Add(new CabeceraSeccionQAUI { fondo = bg, franja = franja, texto = lbl });
+        }
+
+        private static GameObject CrearSubPanelConScroll(Transform parent, string nombre, out Transform contenido)
+        {
+            GameObject root = new GameObject(nombre, typeof(RectTransform), typeof(ScrollRect));
+            root.transform.SetParent(parent, false);
+            EstirarRect(root.GetComponent<RectTransform>());
+
+            GameObject vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            vp.transform.SetParent(root.transform, false);
+            EstirarRect(vp.GetComponent<RectTransform>());
+
+            GameObject contentObj = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObj.transform.SetParent(vp.transform, false);
+            RectTransform cRt = contentObj.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f); cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f); cRt.offsetMin = Vector2.zero; cRt.offsetMax = Vector2.zero;
+
+            VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 0, 0, 6);
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+            contentObj.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = root.GetComponent<ScrollRect>();
+            sr.viewport = vp.GetComponent<RectTransform>();
+            sr.content = cRt;
+            sr.horizontal = false; sr.vertical = true; sr.scrollSensitivity = 32f;
+
+            contenido = contentObj.transform;
+            return root;
+        }
+
+        private static Transform CrearColumnaVertical(Transform parent, string nombre)
+        {
+            GameObject col = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            col.transform.SetParent(parent, false);
+            LayoutElement le = col.GetComponent<LayoutElement>();
+            le.minWidth = 0f; le.preferredWidth = 0f; le.flexibleWidth = 1f; le.flexibleHeight = 0f;
+            VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 5f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+            return col.transform;
+        }
 
         private static GameObject CrearSubPanelVertical(Transform parent, string nombre)
         {

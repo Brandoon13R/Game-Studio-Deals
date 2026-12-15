@@ -58,6 +58,7 @@ namespace GameStudioDeals.UI.Gameplay
         private VideoJuegos.DatosProyectoVideojuego _proyectoActual;
         private InformeResenasLanzamiento _ultimoInformeResenas;
         private EstadoDepuracionBugs _estadoBugs = new EstadoDepuracionBugs();
+        private EstadoBarrasDesarrollo _estadoBarras = new EstadoBarrasDesarrollo();
         private int _diasTotales = 1;
         private int _diasTranscurridos = 0;
         private int _contadorDiasBurbuja = 0;
@@ -65,6 +66,13 @@ namespace GameStudioDeals.UI.Gameplay
         public VideoJuegos.DatosProyectoVideojuego ProyectoActual => _proyectoActual;
         public InformeResenasLanzamiento UltimoInformeResenas => _ultimoInformeResenas;
         public EstadoDepuracionBugs EstadoBugsActual => _estadoBugs;
+        public EstadoBarrasDesarrollo EstadoBarrasActual => _estadoBarras;
+        public int MetaDiseno => _estadoBarras != null ? _estadoBarras.metaDiseno : 100;
+        public int MetaTecnologia => _estadoBarras != null ? _estadoBarras.metaTecnologia : 100;
+        public float ProgresoDiseno01 => _estadoBarras != null ? _estadoBarras.RatioDiseno01 : 0f;
+        public float ProgresoTecnologia01 => _estadoBarras != null ? _estadoBarras.RatioTecnologia01 : 0f;
+        public int ProgresoDisenoEntero => _estadoBarras != null ? Mathf.RoundToInt(_estadoBarras.progresoDisenoAcum) : 0;
+        public int ProgresoTecnologiaEntero => _estadoBarras != null ? Mathf.RoundToInt(_estadoBarras.progresoTecnologiaAcum) : 0;
         public int BugsTotalesProgramados => _estadoBugs != null ? _estadoBugs.bugsTotalesProgramados : 0;
         public int BugsCorregidosEnDesarrollo => _estadoBugs != null ? _estadoBugs.TotalBugsCorregidos : 0;
         public bool EnDesarrollo => enDesarrollo;
@@ -75,9 +83,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int BugsActuales => bugsActuales;
         public float ProgresoPorcentaje => progresoPorcentaje;
         public int SemanasTotales => semanasTotales;
-        public int SemanasRestantes => (!enDesarrollo && !listoParaLanzar)
-            ? 0
-            : Mathf.CeilToInt(Mathf.Max(0f, (1f - (progresoPorcentaje / 100f)) * semanasTotales));
+        public int SemanasRestantes => CalcularSemanasRestantesEstimadasEnVivo();
         public float PorcentajeHypeProyecto => _proyectoActual != null ? _proyectoActual.porcentajeHypeProyecto : 0f;
         public long FansEsperandoProyecto => _proyectoActual != null ? _proyectoActual.fansEsperandoProyecto : 0L;
 
@@ -229,7 +235,7 @@ namespace GameStudioDeals.UI.Gameplay
             bugsActuales = 0;
             progresoPorcentaje = 0f;
 
-            // Calcular carga real de bugs según mecánicas elegidas, sobrecarga, motor, hardware y QA
+            // Calcular carga real de bugs según mecánicas elegidas, sobrecarga, motor, hardware, QA y especialidad CEO
             int anoInicio = timeControlManager != null
                 ? timeControlManager.CurrentYear
                 : (_proyectoActual.anoInicioDesarrollo >= 2000 ? _proyectoActual.anoInicioDesarrollo : 2000);
@@ -238,8 +244,15 @@ namespace GameStudioDeals.UI.Gameplay
             if (_estadoBugs == null) _estadoBugs = new EstadoDepuracionBugs();
             _estadoBugs.Reiniciar(cargaBugs.bugsTotalesEstimados);
 
-            semanasTotales = Mathf.Max(1, proyecto.semanasTotalesEstimadas);
-            _diasTotales = Mathf.Max(7, semanasTotales * 7);
+            // Calcular metas de las barras de Diseño y Tecnología según complejidad y equipo actual
+            EspecialidadCEO espCeo = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+            MetasDesarrolloProyecto metasBarras = SistemaBarrasDesarrollo.CalcularMetasProyecto(
+                _proyectoActual, empleadosManager, espCeo);
+            if (_estadoBarras == null) _estadoBarras = new EstadoBarrasDesarrollo();
+            _estadoBarras.Reiniciar(metasBarras.metaDiseno, metasBarras.metaTecnologia);
+
+            semanasTotales = Mathf.Max(2, metasBarras.semanasEstimadasConEquipoActual);
+            _diasTotales = Mathf.Max(7, metasBarras.diasEstimadosConEquipoActual);
             _diasTranscurridos = 0;
             _contadorDiasBurbuja = 0;
 
@@ -257,7 +270,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             mensajeError = "";
-            Debug.Log($"[DesarrolloJuegoManager] Desarrollo iniciado: '{_proyectoActual.nombreVideojuego}' ({semanasTotales} sem., costo ${costoInicialUSD:N0} USD, Hype {_proyectoActual.porcentajeHypeProyecto:0}%, Bugs programados: {cargaBugs.bugsTotalesEstimados} [mecánicas: {cargaBugs.bugsBaseMecanicas}]).");
+            Debug.Log($"[DesarrolloJuegoManager] Desarrollo por barras iniciado: '{_proyectoActual.nombreVideojuego}' (Meta Dis: {metasBarras.metaDiseno}, Meta Tech: {metasBarras.metaTecnologia}, Bugs: {cargaBugs.bugsTotalesEstimados}, Ritmo est.: {metasBarras.etiquetaRitmoEstimado}).");
             OnDesarrolloIniciado?.Invoke(_proyectoActual);
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
             return true;
@@ -279,8 +292,27 @@ namespace GameStudioDeals.UI.Gameplay
             AvanzarUnDiaDeDesarrollo();
         }
 
+        private int CalcularSemanasRestantesEstimadasEnVivo()
+        {
+            if (!enDesarrollo || listoParaLanzar || _proyectoActual == null || _estadoBarras == null) return 0;
+
+            EspecialidadCEO esp = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+            SistemaBarrasDesarrollo.CalcularProduccionDiariaEquipo(
+                _proyectoActual, empleadosManager, esp,
+                out float prodDis, out float prodTech, out _, out _);
+
+            float remDis = Mathf.Max(0f, _estadoBarras.metaDiseno - _estadoBarras.progresoDisenoAcum);
+            float remTech = Mathf.Max(0f, _estadoBarras.metaTecnologia - _estadoBarras.progresoTecnologiaAcum);
+            float diasDis = remDis / Mathf.Max(0.15f, prodDis);
+            float diasTech = remTech / Mathf.Max(0.15f, prodTech);
+            float diasRest = Mathf.Max(diasDis, diasTech) * (remDis > 0f && remTech > 0f ? 0.92f : 1f);
+            return Mathf.Max(1, Mathf.CeilToInt(diasRest / 7f));
+        }
+
         /// <summary>
-        /// Avanza un día de calendario del desarrollo activo (también útil para pruebas o simulaciones rápidas).
+        /// Avanza un día de calendario del desarrollo activo llenando en vivo las barras de Diseño y Tecnología
+        /// según el CEO + equipo contratado, y depurando los bugs de las mecánicas con CEO + Testers QA.
+        /// El proyecto llega al 100% cuando ambas barras completan su meta.
         /// </summary>
         public void AvanzarUnDiaDeDesarrollo()
         {
@@ -290,25 +322,44 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             _diasTranscurridos++;
-            progresoPorcentaje = Mathf.Clamp((_diasTranscurridos / (float)_diasTotales) * 100f, 0f, 100f);
-            _proyectoActual.progresoDesarrollo01 = progresoPorcentaje / 100f;
 
-            if (progresoPorcentaje >= 100f)
+            EspecialidadCEO espCeo = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+            if (_estadoBarras == null || _estadoBarras.metaDiseno <= 0)
             {
-                progresoPorcentaje = 100f;
-                listoParaLanzar = true;
-                faseActual = FaseDesarrolloJuego.ListoParaLanzar;
-
-                if (studioHudController != null)
-                {
-                    studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, 1f);
-                }
-
-                Debug.Log($"[DesarrolloJuegoManager] '{_proyectoActual.nombreVideojuego}' llegó al 100%. ¡Listo para lanzar! (Diseño: {puntosDiseno}, Tecnología: {puntosTecnologia}, Bugs: {bugsActuales}).");
-                OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
-                OnDesarrolloListoParaLanzar?.Invoke(_proyectoActual);
-                return;
+                var metasFallback = SistemaBarrasDesarrollo.CalcularMetasProyecto(_proyectoActual, empleadosManager, espCeo);
+                _estadoBarras = new EstadoBarrasDesarrollo();
+                _estadoBarras.Reiniciar(metasFallback.metaDiseno, metasFallback.metaTecnologia);
             }
+
+            // 1. Llenar barras de Diseño y Tecnología según producción real diaria del CEO + equipo
+            SistemaBarrasDesarrollo.CalcularProduccionDiariaEquipo(
+                _proyectoActual,
+                empleadosManager,
+                espCeo,
+                out float prodDisDia,
+                out float prodTechDia,
+                out float multCalDis,
+                out float multCalTech);
+
+            _estadoBarras.AvanzarUnDia(
+                prodDisDia,
+                prodTechDia,
+                multCalDis,
+                multCalTech,
+                out int ptsDisHoy,
+                out int ptsTechHoy);
+
+            if (ptsDisHoy > 0)
+            {
+                puntosDiseno += ptsDisHoy;
+            }
+            if (ptsTechHoy > 0)
+            {
+                puntosTecnologia += ptsTechHoy;
+            }
+
+            progresoPorcentaje = Mathf.Clamp(_estadoBarras.ProgresoGlobal01 * 100f, 0f, 100f);
+            _proyectoActual.progresoDesarrollo01 = progresoPorcentaje / 100f;
 
             // Actualizar fase según tramo de progreso
             if (progresoPorcentaje < 35f)
@@ -324,15 +375,10 @@ namespace GameStudioDeals.UI.Gameplay
                 faseActual = FaseDesarrolloJuego.Fase3PulidoYQA;
             }
 
-            if (studioHudController != null)
-            {
-                studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
-            }
-
-            // Generación progresiva de bugs según mecánicas + depuración diaria activa por CEO y Testers QA
+            // 2. Generación progresiva de bugs según mecánicas + depuración diaria activa por CEO y Testers QA
             if (_estadoBugs != null)
             {
-                float capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual);
+                float capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual, false, espCeo);
                 float multFaseTesters = SistemaBugsYDepuracion.ObtenerMultiplicadorFaseTesters(faseActual);
                 float capTesters = empleadosManager != null
                     ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(multFaseTesters)
@@ -356,28 +402,44 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // Emitir burbujas de Diseño y Tecnología según ritmo configurado + aceleración por Velocidad del equipo contratado
+            // 3. Emitir burbujas visuales de Diseño / Tecnología a ritmo agradable sin saturar la pantalla
             _contadorDiasBurbuja++;
             int intervalo = Mathf.Max(1, diasPorBurbuja);
-            if (_contadorDiasBurbuja >= intervalo)
+            if (_contadorDiasBurbuja >= intervalo && (ptsDisHoy > 0 || ptsTechHoy > 0))
             {
                 _contadorDiasBurbuja = 0;
-                TipoBurbuja tipo = SeleccionarBurbujaPorFase(faseActual);
-                EmitirBurbuja(tipo, 1);
-
-                // Velocidad del equipo permite generar burbujas adicionales más rápido
-                if (empleadosManager != null && empleadosManager.TotalContratados > 0)
+                if (ptsDisHoy > 0)
                 {
-                    float extraVel = empleadosManager.ObtenerFactorVelocidadAcumulacionPuntos() - 1f;
-                    if (extraVel > 0f && UnityEngine.Random.value < extraVel)
-                    {
-                        TipoBurbuja tipoExtra = SeleccionarBurbujaPorFase(faseActual);
-                        if (tipoExtra != TipoBurbuja.Bug)
-                        {
-                            EmitirBurbuja(tipoExtra, 1);
-                        }
-                    }
+                    OnBurbujaGenerada?.Invoke(TipoBurbuja.Diseno, Mathf.Clamp(ptsDisHoy, 1, 9));
                 }
+                if (ptsTechHoy > 0)
+                {
+                    OnBurbujaGenerada?.Invoke(TipoBurbuja.Tecnologia, Mathf.Clamp(ptsTechHoy, 1, 9));
+                }
+            }
+
+            // 4. Finalizar exactamente al llenar ambas barras (Diseño 100% y Tecnología 100%)
+            if (_estadoBarras.AmbasBarrasCompletas || progresoPorcentaje >= 100f)
+            {
+                progresoPorcentaje = 100f;
+                _proyectoActual.progresoDesarrollo01 = 1f;
+                listoParaLanzar = true;
+                faseActual = FaseDesarrolloJuego.ListoParaLanzar;
+
+                if (studioHudController != null)
+                {
+                    studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, 1f);
+                }
+
+                Debug.Log($"[DesarrolloJuegoManager] '{_proyectoActual.nombreVideojuego}' completó sus barras en {_diasTranscurridos} días (~{_diasTranscurridos / 30f:0.#} meses). ¡Listo para lanzar! (Diseño: {puntosDiseno}/{_estadoBarras.metaDiseno}, Tecnología: {puntosTecnologia}/{_estadoBarras.metaTecnologia}, Bugs: {bugsActuales}).");
+                OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
+                OnDesarrolloListoParaLanzar?.Invoke(_proyectoActual);
+                return;
+            }
+
+            if (studioHudController != null)
+            {
+                studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
             }
 
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
@@ -804,6 +866,7 @@ namespace GameStudioDeals.UI.Gameplay
             puntosTecnologia = 0;
             bugsActuales = 0;
             _estadoBugs?.Reiniciar(0);
+            _estadoBarras?.Reiniciar(100, 100);
             progresoPorcentaje = 0f;
             semanasTotales = 0;
             _diasTotales = 1;
@@ -862,7 +925,8 @@ namespace GameStudioDeals.UI.Gameplay
                 diasTotales = _diasTotales,
                 diasTranscurridos = _diasTranscurridos,
                 contadorDiasBurbuja = _contadorDiasBurbuja,
-                estadoBugs = _estadoBugs != null ? _estadoBugs.Clonar() : new EstadoDepuracionBugs()
+                estadoBugs = _estadoBugs != null ? _estadoBugs.Clonar() : new EstadoDepuracionBugs(),
+                estadoBarras = _estadoBarras != null ? _estadoBarras.Clonar() : new EstadoBarrasDesarrollo()
             };
         }
 
@@ -917,6 +981,23 @@ namespace GameStudioDeals.UI.Gameplay
                 _estadoBugs = new EstadoDepuracionBugs();
                 _estadoBugs.Reiniciar(cargaRest.bugsTotalesEstimados);
                 _estadoBugs.bugsYaGenerados = Mathf.Min(_estadoBugs.bugsTotalesProgramados, Mathf.RoundToInt(_estadoBugs.bugsTotalesProgramados * Mathf.Clamp01(progresoPorcentaje / 100f)));
+            }
+
+            if (datos.estadoBarras != null && datos.estadoBarras.metaDiseno > 0 && datos.estadoBarras.metaTecnologia > 0)
+            {
+                _estadoBarras = datos.estadoBarras.Clonar();
+            }
+            else
+            {
+                EspecialidadCEO espRest = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+                var metasRest = SistemaBarrasDesarrollo.CalcularMetasProyecto(_proyectoActual, empleadosManager, espRest);
+                _estadoBarras = new EstadoBarrasDesarrollo();
+                _estadoBarras.Reiniciar(metasRest.metaDiseno, metasRest.metaTecnologia);
+                float r01 = Mathf.Clamp01(progresoPorcentaje / 100f);
+                _estadoBarras.progresoDisenoAcum = metasRest.metaDiseno * r01;
+                _estadoBarras.progresoTecnologiaAcum = metasRest.metaTecnologia * r01;
+                _estadoBarras.acumuladorCalidadDiseno = puntosDiseno;
+                _estadoBarras.acumuladorCalidadTecnologia = puntosTecnologia;
             }
 
             listoParaLanzar = datos.listoParaLanzar || progresoPorcentaje >= 100f;

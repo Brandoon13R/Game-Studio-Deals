@@ -44,6 +44,17 @@ namespace GameStudioDeals.UI.Gameplay
         private RectTransform _barraRellenoRect;
         private Image _barraRellenoImg;
 
+        // Barras duales en vivo: Diseño y Tecnología
+        private TextMeshProUGUI _lblBarraDiseno;
+        private Image _pistaDiseno;
+        private RectTransform _rellenoDisenoRect;
+        private Image _rellenoDisenoImg;
+
+        private TextMeshProUGUI _lblBarraTecnologia;
+        private Image _pistaTecnologia;
+        private RectTransform _rellenoTecnologiaRect;
+        private Image _rellenoTecnologiaImg;
+
         private CeldaContadorUI _celdaDiseno;
         private CeldaContadorUI _celdaTecnologia;
         private CeldaContadorUI _celdaBugs;
@@ -338,6 +349,12 @@ namespace GameStudioDeals.UI.Gameplay
             _barraRellenoRect.offsetMax = Vector2.zero;
             _barraRellenoImg = fillObj.GetComponent<Image>();
 
+            // 2B. Barras individuales de Diseño y Tecnología (el juego termina al llenarse ambas)
+            CrearMiniBarraProgreso(progBlock.transform, "MiniBarraDiseno", "DISEÑO: 0 / 0",
+                out _lblBarraDiseno, out _pistaDiseno, out _rellenoDisenoRect, out _rellenoDisenoImg);
+            CrearMiniBarraProgreso(progBlock.transform, "MiniBarraTecnologia", "TECNOLOGÍA: 0 / 0",
+                out _lblBarraTecnologia, out _pistaTecnologia, out _rellenoTecnologiaRect, out _rellenoTecnologiaImg);
+
             // 3. Cuatro Contadores en Vivo: Diseño | Tecnología | Bugs | Hype
             GameObject gridContadores = new GameObject("ContadoresEnVivo", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             gridContadores.transform.SetParent(cuerpo.transform, false);
@@ -422,6 +439,42 @@ namespace GameStudioDeals.UI.Gameplay
             };
         }
 
+        private void CrearMiniBarraProgreso(
+            Transform parent,
+            string nombre,
+            string textoInicial,
+            out TextMeshProUGUI lbl,
+            out Image pista,
+            out RectTransform rellenoRect,
+            out Image rellenoImg)
+        {
+            GameObject wrap = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup));
+            wrap.transform.SetParent(parent, false);
+            VerticalLayoutGroup v = wrap.GetComponent<VerticalLayoutGroup>();
+            v.spacing = 2f;
+            v.childControlWidth = true;
+            v.childControlHeight = true;
+            v.childForceExpandWidth = true;
+            v.childForceExpandHeight = false;
+
+            lbl = CrearTexto(wrap.transform, "Lbl", textoInicial, 9.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+
+            GameObject track = new GameObject("Pista", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            track.transform.SetParent(wrap.transform, false);
+            LayoutElement tLe = track.GetComponent<LayoutElement>();
+            tLe.minHeight = 6f; tLe.preferredHeight = 6f; tLe.flexibleHeight = 0f;
+            pista = track.GetComponent<Image>();
+
+            GameObject fill = new GameObject("Relleno", typeof(RectTransform), typeof(Image));
+            fill.transform.SetParent(track.transform, false);
+            rellenoRect = fill.GetComponent<RectTransform>();
+            rellenoRect.anchorMin = Vector2.zero;
+            rellenoRect.anchorMax = new Vector2(0f, 1f);
+            rellenoRect.offsetMin = Vector2.zero;
+            rellenoRect.offsetMax = Vector2.zero;
+            rellenoImg = fill.GetComponent<Image>();
+        }
+
         private TextMeshProUGUI CrearTexto(Transform parent, string nombre, string contenido, float size, FontStyles style, TextAlignmentOptions align)
         {
             GameObject obj = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -486,6 +539,19 @@ namespace GameStudioDeals.UI.Gameplay
             _celdaBugs.valor.text = desarrolloManager.BugsActuales.ToString("N0");
             _celdaHype.valor.text = $"{Mathf.RoundToInt(desarrolloManager.PorcentajeHypeProyecto)}%";
 
+            if (_lblBarraDiseno != null && _rellenoDisenoRect != null)
+            {
+                int pctDis = Mathf.RoundToInt(desarrolloManager.ProgresoDiseno01 * 100f);
+                _lblBarraDiseno.text = $"DISEÑO: {desarrolloManager.ProgresoDisenoEntero:N0} / {desarrolloManager.MetaDiseno:N0} ({pctDis}%)";
+                _rellenoDisenoRect.anchorMax = new Vector2(desarrolloManager.ProgresoDiseno01, 1f);
+            }
+            if (_lblBarraTecnologia != null && _rellenoTecnologiaRect != null)
+            {
+                int pctTech = Mathf.RoundToInt(desarrolloManager.ProgresoTecnologia01 * 100f);
+                _lblBarraTecnologia.text = $"TECNOLOGÍA: {desarrolloManager.ProgresoTecnologiaEntero:N0} / {desarrolloManager.MetaTecnologia:N0} ({pctTech}%)";
+                _rellenoTecnologiaRect.anchorMax = new Vector2(desarrolloManager.ProgresoTecnologia01, 1f);
+            }
+
             if (_celdaBugs.acentoSuperior != null)
             {
                 _celdaBugs.acentoSuperior.color = desarrolloManager.BugsActuales > 0
@@ -516,6 +582,14 @@ namespace GameStudioDeals.UI.Gameplay
 
             _barraPista.color = p.cardLockedBg;
             _barraRellenoImg.color = p.topAccentStripColor;
+
+            if (_lblBarraDiseno != null) _lblBarraDiseno.color = p.headerSubtitleColor;
+            if (_pistaDiseno != null) _pistaDiseno.color = p.cardLockedBg;
+            if (_rellenoDisenoImg != null) _rellenoDisenoImg.color = ColorAcentoDiseno;
+
+            if (_lblBarraTecnologia != null) _lblBarraTecnologia.color = p.headerSubtitleColor;
+            if (_pistaTecnologia != null) _pistaTecnologia.color = p.cardLockedBg;
+            if (_rellenoTecnologiaImg != null) _rellenoTecnologiaImg.color = ColorAcentoTecnologia;
 
             AplicarTemaCelda(_celdaDiseno, p, ColorAcentoDiseno);
             AplicarTemaCelda(_celdaTecnologia, p, ColorAcentoTecnologia);

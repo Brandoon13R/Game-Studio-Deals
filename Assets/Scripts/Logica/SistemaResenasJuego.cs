@@ -140,16 +140,16 @@ namespace GameStudioDeals.UI.Gameplay
         {
             float baseEscala = escala switch
             {
-                EscalaProduccion.TripleA => 190f,
-                EscalaProduccion.DobleA  => 110f,
-                _                        => 55f
+                EscalaProduccion.TripleA => 1950f,
+                EscalaProduccion.DobleA  => 640f,
+                _                        => 210f
             };
 
             int anosTranscurridos = Mathf.Max(0, anoActual - 2000);
             double factorInflacion = Math.Pow(1d + InflacionAnualEstandar, anosTranscurridos);
-            float factorEquipo = 1f + (Mathf.Max(0, cantidadEmpleados - 1) * 0.18f);
+            float factorEquipo = 1f + (Mathf.Max(0, cantidadEmpleados - 1) * 0.045f);
 
-            return Mathf.Max(20, Mathf.RoundToInt((float)(baseEscala * factorInflacion * factorEquipo)));
+            return Mathf.Max(80, Mathf.RoundToInt((float)(baseEscala * factorInflacion * factorEquipo)));
         }
 
         // =====================================================================

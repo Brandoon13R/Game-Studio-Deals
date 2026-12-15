@@ -454,6 +454,15 @@ namespace GameStudioDeals.UI.Gameplay
                     : 0f;
 
             float costoMotor = proyectoActualEnConfiguracion != null ? Mathf.Max(0f, proyectoActualEnConfiguracion.costoLicenciaMotorUSD) : 0f;
+
+            // Especialidad CEO Magnate: -10% en costos de marketing y licencias (motor y plataformas)
+            if (SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual() == EspecialidadCEO.Magnate)
+            {
+                costoMotor = Mathf.Round(costoMotor * 0.90f);
+                costoLanzamiento = Mathf.Round(costoLanzamiento * 0.90f);
+                proyectoActualEnConfiguracion.costoLanzamientoUSD = costoLanzamiento;
+            }
+
             costoTotalProduccionUSD = Mathf.Round(costoMotor + costoGeneroYDimension + costoHistoria + costoGraficos + costoMusicaAudio + costoDoblaje + costoMecanicas + costoServicio + costoTecnica + costoMundo + costoLanzamiento);
 
             OnCostoTotalProduccionActualizado?.Invoke(costoTotalProduccionUSD);
@@ -541,24 +550,15 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // Ahorro de pre-producción narrativa en Remakes (-20% semanas totales)
-            if (proyectoActualEnConfiguracion != null && proyectoActualEnConfiguracion.EsRemake)
-            {
-                totalBruto = Mathf.Max(4, Mathf.RoundToInt(totalBruto * (1f - SistemaSagasYRemakes.DescuentoSemanasRemake)));
-            }
-
-            // Velocidad combinada del equipo contratado (Programadores + Diseñadores + Testers)
+            // Calcular duración estimada real según las barras de Diseño + Tecnología y el equipo contratado actual
             Empleados gestorEmpleados = FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
-            if (gestorEmpleados != null && gestorEmpleados.TotalContratados > 0)
-            {
-                float redEquipo = gestorEmpleados.ObtenerReduccionSemanasPorVelocidadPorcentaje() / 100f;
-                if (redEquipo > 0f)
-                {
-                    totalBruto = Mathf.Max(4, Mathf.RoundToInt(totalBruto * (1f - redEquipo)));
-                }
-            }
+            EspecialidadCEO espCEO = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+            MetasDesarrolloProyecto metas = SistemaBarrasDesarrollo.CalcularMetasProyecto(
+                proyectoActualEnConfiguracion,
+                gestorEmpleados,
+                espCEO);
 
-            return totalBruto;
+            return Mathf.Max(2, metas.semanasEstimadasConEquipoActual);
         }
 
         public DatosProyectoVideojuego SincronizarDatosProyectoEnConfiguracion()
@@ -996,7 +996,9 @@ namespace GameStudioDeals.UI.Gameplay
                 contratoExclusividadActivo: contratoActivo);
 
             proyectoActualEnConfiguracion.fansEsperandoProyecto = desglose.usuariosInteresadosFinal;
-            proyectoActualEnConfiguracion.porcentajeHypeProyecto = desglose.porcentajeHype;
+            float bonoHypeDisenador = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual() == EspecialidadCEO.Disenador ? 5f : 0f;
+            proyectoActualEnConfiguracion.porcentajeHypeProyecto = Mathf.Clamp(desglose.porcentajeHype + bonoHypeDisenador, 0f, 100f);
+            desglose.porcentajeHype = proyectoActualEnConfiguracion.porcentajeHypeProyecto;
             proyectoActualEnConfiguracion.desgloseHype = desglose;
 
             OnHypeProyectoActualizado?.Invoke(desglose);

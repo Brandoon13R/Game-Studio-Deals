@@ -19,6 +19,14 @@ namespace GameStudioDeals.UI.Gameplay
     /// </summary>
     public class InterfazInvestigacion : MonoBehaviour
     {
+        private class CabeceraBloqueInvUI
+        {
+            public Image fondoBarra;
+            public Image franjaIzq;
+            public TextMeshProUGUI txtTitulo;
+            public TextMeshProUGUI txtContador;
+        }
+
         private class TarjetaProyectoInvUI
         {
             public Image fondo;
@@ -86,10 +94,11 @@ namespace GameStudioDeals.UI.Gameplay
         private readonly Image[] _bgsPestana = new Image[4];
         private readonly TextMeshProUGUI[] _txtsPestana = new TextMeshProUGUI[4];
 
-        // Scroll Grid 2 columnas
+        // Scroll por bloques temáticos (2 columnas por bloque, estilo Mecánicas)
         private Image _bgScroll;
-        private RectTransform _contenedorGrid;
-        private GridLayoutGroup _gridLayout;
+        private ScrollRect _scrollRect;
+        private RectTransform _contenedorBloques;
+        private readonly List<CabeceraBloqueInvUI> _cabecerasBloques = new List<CabeceraBloqueInvUI>();
         private readonly List<TarjetaProyectoInvUI> _tarjetas = new List<TarjetaProyectoInvUI>();
 
         private TextMeshProUGUI _txtFeedback;
@@ -348,7 +357,7 @@ namespace GameStudioDeals.UI.Gameplay
             _canvasGroup.interactable = true;
             _canvasGroup.blocksRaycasts = true;
 
-            RefrescarTodo();
+            RefrescarTodo(resetScroll: true);
         }
 
         public void CerrarInterfazInvestigacion()
@@ -539,26 +548,26 @@ namespace GameStudioDeals.UI.Gameplay
                 out _btnCancelarActiva, out _bgBtnCancelarActiva, out _txtBtnCancelarActiva);
 
             // 3. 4 PESTAÑAS DE CATEGORÍA
-            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra4Tabs", 40f, 8f);
+            GameObject barraTabs = CrearFilaHorizontal(contenido.transform, "Barra4Tabs", 36f, 8f);
             string[] nombresTabs =
             {
                 "1. CAPACIDADES DEL ESTUDIO",
                 "2. DOBLAJE E IDIOMAS",
                 "3. GÉNEROS Y TEMÁTICAS",
-                "4. GRÁFICOS Y AUDIO"
+                "4. TECNOLOGÍA Y PRODUCCIÓN"
             };
             for (int i = 0; i < 4; i++)
             {
                 CategoriaInvestigacion cap = (CategoriaInvestigacion)i;
-                CrearBotonFlexible(barraTabs.transform, $"Tab_{cap}", nombresTabs[i], 40f, () =>
+                CrearBotonFlexible(barraTabs.transform, $"Tab_{cap}", nombresTabs[i], 36f, () =>
                 {
                     _categoriaActual = cap;
                     _mensajeFeedback = "";
-                    RefrescarTodo();
+                    RefrescarTodo(resetScroll: true);
                 }, out _btnsPestana[i], out _bgsPestana[i], out _txtsPestana[i]);
             }
 
-            // 4. SCROLL CON CUADRÍCULA DE 2 COLUMNAS (FLEXIBLE)
+            // 4. SCROLL CON BLOQUES TEMÁTICOS Y FILAS DE 2 COLUMNAS (ESTILO MECÁNICAS)
             GameObject scroll = new GameObject("ScrollProyectos", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
             scroll.transform.SetParent(contenido.transform, false);
             LayoutElement scLe = scroll.GetComponent<LayoutElement>();
@@ -569,33 +578,33 @@ namespace GameStudioDeals.UI.Gameplay
 
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
             viewport.transform.SetParent(scroll.transform, false);
-            EstirarRect(viewport.GetComponent<RectTransform>(), 12f, 12f, 12f, 12f);
+            EstirarRect(viewport.GetComponent<RectTransform>(), 12f, 10f, 12f, 10f);
 
-            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             content.transform.SetParent(viewport.transform, false);
-            _contenedorGrid = content.GetComponent<RectTransform>();
-            _contenedorGrid.anchorMin = new Vector2(0f, 1f);
-            _contenedorGrid.anchorMax = new Vector2(1f, 1f);
-            _contenedorGrid.pivot = new Vector2(0.5f, 1f);
-            _contenedorGrid.anchoredPosition = Vector2.zero;
-            _contenedorGrid.sizeDelta = Vector2.zero;
+            _contenedorBloques = content.GetComponent<RectTransform>();
+            _contenedorBloques.anchorMin = new Vector2(0f, 1f);
+            _contenedorBloques.anchorMax = new Vector2(1f, 1f);
+            _contenedorBloques.pivot = new Vector2(0.5f, 1f);
+            _contenedorBloques.anchoredPosition = Vector2.zero;
+            _contenedorBloques.sizeDelta = Vector2.zero;
 
-            _gridLayout = content.GetComponent<GridLayoutGroup>();
-            _gridLayout.cellSize = new Vector2(540f, 122f);
-            _gridLayout.spacing = new Vector2(12f, 10f);
-            _gridLayout.padding = new RectOffset(4, 4, 4, 4);
-            _gridLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
-            _gridLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
-            _gridLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            _gridLayout.constraintCount = 2;
+            VerticalLayoutGroup contentVlg = content.GetComponent<VerticalLayoutGroup>();
+            contentVlg.spacing = 8f;
+            contentVlg.padding = new RectOffset(2, 2, 2, 10);
+            contentVlg.childAlignment = TextAnchor.UpperCenter;
+            contentVlg.childControlWidth = true;
+            contentVlg.childControlHeight = true;
+            contentVlg.childForceExpandWidth = true;
+            contentVlg.childForceExpandHeight = false;
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            ScrollRect sr = scroll.GetComponent<ScrollRect>();
-            sr.viewport = viewport.GetComponent<RectTransform>();
-            sr.content = _contenedorGrid;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.scrollSensitivity = 32f;
+            _scrollRect = scroll.GetComponent<ScrollRect>();
+            _scrollRect.viewport = viewport.GetComponent<RectTransform>();
+            _scrollRect.content = _contenedorBloques;
+            _scrollRect.horizontal = false;
+            _scrollRect.vertical = true;
+            _scrollRect.scrollSensitivity = 36f;
 
             // 5. FEEDBACK FOOTER
             _txtFeedback = CrearTexto(contenido.transform, "Feedback", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.Left);
@@ -611,21 +620,28 @@ namespace GameStudioDeals.UI.Gameplay
                 enCurso = p.enCursoActual
             };
 
-            GameObject card = new GameObject($"Card_{p.idProyecto}", typeof(RectTransform), typeof(Image));
+            GameObject card = new GameObject($"Card_{p.idProyecto}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             card.transform.SetParent(parent, false);
+            LayoutElement cardLe = card.GetComponent<LayoutElement>();
+            cardLe.minWidth = 0f;
+            cardLe.preferredWidth = 0f;
+            cardLe.flexibleWidth = 1f;
+            cardLe.minHeight = 104f;
+            cardLe.preferredHeight = 104f;
+            cardLe.flexibleHeight = 0f;
             ui.fondo = card.GetComponent<Image>();
 
             GameObject franja = new GameObject("Franja", typeof(RectTransform), typeof(Image));
             franja.transform.SetParent(card.transform, false);
             RectTransform fr = franja.GetComponent<RectTransform>();
             fr.anchorMin = new Vector2(0f, 0f); fr.anchorMax = new Vector2(0f, 1f);
-            fr.pivot = new Vector2(0f, 0.5f); fr.sizeDelta = new Vector2(5f, 0f);
+            fr.pivot = new Vector2(0f, 0.5f); fr.sizeDelta = new Vector2(4f, 0f);
             ui.franja = franja.GetComponent<Image>();
             ui.franja.raycastTarget = false;
 
             GameObject inner = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
             inner.transform.SetParent(card.transform, false);
-            EstirarRect(inner.GetComponent<RectTransform>(), 16f, 10f, 14f, 10f);
+            EstirarRect(inner.GetComponent<RectTransform>(), 14f, 8f, 12f, 8f);
             VerticalLayoutGroup v = inner.GetComponent<VerticalLayoutGroup>();
             v.spacing = 4f;
             v.childControlWidth = true;
@@ -633,18 +649,26 @@ namespace GameStudioDeals.UI.Gameplay
             v.childForceExpandWidth = true;
             v.childForceExpandHeight = false;
 
-            GameObject top = CrearFilaHorizontal(inner.transform, "Top", 22f, 8f);
-            ui.txtTitulo = CrearTexto(top.transform, "Tit", p.titulo, 14.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            GameObject top = CrearFilaHorizontal(inner.transform, "Top", 20f, 8f);
+            ui.txtTitulo = CrearTexto(top.transform, "Tit", p.titulo, 13.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            ui.txtTitulo.enableAutoSizing = true;
+            ui.txtTitulo.fontSizeMin = 10.5f;
+            ui.txtTitulo.fontSizeMax = 13.5f;
             ui.txtTitulo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            ui.txtSubtitulo = CrearTexto(top.transform, "Sub", p.subtitulo, 11f, FontStyles.Bold, TextAlignmentOptions.Right);
-            ui.txtSubtitulo.gameObject.AddComponent<LayoutElement>().preferredWidth = 175f;
+            ui.txtSubtitulo = CrearTexto(top.transform, "Sub", p.subtitulo, 10f, FontStyles.Bold, TextAlignmentOptions.Right);
+            ui.txtSubtitulo.enableAutoSizing = true;
+            ui.txtSubtitulo.fontSizeMin = 8.5f;
+            ui.txtSubtitulo.fontSizeMax = 10.5f;
+            LayoutElement subLe = ui.txtSubtitulo.gameObject.AddComponent<LayoutElement>();
+            subLe.preferredWidth = 190f;
+            subLe.minWidth = 120f;
 
-            ui.txtDesc = CrearTexto(inner.transform, "Desc", p.descripcion, 11.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            ui.txtDesc = CrearTexto(inner.transform, "Desc", p.descripcion, 10.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
             ui.txtDesc.textWrappingMode = TextWrappingModes.Normal;
             LayoutElement dLe = ui.txtDesc.gameObject.AddComponent<LayoutElement>();
-            dLe.minHeight = 32f; dLe.preferredHeight = 36f; dLe.flexibleHeight = 1f;
+            dLe.minHeight = 28f; dLe.preferredHeight = 30f; dLe.flexibleHeight = 0f;
 
-            GameObject bot = CrearFilaHorizontal(inner.transform, "Bot", 32f, 10f);
+            GameObject bot = CrearFilaHorizontal(inner.transform, "Bot", 28f, 10f);
             long costoEf = sistemaInvestigacion.CalcularCostoEfectivoUSD(p.costoBaseUSD);
             int semEst = sistemaInvestigacion.CalcularSemanasEstimadas(p.semanasBase);
 
@@ -681,7 +705,7 @@ namespace GameStudioDeals.UI.Gameplay
                 interactable = !sistemaInvestigacion.HayInvestigacionActiva;
             }
 
-            CrearBoton(bot.transform, "BtnAcc", etiquetaBtn, 145f, 30f, () => OnClickIniciarProyecto(capP),
+            CrearBoton(bot.transform, "BtnAcc", etiquetaBtn, 140f, 26f, () => OnClickIniciarProyecto(capP),
                 out ui.btnAccion, out ui.bgBtnAccion, out ui.txtBtnAccion);
             ui.btnAccion.interactable = interactable;
 
@@ -689,10 +713,217 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         // =====================================================================
+        // AGRUPACIÓN Y ORDENAMIENTO POR BLOQUES TEMÁTICOS (ESTILO MECÁNICAS)
+        // =====================================================================
+
+        private struct DefinicionBloqueInv
+        {
+            public string titulo;
+            public Func<ProyectoInvestigacionCatalogo, bool> predicado;
+        }
+
+        private static DefinicionBloqueInv[] ObtenerBloquesParaCategoria(CategoriaInvestigacion categoria)
+        {
+            switch (categoria)
+            {
+                case CategoriaInvestigacion.CapacidadesEstudio:
+                    return new[]
+                    {
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "EXPANSIÓN DE CATÁLOGO Y FRANQUICIAS",
+                            predicado = p =>
+                                string.Equals(p.claveObjetivo, SistemaInvestigacion.CapPorts, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(p.claveObjetivo, SistemaInvestigacion.CapSecuelas, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(p.claveObjetivo, SistemaInvestigacion.CapRemakes, StringComparison.OrdinalIgnoreCase)
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "INGENIERÍA Y OPERACIONES EN VIVO",
+                            predicado = p =>
+                                string.Equals(p.claveObjetivo, SistemaInvestigacion.CapMotorPropio, StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(p.claveObjetivo, SistemaInvestigacion.CapGaaS, StringComparison.OrdinalIgnoreCase)
+                        }
+                    };
+
+                case CategoriaInvestigacion.DoblajeYLocalizacion:
+                    return new[]
+                    {
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "IDIOMAS DE DOBLAJE Y LOCALIZACIÓN",
+                            predicado = p => p.tipoObjetivo == TipoObjetivoInvestigacion.IdiomaDoblaje
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "ESTUDIOS DE DOBLAJE PROFESIONAL",
+                            predicado = p => p.tipoObjetivo == TipoObjetivoInvestigacion.EstudioDoblaje
+                        }
+                    };
+
+                case CategoriaInvestigacion.GenerosYTematicas:
+                    return new[]
+                    {
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "GÉNEROS DE VIDEOJUEGOS",
+                            predicado = p => p.tipoObjetivo == TipoObjetivoInvestigacion.Genero
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "TEMÁTICAS Y AMBIENTACIONES",
+                            predicado = p => p.tipoObjetivo == TipoObjetivoInvestigacion.Tematica
+                        }
+                    };
+
+                case CategoriaInvestigacion.TecnologiasProduccion:
+                default:
+                    return new[]
+                    {
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "TECNOLOGÍAS GRÁFICAS",
+                            predicado = p => p.tipoObjetivo == TipoObjetivoInvestigacion.TecnologiaGrafica
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "AUDIO Y EFECTOS SONOROS (SFX)",
+                            predicado = p =>
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.TecnologiaAudio ||
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.SFXAudio
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "MÚSICA Y BANDA SONORA (OST)",
+                            predicado = p =>
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.ComposicionMusical ||
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.TramoPistasOST
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "CALIDAD TÉCNICA, QA Y RENDIMIENTO",
+                            predicado = p =>
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.ResolucionQA ||
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.FPSQA ||
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.SwitchTecnicoQA
+                        },
+                        new DefinicionBloqueInv
+                        {
+                            titulo = "MUNDO, MAPAS Y REJUGABILIDAD",
+                            predicado = p =>
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.EstructuraMapaMundo ||
+                                p.tipoObjetivo == TipoObjetivoInvestigacion.SwitchMundo
+                        }
+                    };
+            }
+        }
+
+        private static void OrdenarItemsDentroDeBloque(List<ProyectoInvestigacionCatalogo> items)
+        {
+            items.Sort((a, b) =>
+            {
+                // 1. En curso -> 2. Disponibles ahora -> 3. Próximos por año -> 4. Ya investigados
+                int prioA = a.enCursoActual ? 0 : (!a.yaDesbloqueado && !a.bloqueadoPorAno ? 1 : (a.bloqueadoPorAno ? 2 : 3));
+                int prioB = b.enCursoActual ? 0 : (!b.yaDesbloqueado && !b.bloqueadoPorAno ? 1 : (b.bloqueadoPorAno ? 2 : 3));
+                int cmp = prioA.CompareTo(prioB);
+                if (cmp != 0) return cmp;
+                if (a.anoMinimo != b.anoMinimo) return a.anoMinimo.CompareTo(b.anoMinimo);
+                if (a.costoBaseUSD != b.costoBaseUSD) return a.costoBaseUSD.CompareTo(b.costoBaseUSD);
+                return string.Compare(a.titulo, b.titulo, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
+        private void ConstruirBloqueInvestigacion(string tituloBloque, List<ProyectoInvestigacionCatalogo> items)
+        {
+            if (items == null || items.Count == 0) return;
+
+            int investigados = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].yaDesbloqueado) investigados++;
+            }
+
+            // Cabecera del bloque (idéntica al estilo de Mecánicas)
+            GameObject headerObj = new GameObject($"Bloque_{tituloBloque}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerObj.transform.SetParent(_contenedorBloques, false);
+            LayoutElement hLe = headerObj.GetComponent<LayoutElement>();
+            hLe.minHeight = 30f;
+            hLe.preferredHeight = 30f;
+            hLe.flexibleHeight = 0f;
+            Image headerBg = headerObj.GetComponent<Image>();
+            headerBg.raycastTarget = false;
+
+            HorizontalLayoutGroup hHlg = headerObj.GetComponent<HorizontalLayoutGroup>();
+            hHlg.padding = new RectOffset(0, 12, 0, 0);
+            hHlg.spacing = 10f;
+            hHlg.childAlignment = TextAnchor.MiddleLeft;
+            hHlg.childControlWidth = true;
+            hHlg.childControlHeight = true;
+            hHlg.childForceExpandWidth = false;
+            hHlg.childForceExpandHeight = true;
+
+            GameObject stripObj = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            stripObj.transform.SetParent(headerObj.transform, false);
+            stripObj.GetComponent<LayoutElement>().preferredWidth = 4f;
+            Image franjaImg = stripObj.GetComponent<Image>();
+            franjaImg.raycastTarget = false;
+
+            TextMeshProUGUI lblTit = CrearTexto(headerObj.transform, "TituloBloque", tituloBloque, 11.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            lblTit.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            TextMeshProUGUI lblCnt = CrearTexto(headerObj.transform, "ContadorBloque",
+                $"{investigados} / {items.Count} investigadas", 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
+            LayoutElement cntLe = lblCnt.gameObject.AddComponent<LayoutElement>();
+            cntLe.preferredWidth = 148f;
+
+            _cabecerasBloques.Add(new CabeceraBloqueInvUI
+            {
+                fondoBarra = headerBg,
+                franjaIzq = franjaImg,
+                txtTitulo = lblTit,
+                txtContador = lblCnt
+            });
+
+            // Filas de 2 columnas fijas (50/50) con espaciador si el bloque es impar
+            for (int i = 0; i < items.Count; i += 2)
+            {
+                GameObject row = new GameObject($"Fila_{tituloBloque}_{i / 2}", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                row.transform.SetParent(_contenedorBloques, false);
+                row.GetComponent<LayoutElement>().flexibleHeight = 0f;
+                HorizontalLayoutGroup rowHlg = row.GetComponent<HorizontalLayoutGroup>();
+                rowHlg.spacing = 10f;
+                rowHlg.childAlignment = TextAnchor.UpperCenter;
+                rowHlg.childControlWidth = true;
+                rowHlg.childControlHeight = true;
+                rowHlg.childForceExpandWidth = true;
+                rowHlg.childForceExpandHeight = false;
+
+                _tarjetas.Add(CrearTarjetaProyecto(row.transform, items[i]));
+
+                if (i + 1 < items.Count)
+                {
+                    _tarjetas.Add(CrearTarjetaProyecto(row.transform, items[i + 1]));
+                }
+                else
+                {
+                    GameObject spacer = new GameObject("EspaciadorColDer", typeof(RectTransform), typeof(LayoutElement));
+                    spacer.transform.SetParent(row.transform, false);
+                    LayoutElement spLe = spacer.GetComponent<LayoutElement>();
+                    spLe.minWidth = 0f;
+                    spLe.preferredWidth = 0f;
+                    spLe.flexibleWidth = 1f;
+                    spLe.minHeight = 104f;
+                    spLe.preferredHeight = 104f;
+                    spLe.flexibleHeight = 0f;
+                }
+            }
+        }
+
+        // =====================================================================
         // REFRESCO DE DATOS Y TEMA VISUAL
         // =====================================================================
 
-        private void RefrescarTodo()
+        private void RefrescarTodo(bool resetScroll = false)
         {
             if (!_uiConstruida) return;
             ResolverReferencias();
@@ -723,35 +954,59 @@ namespace GameStudioDeals.UI.Gameplay
                 _btnCancelarActiva.gameObject.SetActive(false);
             }
 
-            // Reconstruir tarjetas de la categoría activa
-            for (int i = _contenedorGrid.childCount - 1; i >= 0; i--)
+            // Reconstruir bloques ordenados de la categoría activa
+            for (int i = _contenedorBloques.childCount - 1; i >= 0; i--)
             {
-                Destroy(_contenedorGrid.GetChild(i).gameObject);
+                Destroy(_contenedorBloques.GetChild(i).gameObject);
             }
+            _cabecerasBloques.Clear();
             _tarjetas.Clear();
 
             List<ProyectoInvestigacionCatalogo> items = sistemaInvestigacion.ObtenerCatalogoPorCategoria(_categoriaActual);
-            for (int i = 0; i < items.Count; i++)
+            DefinicionBloqueInv[] bloques = ObtenerBloquesParaCategoria(_categoriaActual);
+            var asignados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int b = 0; b < bloques.Length; b++)
             {
-                _tarjetas.Add(CrearTarjetaProyecto(_contenedorGrid, items[i]));
+                var grupo = new List<ProyectoInvestigacionCatalogo>();
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (asignados.Contains(items[i].idProyecto)) continue;
+                    if (bloques[b].predicado(items[i]))
+                    {
+                        grupo.Add(items[i]);
+                        asignados.Add(items[i].idProyecto);
+                    }
+                }
+
+                if (grupo.Count > 0)
+                {
+                    OrdenarItemsDentroDeBloque(grupo);
+                    ConstruirBloqueInvestigacion(bloques[b].titulo, grupo);
+                }
             }
 
-            AjustarAnchoCeldas2Columnas();
+            // Bloque de respaldo si existiera algún proyecto nuevo sin clasificar
+            var resto = new List<ProyectoInvestigacionCatalogo>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!asignados.Contains(items[i].idProyecto)) resto.Add(items[i]);
+            }
+            if (resto.Count > 0)
+            {
+                OrdenarItemsDentroDeBloque(resto);
+                ConstruirBloqueInvestigacion("OTRAS INVESTIGACIONES", resto);
+            }
+
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_contenedorBloques);
+            if (resetScroll && _scrollRect != null)
+            {
+                _scrollRect.verticalNormalizedPosition = 1f;
+            }
+
             _txtFeedback.text = _mensajeFeedback;
             AplicarTemaVisual();
-        }
-
-        private void AjustarAnchoCeldas2Columnas()
-        {
-            if (_gridLayout == null || _contenedorGrid == null) return;
-            RectTransform vp = _contenedorGrid.parent as RectTransform;
-            if (vp == null) return;
-            Canvas.ForceUpdateCanvases();
-            float ancho = vp.rect.width;
-            if (ancho < 400f) ancho = 1140f;
-            float esp = _gridLayout.padding.left + _gridLayout.padding.right + _gridLayout.spacing.x;
-            float celda = Mathf.Max(280f, Mathf.Floor((ancho - esp) * 0.5f));
-            _gridLayout.cellSize = new Vector2(celda, 122f);
         }
 
         private void AplicarTemaVisual()
@@ -801,6 +1056,17 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             _bgScroll.color = surfOpaca;
+
+            Color bgBarraBloque = Color.Lerp(fondoOpaco, cardOpaca, 0.55f);
+            Color txtBarraBloque = MenuThemeController.ObtenerTextoContrastado(bgBarraBloque);
+            for (int i = 0; i < _cabecerasBloques.Count; i++)
+            {
+                CabeceraBloqueInvUI cab = _cabecerasBloques[i];
+                if (cab.fondoBarra != null) cab.fondoBarra.color = bgBarraBloque;
+                if (cab.franjaIzq != null) cab.franjaIzq.color = acento;
+                if (cab.txtTitulo != null) cab.txtTitulo.color = txtBarraBloque;
+                if (cab.txtContador != null) cab.txtContador.color = acento;
+            }
 
             for (int i = 0; i < _tarjetas.Count; i++)
             {

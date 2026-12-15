@@ -234,8 +234,16 @@ namespace GameStudioDeals.UI.Gameplay
         private Image _bgBtnIniciar;
         private TextMeshProUGUI _txtBtnIniciar;
 
+        private class CabeceraSeccionProdUI
+        {
+            public Image fondo;
+            public Image franja;
+            public TextMeshProUGUI texto;
+        }
+
         private readonly List<FilaSelectorUI> _todasLasFilas = new List<FilaSelectorUI>();
         private readonly List<FilaSwitchUI> _todosLosSwitches = new List<FilaSwitchUI>();
+        private readonly List<CabeceraSeccionProdUI> _cabecerasSeccion = new List<CabeceraSeccionProdUI>();
 
         private PestanaPrincipal _pestanaActual = PestanaPrincipal.Historia;
         private int _subPestanaHistoria = 0;
@@ -391,13 +399,13 @@ namespace GameStudioDeals.UI.Gameplay
         private void SeleccionarSubPestana(int indice)
         {
             _mensajeFeedbackTemporal = "";
-            if (_pestanaActual == PestanaPrincipal.Historia) _subPestanaHistoria = Mathf.Clamp(indice, 0, 1);
-            else if (_pestanaActual == PestanaPrincipal.CalidadGrafica) _subPestanaGraficos = Mathf.Clamp(indice, 0, 1);
+            if (_pestanaActual == PestanaPrincipal.Historia) _subPestanaHistoria = 0;
+            else if (_pestanaActual == PestanaPrincipal.CalidadGrafica) _subPestanaGraficos = 0;
             else if (_pestanaActual == PestanaPrincipal.MusicaYAudio) _subPestanaAudio = 0;
             else if (_pestanaActual == PestanaPrincipal.IdiomasDoblaje) _subPestanaDoblaje = 0;
             else if (_pestanaActual == PestanaPrincipal.MecanicasYSistemas) _subPestanaMecanicas = Mathf.Clamp(indice, 0, 1);
-            else if (_pestanaActual == PestanaPrincipal.CalidadTecnica) _subPestanaTecnica = Mathf.Clamp(indice, 0, 1);
-            else _subPestanaMundo = Mathf.Clamp(indice, 0, 1);
+            else if (_pestanaActual == PestanaPrincipal.CalidadTecnica) _subPestanaTecnica = 0;
+            else _subPestanaMundo = 0;
 
             ActualizarVisibilidadSubPaneles();
             RefrescarAvisoReglas();
@@ -414,14 +422,9 @@ namespace GameStudioDeals.UI.Gameplay
             bool esTecnica = _pestanaActual == PestanaPrincipal.CalidadTecnica;
             bool esMundo = _pestanaActual == PestanaPrincipal.MundoProgresion;
 
-            // Audio y Doblaje ahora están agrupados en 1 sola vista unificada; Historia y Gráficos en 2 vistas compactas
-            int totalSubTabs = (esAudio || esDoblaje) ? 1 : 2;
-            int subActiva = esHistoria ? Mathf.Clamp(_subPestanaHistoria, 0, 1)
-                : (esGraficos ? Mathf.Clamp(_subPestanaGraficos, 0, 1)
-                : (esAudio ? 0
-                : (esDoblaje ? 0
-                : (esMecanicas ? _subPestanaMecanicas
-                : (esTecnica ? _subPestanaTecnica : _subPestanaMundo)))));
+            // Historia, Gráficos, Audio, Doblaje, QA y Mundo usan vista unificada a pantalla completa con secciones;
+            // solo Mecánicas conserva la barra lateral 1|2 (Mecánicas vs. Juego como Servicio).
+            int totalSubTabs = esMecanicas ? 2 : 1;
 
             if (_sidebarFondoImage != null)
             {
@@ -432,18 +435,18 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 if (_btnsSubTab[i] != null) _btnsSubTab[i].gameObject.SetActive(i < totalSubTabs);
                 if (_txtsSubTab[i] != null) _txtsSubTab[i].text = (i + 1).ToString();
-                if (_panelesHistoria[i] != null) _panelesHistoria[i].SetActive(esHistoria && i == subActiva);
-                if (_panelesGraficos[i] != null) _panelesGraficos[i].SetActive(esGraficos && i == subActiva);
+                if (_panelesHistoria[i] != null) _panelesHistoria[i].SetActive(esHistoria && i == 0);
+                if (_panelesGraficos[i] != null) _panelesGraficos[i].SetActive(esGraficos && i == 0);
                 if (i < _panelesAudio.Length && _panelesAudio[i] != null) _panelesAudio[i].SetActive(esAudio && i == 0);
                 if (i < _panelesDoblaje.Length && _panelesDoblaje[i] != null) _panelesDoblaje[i].SetActive(esDoblaje && i == 0);
             }
 
             if (_panelMecanicasSub1 != null) _panelMecanicasSub1.SetActive(esMecanicas && _subPestanaMecanicas == 0);
             if (_panelMecanicasSub2 != null) _panelMecanicasSub2.SetActive(esMecanicas && _subPestanaMecanicas == 1);
-            if (_panelTecnicaSub1 != null) _panelTecnicaSub1.SetActive(esTecnica && _subPestanaTecnica == 0);
-            if (_panelTecnicaSub2 != null) _panelTecnicaSub2.SetActive(esTecnica && _subPestanaTecnica == 1);
-            if (_panelMundoSub1 != null) _panelMundoSub1.SetActive(esMundo && _subPestanaMundo == 0);
-            if (_panelMundoSub2 != null) _panelMundoSub2.SetActive(esMundo && _subPestanaMundo == 1);
+            if (_panelTecnicaSub1 != null) _panelTecnicaSub1.SetActive(esTecnica);
+            if (_panelTecnicaSub2 != null) _panelTecnicaSub2.SetActive(false);
+            if (_panelMundoSub1 != null) _panelMundoSub1.SetActive(esMundo);
+            if (_panelMundoSub2 != null) _panelMundoSub2.SetActive(false);
         }
 
         private void HandleThemeApplied(MenuColorTheme theme, int index)
@@ -756,17 +759,18 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirSubPanelesHistoria(Transform parent)
         {
-            // Sub-pestaña 1 (Agrupada): Sinopsis + Época + Tono + Duración + Cinemáticas
-            _panelesHistoria[0] = CrearSubPanelVertical(parent, "Hist_Sub1_SinopsisYCampana");
-            _etiquetaSinopsis = CrearTexto(_panelesHistoria[0].transform, "LabelSinopsis", "SINOPSIS DEL VIDEOJUEGO (OPCIONAL)", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
+            // Vista Unificada de Historia: Sinopsis amplia arriba + 2 columnas con secciones claras debajo
+            _panelesHistoria[0] = CrearSubPanelConScroll(parent, "Hist_Unificado", out Transform histCont);
+
+            _etiquetaSinopsis = CrearTexto(histCont, "LabelSinopsis", "SINOPSIS DEL VIDEOJUEGO (OPCIONAL)", 11f, FontStyles.Bold, TextAlignmentOptions.Left);
             LayoutElement sinLblLe = _etiquetaSinopsis.gameObject.AddComponent<LayoutElement>();
             sinLblLe.minHeight = 15f; sinLblLe.preferredHeight = 15f; sinLblLe.flexibleHeight = 0f;
 
             GameObject inputObj = new GameObject("InputSinopsis", typeof(RectTransform), typeof(Image), typeof(TMP_InputField), typeof(LayoutElement));
-            inputObj.transform.SetParent(_panelesHistoria[0].transform, false);
+            inputObj.transform.SetParent(histCont, false);
             LayoutElement inputLe = inputObj.GetComponent<LayoutElement>();
-            inputLe.preferredHeight = 64f;
-            inputLe.minHeight = 64f;
+            inputLe.preferredHeight = 88f;
+            inputLe.minHeight = 88f;
             inputLe.flexibleHeight = 0f;
             _bgInputSinopsis = inputObj.GetComponent<Image>();
 
@@ -798,66 +802,75 @@ namespace GameStudioDeals.UI.Gameplay
                     logicaVideoJuegos.ProyectoActualEnConfiguracion.historia.sinopsis = texto;
             });
 
-            CrearFilaDosColumnas(_panelesHistoria[0].transform, "Fila_Hist1_EpocaYTono", out Transform h1Izq, out Transform h1Der);
-            _filaEpoca = CrearFilaSelector(h1Izq, "Época / Ambientación",
-                () => CambiarEpoca(-1), () => CambiarEpoca(1));
-            _filaTonoNarrativo = CrearFilaSelector(h1Der, "Tono Narrativo",
-                () => CambiarTonoNarrativo(-1), () => CambiarTonoNarrativo(1));
-
-            CrearFilaDosColumnas(_panelesHistoria[0].transform, "Fila_Hist1_DuracionCinematicas", out Transform h1B_Izq, out Transform h1B_Der);
-            _filaDuracion = CrearFilaSelector(h1B_Izq, "Duración de la Campaña",
-                () => CambiarDuracion(-1), () => CambiarDuracion(1));
-            _filaCinematicas = CrearFilaSelector(h1B_Der, "Nivel de Cinemáticas",
-                () => CambiarCinematicas(-1), () => CambiarCinematicas(1));
-
             // Franja informativa en vivo: Clasificación por Edad y Sinergia del Tono Narrativo
             GameObject infoTonoObj = new GameObject("InfoTonoYClasificacion", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            infoTonoObj.transform.SetParent(_panelesHistoria[0].transform, false);
+            infoTonoObj.transform.SetParent(histCont, false);
             LayoutElement infoTonoLe = infoTonoObj.GetComponent<LayoutElement>();
-            infoTonoLe.preferredHeight = 34f;
-            infoTonoLe.minHeight = 34f;
+            infoTonoLe.preferredHeight = 30f;
+            infoTonoLe.minHeight = 30f;
             infoTonoLe.flexibleHeight = 0f;
             _bgInfoTonoEdad = infoTonoObj.GetComponent<Image>();
             _bgInfoTonoEdad.raycastTarget = false;
 
-            _txtInfoTonoEdad = CrearTexto(infoTonoObj.transform, "TxtInfoTonoEdad", "", 11.5f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            _txtInfoTonoEdad = CrearTexto(infoTonoObj.transform, "TxtInfoTonoEdad", "", 11f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             _txtInfoTonoEdad.textWrappingMode = TextWrappingModes.Normal;
             RectTransform infoTxtRt = _txtInfoTonoEdad.rectTransform;
             infoTxtRt.anchorMin = Vector2.zero;
             infoTxtRt.anchorMax = Vector2.one;
-            infoTxtRt.offsetMin = new Vector2(12f, 3f);
-            infoTxtRt.offsetMax = new Vector2(-12f, -3f);
+            infoTxtRt.offsetMin = new Vector2(12f, 2f);
+            infoTxtRt.offsetMax = new Vector2(-12f, -2f);
 
-            // Sub-pestaña 2 (Agrupada): Personajes, Diálogos, Compañeros, Finales y Misiones Secundarias
-            _panelesHistoria[1] = CrearSubPanelVertical(parent, "Hist_Sub2_PersonajesYFinales");
-            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila1", out Transform h2R1Izq, out Transform h2R1Der);
-            _filaPersonajes = CrearFilaSelector(h2R1Izq, "Profundidad de Personajes",
-                () => CambiarPersonajes(-1), () => CambiarPersonajes(1));
-            _filaProtagonistas = CrearFilaSelector(h2R1Der, "Cantidad de Protagonistas (1 - 5)",
-                () => CambiarProtagonistas(-1), () => CambiarProtagonistas(1));
+            // 2 Columnas principales debajo de la sinopsis
+            CrearFilaDosColumnas(histCont, "Fila_Hist_DosCols", out Transform colIzq, out Transform colDer);
 
-            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila2", out Transform h2R2Izq, out Transform h2R2Der);
-            _filaVillanos = CrearFilaSelector(h2R2Izq, "Villanos Principales",
-                () => CambiarVillanos(-1), () => CambiarVillanos(1));
-            _filaSistemaDialogos = CrearFilaSelector(h2R2Der, "Sistema de Diálogos",
-                () => CambiarSistemaDialogos(-1), () => CambiarSistemaDialogos(1));
+            // Columna Izquierda: Ambientación y Campaña + Finales
+            CrearEncabezadoSeccion(colIzq, "AMBIENTACIÓN Y CAMPAÑA");
+            CrearFilaDosColumnas(colIzq, "Hist_EpocaTono", out Transform hEt1, out Transform hEt2);
+            _filaEpoca = CrearFilaSelector(hEt1, "Época / Ambientación",
+                () => CambiarEpoca(-1), () => CambiarEpoca(1));
+            _filaTonoNarrativo = CrearFilaSelector(hEt2, "Tono Narrativo",
+                () => CambiarTonoNarrativo(-1), () => CambiarTonoNarrativo(1));
 
-            CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_Fila3", out Transform h2R3Izq, out Transform h2R3Der);
-            _switchCompanerosNPC = CrearFilaSwitch(h2R3Izq, "Compañeros / NPCs", ToggleCompanerosNPC);
-            _filaMisionesSecundarias = CrearFilaSelector(h2R3Der, "Misiones Secundarias",
-                () => CambiarMisionesSecundarias(-1), () => CambiarMisionesSecundarias(1));
+            CrearFilaDosColumnas(colIzq, "Hist_DurCin", out Transform hDc1, out Transform hDc2);
+            _filaDuracion = CrearFilaSelector(hDc1, "Duración de Campaña",
+                () => CambiarDuracion(-1), () => CambiarDuracion(1));
+            _filaCinematicas = CrearFilaSelector(hDc2, "Nivel de Cinemáticas",
+                () => CambiarCinematicas(-1), () => CambiarCinematicas(1));
 
-            _filaOpcionesCompanerosObj = CrearFilaDosColumnas(_panelesHistoria[1].transform, "Fila_Hist2_CompanerosDetalles", out Transform h2R4Izq, out Transform h2R4Der);
-            _filaTipoCompaneros = CrearFilaSelector(h2R4Izq, "Tipo de Compañeros",
-                () => CambiarTipoCompaneros(-1), () => CambiarTipoCompaneros(1));
-            _filaCantidadAliados = CrearFilaSelector(h2R4Der, "Cantidad de Aliados (1 - 4)",
-                () => CambiarCantidadAliados(-1), () => CambiarCantidadAliados(1));
-
-            CrearFilaDosColumnas(_panelesHistoria[1].transform, "ContenedorFinales", out Transform h2R5Izq, out Transform h2R5Der);
-            _switchMultiplesFinales = CrearFilaSwitch(h2R5Izq, "Múltiples Finales", ToggleMultiplesFinales);
-            _filaFinalesAlternos = CrearFilaSelector(h2R5Der, "Finales Alternos",
+            CrearEncabezadoSeccion(colIzq, "FINALES Y DESENLACE");
+            CrearFilaDosColumnas(colIzq, "ContenedorFinales", out Transform hFin1, out Transform hFin2);
+            _switchMultiplesFinales = CrearFilaSwitch(hFin1, "Múltiples Finales", ToggleMultiplesFinales);
+            _filaFinalesAlternos = CrearFilaSelector(hFin2, "Finales Alternos",
                 () => CambiarFinalesAlternos(-1), () => CambiarFinalesAlternos(1));
 
+            // Columna Derecha: Personajes y Diálogos + Compañeros y Misiones
+            CrearEncabezadoSeccion(colDer, "PERSONAJES Y DIÁLOGOS");
+            CrearFilaDosColumnas(colDer, "Hist_PersProt", out Transform hPp1, out Transform hPp2);
+            _filaPersonajes = CrearFilaSelector(hPp1, "Profundidad Personajes",
+                () => CambiarPersonajes(-1), () => CambiarPersonajes(1));
+            _filaProtagonistas = CrearFilaSelector(hPp2, "Protagonistas (1 - 5)",
+                () => CambiarProtagonistas(-1), () => CambiarProtagonistas(1));
+
+            CrearFilaDosColumnas(colDer, "Hist_VillDial", out Transform hVd1, out Transform hVd2);
+            _filaVillanos = CrearFilaSelector(hVd1, "Villanos Principales",
+                () => CambiarVillanos(-1), () => CambiarVillanos(1));
+            _filaSistemaDialogos = CrearFilaSelector(hVd2, "Sistema de Diálogos",
+                () => CambiarSistemaDialogos(-1), () => CambiarSistemaDialogos(1));
+
+            CrearEncabezadoSeccion(colDer, "COMPAÑEROS Y MISIONES SECUNDARIAS");
+            CrearFilaDosColumnas(colDer, "Hist_CompMis", out Transform hCm1, out Transform hCm2);
+            _switchCompanerosNPC = CrearFilaSwitch(hCm1, "Compañeros / NPCs", ToggleCompanerosNPC);
+            _filaMisionesSecundarias = CrearFilaSelector(hCm2, "Misiones Secundarias",
+                () => CambiarMisionesSecundarias(-1), () => CambiarMisionesSecundarias(1));
+
+            _filaOpcionesCompanerosObj = CrearFilaDosColumnas(colDer, "Fila_Hist_CompanerosDetalles", out Transform hCd1, out Transform hCd2);
+            _filaTipoCompaneros = CrearFilaSelector(hCd1, "Tipo de Compañeros",
+                () => CambiarTipoCompaneros(-1), () => CambiarTipoCompaneros(1));
+            _filaCantidadAliados = CrearFilaSelector(hCd2, "Cantidad de Aliados (1-4)",
+                () => CambiarCantidadAliados(-1), () => CambiarCantidadAliados(1));
+
+            _panelesHistoria[1] = CrearSubPanelVertical(parent, "Hist_Sub2_Oculto");
+            _panelesHistoria[1].SetActive(false);
             _panelesHistoria[2] = CrearSubPanelVertical(parent, "Hist_Sub3_Oculto");
             _panelesHistoria[2].SetActive(false);
         }
@@ -929,98 +942,95 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirSubPanelesGraficos(Transform parent)
         {
-            // Sub-pestaña 1 (Agrupada): Texturas, Iluminación, Sombras, Efectos, Física y Destrucción
-            _panelesGraficos[0] = CrearSubPanelVertical(parent, "Graf_Sub1_RenderYFisica");
-            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila1", out Transform g1R1Izq, out Transform g1R1Der);
-            _filaTexturas = CrearFilaBarraGrafica(g1R1Izq, "Calidad de Texturas", 4,
+            // Vista Unificada de Gráficos: aprovecha todo el espacio con bloques temáticos etiquetados en 2 columnas
+            _panelesGraficos[0] = CrearSubPanelConScroll(parent, "Graf_Unificado", out Transform grafCont);
+
+            CrearFilaDosColumnas(grafCont, "Graf_DosColumnasBloques", out Transform colIzq, out Transform colDer);
+
+            // COLUMNA IZQUIERDA: Renderizado/Texturas + Opciones de Sombras + Animaciones/Expresiones
+            CrearEncabezadoSeccion(colIzq, "TEXTURAS E ILUMINACIÓN");
+            _filaTexturas = CrearFilaBarraGrafica(colIzq, "Calidad de Texturas", 4,
                 () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, -1),
                 () => CambiarGrafico(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.texturas, (g, v) => g.texturas = v, p => p.maxTexturas, lvl, 0));
-            _filaIluminacion = CrearFilaBarraGrafica(g1R1Der, "Sistema de Iluminación", 4,
+            _filaIluminacion = CrearFilaBarraGrafica(colIzq, "Sistema de Iluminación", 4,
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, -1),
                 () => CambiarGrafico(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.iluminacion, (g, v) => g.iluminacion = v, p => p.maxIluminacion, lvl, 0));
 
-            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila2", out Transform g1R2Izq, out Transform g1R2Der);
-            _switchSombras = CrearFilaSwitch(g1R2Izq, "Activar Sombras en el Juego", ToggleSombras);
-            _filaSombras = CrearFilaBarraGrafica(g1R2Der, "Nivel de Sombras", 4,
+            CrearEncabezadoSeccion(colIzq, "OPCIONES DE SOMBRAS");
+            _switchSombras = CrearFilaSwitch(colIzq, "Activar Sombras en el Juego", ToggleSombras);
+            _filaSombras = CrearFilaBarraGrafica(colIzq, "Calidad de Sombras", 4,
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, -1, 1),
                 () => CambiarGrafico(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, 1, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.sombras, (g, v) => g.sombras = v, p => p.maxSombras, lvl, 1));
 
-            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila3", out Transform g1R3Izq, out Transform g1R3Der);
-            _filaEfectosVisuales = CrearFilaBarraGrafica(g1R3Izq, "Efectos Visuales (Partículas)", 4,
+            CrearEncabezadoSeccion(colIzq, "ANIMACIONES Y EXPRESIONES");
+            _filaAnimaciones = CrearFilaBarraGrafica(colIzq, "Animaciones de Personajes", 2,
+                () => CambiarAnimaciones(-1), () => CambiarAnimaciones(1),
+                lvl => EstablecerAnimacionesDirecto(lvl));
+            _switchExpresionesFaciales = CrearFilaSwitch(colIzq, "Activar Expresiones Faciales", ToggleExpresionesFaciales);
+            _filaExpresionesFaciales = CrearFilaBarraGrafica(colIzq, "Nivel de Expresiones Faciales", 2,
+                () => CambiarExpresionesFaciales(-1), () => CambiarExpresionesFaciales(1),
+                lvl => EstablecerExpresionesFacialesDirecto(lvl));
+
+            // COLUMNA DERECHA: Física/Efectos/Destrucción + Agua/Reflejos/Clima
+            CrearEncabezadoSeccion(colDer, "FÍSICA, DESTRUCCIÓN Y EFECTOS (VFX)");
+            _filaEfectosVisuales = CrearFilaBarraGrafica(colDer, "Efectos Visuales (Partículas)", 4,
                 () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, -1, 1),
                 () => CambiarGrafico(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, 1, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.efectosVisuales, (g, v) => g.efectosVisuales = v, p => p.maxEfectosVisuales, lvl, 1));
-            _filaFisica = CrearFilaBarraGrafica(g1R3Der, "Motor de Física", 4,
+            _filaFisica = CrearFilaBarraGrafica(colDer, "Motor de Física", 4,
                 () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, -1),
                 () => CambiarGrafico(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.fisica, (g, v) => g.fisica = v, p => p.maxFisica, lvl, 0));
-
-            CrearFilaDosColumnas(_panelesGraficos[0].transform, "Fila_Graf1_Fila4", out Transform g1R4Izq, out _);
-            _filaDestruccion = CrearFilaBarraGrafica(g1R4Izq, "Destrucción de Escenarios", 4,
+            _filaDestruccion = CrearFilaBarraGrafica(colDer, "Destrucción de Escenarios", 4,
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, -1),
                 () => CambiarGrafico(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.destruccion, (g, v) => g.destruccion = v, p => p.maxDestruccion, lvl, 0));
 
-            // Sub-pestaña 2 (Agrupada): Animaciones, Faciales, Agua, Reflejos y Clima
-            _panelesGraficos[1] = CrearSubPanelVertical(parent, "Graf_Sub2_AnimacionYEntorno");
-            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila1", out Transform g2R1Izq, out Transform g2R1Der);
-            _filaAnimaciones = CrearFilaBarraGrafica(g2R1Izq, "Animaciones", 2,
-                () => CambiarAnimaciones(-1), () => CambiarAnimaciones(1),
-                lvl => EstablecerAnimacionesDirecto(lvl));
-            _switchExpresionesFaciales = CrearFilaSwitch(g2R1Der, "Expresiones Faciales", ToggleExpresionesFaciales);
-
-            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila2", out Transform g2R2Izq, out Transform g2R2Der);
-            _filaExpresionesFaciales = CrearFilaBarraGrafica(g2R2Izq, "Nivel de Expresiones Faciales", 2,
-                () => CambiarExpresionesFaciales(-1), () => CambiarExpresionesFaciales(1),
-                lvl => EstablecerExpresionesFacialesDirecto(lvl));
-            _switchAgua = CrearFilaSwitch(g2R2Der, "Activar Simulación de Agua", ToggleAgua);
-
-            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila3", out Transform g2R3Izq, out Transform g2R3Der);
-            _filaAgua = CrearFilaBarraGrafica(g2R3Izq, "Comportamiento del Agua", 4,
+            CrearEncabezadoSeccion(colDer, "AGUA, REFLEJOS Y CLIMA");
+            _switchAgua = CrearFilaSwitch(colDer, "Activar Simulación de Agua", ToggleAgua);
+            _filaAgua = CrearFilaBarraGrafica(colDer, "Comportamiento del Agua", 4,
                 () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, -1, 1),
                 () => CambiarGrafico(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, 1, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.agua, (g, v) => g.agua = v, p => p.maxAgua, lvl, 1));
-            _filaReflejos = CrearFilaBarraGrafica(g2R3Der, "Reflejos / Ray Tracing", 4,
+            _filaReflejos = CrearFilaBarraGrafica(colDer, "Reflejos / Ray Tracing", 4,
                 () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, -1),
                 () => CambiarGrafico(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.reflejos, (g, v) => g.reflejos = v, p => p.maxReflejos, lvl, 0));
-
-            CrearFilaDosColumnas(_panelesGraficos[1].transform, "Fila_Graf2_Fila4", out Transform g2R4Izq, out _);
-            _filaClima = CrearFilaBarraGrafica(g2R4Izq, "Clima Dinámico", 4,
+            _filaClima = CrearFilaBarraGrafica(colDer, "Clima Dinámico", 4,
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, -1),
                 () => CambiarGrafico(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, 1),
                 lvl => EstablecerNivelGraficoDirecto(g => g.clima, (g, v) => g.clima = v, p => p.maxClima, lvl, 0));
 
+            _panelesGraficos[1] = CrearSubPanelVertical(parent, "Graf_Sub2_Oculto");
+            _panelesGraficos[1].SetActive(false);
             _panelesGraficos[2] = CrearSubPanelVertical(parent, "Graf_Sub3_Oculto");
             _panelesGraficos[2].SetActive(false);
         }
 
         private void ConstruirSubPanelesAudio(Transform parent)
         {
-            // Vista Unificada de Audio (Música + Tecnología de Audio + SFX sin cambiar de sub-pestaña)
-            _panelesAudio[0] = CrearSubPanelVertical(parent, "Audio_Unificado");
-            CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio_R1", out Transform a1Izq, out Transform a1Der);
-            _filaComposicionMusical = CrearFilaSelector(a1Izq, "Composición Musical",
+            // Vista Unificada de Audio con bloques etiquetados (Música/OST a la izquierda, Tecnología/SFX a la derecha)
+            _panelesAudio[0] = CrearSubPanelConScroll(parent, "Audio_Unificado", out Transform audCont);
+            CrearFilaDosColumnas(audCont, "Audio_DosColumnasBloques", out Transform colIzq, out Transform colDer);
+
+            CrearEncabezadoSeccion(colIzq, "MÚSICA Y BANDA SONORA (OST)");
+            _filaComposicionMusical = CrearFilaSelector(colIzq, "Composición Musical",
                 () => CambiarComposicionMusical(-1), () => CambiarComposicionMusical(1));
-            _filaCantidadPistasOST = CrearFilaSelector(a1Der, "Cantidad de Pistas (OST)",
+            _filaCantidadPistasOST = CrearFilaSelector(colIzq, "Cantidad de Pistas (OST)",
                 () => CambiarCantidadPistasOST(-1), () => CambiarCantidadPistasOST(1));
+            _switchMusicaDinamica = CrearFilaSwitch(colIzq, "Música Dinámica", ToggleMusicaDinamica);
+            CrearTarjetaInformativa(colIzq, "InfoComposicionMusical", 60f, out _bgInfoComposicion, out _txtInfoComposicion);
 
-            CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio_R2", out Transform a2Izq, out Transform a2Der);
-            _filaTecnologiaAudio = CrearFilaSelector(a2Izq, "Tecnología de Audio",
+            CrearEncabezadoSeccion(colDer, "TECNOLOGÍA DE AUDIO Y EFECTOS (SFX)");
+            _filaTecnologiaAudio = CrearFilaSelector(colDer, "Tecnología de Audio",
                 () => CambiarTecnologiaAudio(-1), () => CambiarTecnologiaAudio(1));
-            _filaEfectosSFX = CrearFilaSelector(a2Der, "Efectos de Sonido (SFX)",
+            _filaEfectosSFX = CrearFilaSelector(colDer, "Efectos de Sonido (SFX)",
                 () => CambiarEfectosSFX(-1), () => CambiarEfectosSFX(1));
-
-            CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio_R3", out Transform a3Izq, out Transform a3Der);
-            _switchMusicaDinamica = CrearFilaSwitch(a3Izq, "Música Dinámica", ToggleMusicaDinamica);
-            _switchAcusticaDinamica = CrearFilaSwitch(a3Der, "Acústica Dinámica", ToggleAcusticaDinamica);
-
-            CrearFilaDosColumnas(_panelesAudio[0].transform, "Fila_Audio_R4", out Transform a4Izq, out Transform a4Der);
-            CrearTarjetaInformativa(a4Izq, "InfoComposicionMusical", 56f, out _bgInfoComposicion, out _txtInfoComposicion);
-            CrearTarjetaInformativa(a4Der, "InfoAudioSFX", 56f, out _bgInfoAudioSFX, out _txtInfoAudioSFX);
+            _switchAcusticaDinamica = CrearFilaSwitch(colDer, "Acústica Dinámica", ToggleAcusticaDinamica);
+            CrearTarjetaInformativa(colDer, "InfoAudioSFX", 60f, out _bgInfoAudioSFX, out _txtInfoAudioSFX);
 
             _panelesAudio[1] = CrearSubPanelVertical(parent, "Audio_Sub2_Oculto");
             _panelesAudio[1].SetActive(false);
@@ -1028,9 +1038,11 @@ namespace GameStudioDeals.UI.Gameplay
 
         private void ConstruirSubPanelesDoblaje(Transform parent)
         {
-            // Vista Unificada de Doblaje (Estudio + Estadísticas + Idiomas en una sola pantalla compacta)
-            _panelesDoblaje[0] = CrearSubPanelVertical(parent, "Doblaje_Unificado");
-            CrearFilaDosColumnas(_panelesDoblaje[0].transform, "Fila_Doblaje_Estudio", out Transform d1Izq, out Transform d1Der);
+            // Vista Unificada de Doblaje con encabezados de sección (Estudio + Estadísticas + Idiomas)
+            _panelesDoblaje[0] = CrearSubPanelConScroll(parent, "Doblaje_Unificado", out Transform dobCont);
+
+            CrearEncabezadoSeccion(dobCont, "ACTIVACIÓN Y ESTUDIO DE DOBLAJE");
+            CrearFilaDosColumnas(dobCont, "Fila_Doblaje_Estudio", out Transform d1Izq, out Transform d1Der);
 
             _switchActivarDoblaje = CrearFilaSwitch(d1Izq, "Activar Doblaje", ToggleActivarDoblaje);
             _filaEmpresaDoblaje = CrearFilaSelector(d1Izq, "Empresa de Doblaje",
@@ -1039,17 +1051,17 @@ namespace GameStudioDeals.UI.Gameplay
             ConstruirTarjetaEstadisticasDoblaje(d1Der);
 
             _mensajeDoblajeDesactivadoObj = new GameObject("MensajeDoblajeDesactivado", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            _mensajeDoblajeDesactivadoObj.transform.SetParent(_panelesDoblaje[0].transform, false);
+            _mensajeDoblajeDesactivadoObj.transform.SetParent(dobCont, false);
             LayoutElement msgLe = _mensajeDoblajeDesactivadoObj.GetComponent<LayoutElement>();
-            msgLe.preferredHeight = 56f;
-            msgLe.minHeight = 56f;
+            msgLe.preferredHeight = 52f;
+            msgLe.minHeight = 52f;
             msgLe.flexibleHeight = 0f;
             _bgMensajeDoblajeDesactivado = _mensajeDoblajeDesactivadoObj.GetComponent<Image>();
             _bgMensajeDoblajeDesactivado.raycastTarget = false;
 
             _txtMensajeDoblajeDesactivado = CrearTexto(_mensajeDoblajeDesactivadoObj.transform, "TextoAvisoDoblaje",
                 "Activa el doblaje arriba para elegir estudio y seleccionar idiomas.",
-                12.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+                12f, FontStyles.Bold, TextAlignmentOptions.Center);
             _txtMensajeDoblajeDesactivado.textWrappingMode = TextWrappingModes.Normal;
             RectTransform msgTxtRt = _txtMensajeDoblajeDesactivado.rectTransform;
             msgTxtRt.anchorMin = Vector2.zero;
@@ -1057,8 +1069,9 @@ namespace GameStudioDeals.UI.Gameplay
             msgTxtRt.offsetMin = new Vector2(16f, 6f);
             msgTxtRt.offsetMax = new Vector2(-16f, -6f);
 
-            _contenedorIdiomasObj = new GameObject("ContenedorIdiomasDoblaje", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            _contenedorIdiomasObj.transform.SetParent(_panelesDoblaje[0].transform, false);
+            _contenedorIdiomasObj = new GameObject("ContenedorIdiomasDoblaje", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _contenedorIdiomasObj.transform.SetParent(dobCont, false);
+            _contenedorIdiomasObj.GetComponent<LayoutElement>().flexibleHeight = 0f;
             VerticalLayoutGroup idiVlg = _contenedorIdiomasObj.GetComponent<VerticalLayoutGroup>();
             idiVlg.spacing = 6f;
             idiVlg.childAlignment = TextAnchor.UpperCenter;
@@ -1067,9 +1080,12 @@ namespace GameStudioDeals.UI.Gameplay
             idiVlg.childForceExpandWidth = true;
             idiVlg.childForceExpandHeight = false;
 
+            CrearEncabezadoSeccion(_contenedorIdiomasObj.transform, "IDIOMAS DE LOCALIZACIÓN");
+
             // 7 idiomas agrupados en 2 filas compactas (4 + 3 columnas)
-            GameObject filaId1 = new GameObject("Fila_Idiomas_1", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            GameObject filaId1 = new GameObject("Fila_Idiomas_1", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             filaId1.transform.SetParent(_contenedorIdiomasObj.transform, false);
+            filaId1.GetComponent<LayoutElement>().flexibleHeight = 0f;
             HorizontalLayoutGroup id1H = filaId1.GetComponent<HorizontalLayoutGroup>();
             id1H.spacing = 8f; id1H.childControlWidth = true; id1H.childControlHeight = true; id1H.childForceExpandWidth = true; id1H.childForceExpandHeight = false;
             _switchIdiomaIngles = CrearFilaSwitch(CrearColumnaVertical(filaId1.transform, "C1"), "Inglés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Ingles));
@@ -1077,8 +1093,9 @@ namespace GameStudioDeals.UI.Gameplay
             _switchIdiomaJapones = CrearFilaSwitch(CrearColumnaVertical(filaId1.transform, "C3"), "Japonés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Japones));
             _switchIdiomaChino = CrearFilaSwitch(CrearColumnaVertical(filaId1.transform, "C4"), "Chino Mandarín", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.ChinoMandarin));
 
-            GameObject filaId2 = new GameObject("Fila_Idiomas_2", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            GameObject filaId2 = new GameObject("Fila_Idiomas_2", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             filaId2.transform.SetParent(_contenedorIdiomasObj.transform, false);
+            filaId2.GetComponent<LayoutElement>().flexibleHeight = 0f;
             HorizontalLayoutGroup id2H = filaId2.GetComponent<HorizontalLayoutGroup>();
             id2H.spacing = 8f; id2H.childControlWidth = true; id2H.childControlHeight = true; id2H.childForceExpandWidth = true; id2H.childForceExpandHeight = false;
             _switchIdiomaFrances = CrearFilaSwitch(CrearColumnaVertical(filaId2.transform, "C1"), "Francés", () => OnIdiomaDoblajeClicked(IdiomaDoblaje.Frances));
@@ -1203,13 +1220,91 @@ namespace GameStudioDeals.UI.Gameplay
             rt.offsetMax = new Vector2(-14f, -6f);
         }
 
+        private void CrearEncabezadoSeccion(Transform parent, string titulo)
+        {
+            GameObject headerObj = new GameObject($"Seccion_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerObj.transform.SetParent(parent, false);
+            LayoutElement hLe = headerObj.GetComponent<LayoutElement>();
+            hLe.minHeight = 22f;
+            hLe.preferredHeight = 22f;
+            hLe.flexibleHeight = 0f;
+            Image bg = headerObj.GetComponent<Image>();
+            bg.raycastTarget = false;
+
+            HorizontalLayoutGroup hlg = headerObj.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 8, 0, 0);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            GameObject stripObj = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            stripObj.transform.SetParent(headerObj.transform, false);
+            stripObj.GetComponent<LayoutElement>().preferredWidth = 3.5f;
+            Image franja = stripObj.GetComponent<Image>();
+            franja.raycastTarget = false;
+
+            TextMeshProUGUI lbl = CrearTexto(headerObj.transform, "TituloSeccion", titulo, 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            lbl.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _cabecerasSeccion.Add(new CabeceraSeccionProdUI
+            {
+                fondo = bg,
+                franja = franja,
+                texto = lbl
+            });
+        }
+
+        private static GameObject CrearSubPanelConScroll(Transform parent, string nombre, out Transform contenido)
+        {
+            GameObject root = new GameObject(nombre, typeof(RectTransform), typeof(ScrollRect));
+            root.transform.SetParent(parent, false);
+            EstirarRect(root.GetComponent<RectTransform>());
+
+            GameObject vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            vp.transform.SetParent(root.transform, false);
+            EstirarRect(vp.GetComponent<RectTransform>());
+
+            GameObject contentObj = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObj.transform.SetParent(vp.transform, false);
+            RectTransform cRt = contentObj.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f);
+            cRt.offsetMin = Vector2.zero;
+            cRt.offsetMax = Vector2.zero;
+
+            VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 0, 0, 6);
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            contentObj.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = root.GetComponent<ScrollRect>();
+            sr.viewport = vp.GetComponent<RectTransform>();
+            sr.content = cRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 32f;
+
+            contenido = contentObj.transform;
+            return root;
+        }
+
         private static GameObject CrearFilaDosColumnas(Transform parent, string nombre, out Transform colIzq, out Transform colDer)
         {
-            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            GameObject row = new GameObject(nombre, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(parent, false);
+            row.GetComponent<LayoutElement>().flexibleHeight = 0f;
 
             HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 12f;
+            hlg.spacing = 10f;
             hlg.childAlignment = TextAnchor.UpperCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -1230,9 +1325,10 @@ namespace GameStudioDeals.UI.Gameplay
             le.minWidth = 0f;
             le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
+            le.flexibleHeight = 0f;
 
             VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
+            vlg.spacing = 5f;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -2993,6 +3089,18 @@ namespace GameStudioDeals.UI.Gameplay
             _interfazMecanicas?.AplicarTema(p);
             _interfazTecnica?.AplicarTema(p);
             _interfazMundo?.AplicarTema(p);
+
+            // Cabeceras de sección (Historia, Gráficos, Audio, Doblaje)
+            Color bgCabSec = p.isCoffeeCreamTheme
+                ? new Color(0.22f, 0.14f, 0.09f, 0.12f)
+                : new Color(0.05f, 0.09f, 0.18f, 0.85f);
+            for (int i = 0; i < _cabecerasSeccion.Count; i++)
+            {
+                var c = _cabecerasSeccion[i];
+                if (c.fondo != null) c.fondo.color = bgCabSec;
+                if (c.franja != null) c.franja.color = p.topAccentStripColor;
+                if (c.texto != null) c.texto.color = p.headerTitleColor;
+            }
 
             // Sinopsis + Tarjetas informativas (Tono/Edad, Música/Audio y Doblaje)
             _etiquetaSinopsis.color = p.headerSubtitleColor;

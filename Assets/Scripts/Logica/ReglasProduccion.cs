@@ -510,7 +510,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
             else
             {
-                perfil.avisoGraficos = $"Año {ano}: navega con < / > para explorar tecnologías por año y desbloquearlas con PTS + USD.";
+                perfil.avisoGraficos = $"Año {ano}: navega con < / > o haz clic en las barras para explorar tecnologías gráficas e investigalas en el Laboratorio I+D.";
             }
 
             bool esGeneroSinNarrativaPesada =

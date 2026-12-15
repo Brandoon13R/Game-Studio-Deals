@@ -488,14 +488,15 @@ namespace GameStudioDeals.UI.MainMenu
         /// Opens the Studio Gameplay HUD with $100,000,000 USD, 100 Research Points,
         /// 0 Fans, "Sin proyecto", and activates the 3D Programmer Office with static character.
         /// </summary>
-        public void OnNewGameIntroCompleted(string ownerName, string companyName)
+        public void OnNewGameIntroCompleted(string ownerName, string companyName, EspecialidadCEO especialidadCEO = EspecialidadCEO.Programador)
         {
             PlayUiSound(panelOpenClip != null ? panelOpenClip : buttonClickClip);
             if (studioHudController != null)
             {
-                studioHudController.InitializeNewCompany(ownerName, companyName);
+                studioHudController.InitializeNewCompany(ownerName, companyName, especialidadCEO);
             }
-            UpdateStatusText($"Oficina de Programación (Año 2000) • Propietario: {ownerName} • Empresa: {companyName}");
+            string rolTxt = SistemaBarrasDesarrollo.ObtenerInfoEspecialidad(especialidadCEO).nombreCorto;
+            UpdateStatusText($"Oficina de Programación (Año 2000) • Propietario: {ownerName} ({rolTxt}) • Empresa: {companyName}");
             TransitionToState(MenuPanelState.StudioGameplayHUD);
         }
 

@@ -101,7 +101,7 @@ namespace GameStudioDeals.UI.MainMenu
         /// Initializes the newly created company with 100,000,000 MXN, 100 Research Points,
         /// 0 Fans, and "Sin proyecto" state, and activates the 3D Programmer Office background.
         /// </summary>
-        public void InitializeNewCompany(string ownerName, string companyName)
+        public void InitializeNewCompany(string ownerName, string companyName, EspecialidadCEO especialidadCEO = EspecialidadCEO.Programador)
         {
             LimpiarDesarrolloYSesionActiva(pausarReloj: false);
             GuardarPartida.ReiniciarTodosLosDesbloqueos();
@@ -152,10 +152,16 @@ namespace GameStudioDeals.UI.MainMenu
 
             _ownerName = string.IsNullOrWhiteSpace(ownerName) ? "Alex Mercer" : ownerName.Trim();
             _companyName = string.IsNullOrWhiteSpace(companyName) ? "NovaByte Studios" : companyName.Trim();
-            _currentMoneyMxn = StartingMoneyMxn;
+            _currentMoneyMxn = SistemaBarrasDesarrollo.CalcularCapitalInicialConEspecialidad(StartingMoneyMxn, especialidadCEO);
             _currentResearchPoints = StartingResearchPoints;
             _estadoInvestigacionHud = "I+D: Libre (CEO)";
             _currentFans = 0L;
+
+            SistemaInvestigacion gestorInv = FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include);
+            if (gestorInv != null)
+            {
+                gestorInv.EstablecerEspecialidadCEO(especialidadCEO);
+            }
 
             SetOffice3DVisible(true);
             RefreshTopBarMetrics();

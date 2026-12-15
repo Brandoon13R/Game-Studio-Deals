@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GameStudioDeals.UI.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -87,6 +88,7 @@ namespace GameStudioDeals.UI.MainMenu
         private Coroutine _narrativeCoroutine;
         private string _ownerName = "";
         private string _companyName = "";
+        private EspecialidadCEO _selectedEspecialidadCEO = EspecialidadCEO.Programador;
         private bool _inputSubmittedFlag;
 
         // Estado de edición inline sobre PROPIETARIO / EMPRESA
@@ -109,7 +111,23 @@ namespace GameStudioDeals.UI.MainMenu
         private CanvasGroup _inlineHintCg;
         private readonly UnityEngine.UI.Image[] _stepProgressSegments = new UnityEngine.UI.Image[3];
 
-        // Parte 3 mejorada (Dossier 3 columnas + CTAs con jerarquía clara)
+        // Selector de Especialidad del CEO (5 habilidades en Parte 3)
+        private TextMeshProUGUI _ceoSpecialtyHeaderText;
+        private readonly UnityEngine.UI.Button[] _ceoRoleBtns = new UnityEngine.UI.Button[5];
+        private readonly UnityEngine.UI.Image[] _ceoRoleBgs = new UnityEngine.UI.Image[5];
+        private readonly UnityEngine.UI.Image[] _ceoRoleStrips = new UnityEngine.UI.Image[5];
+        private readonly TextMeshProUGUI[] _ceoRoleTitles = new TextMeshProUGUI[5];
+        private readonly TextMeshProUGUI[] _ceoRoleBonuses = new TextMeshProUGUI[5];
+        private readonly EspecialidadCEO[] _ceoRoleValues =
+        {
+            EspecialidadCEO.Programador,
+            EspecialidadCEO.Disenador,
+            EspecialidadCEO.Tester,
+            EspecialidadCEO.Investigador,
+            EspecialidadCEO.Magnate
+        };
+
+        // Parte 3 mejorada (Selector CEO + Dossier 3 columnas + CTAs con jerarquía clara)
         private GameObject _part3PolishedRoot;
         private UnityEngine.UI.Image _part3DividerImage;
         private readonly UnityEngine.UI.Image[] _dossierCardBgs = new UnityEngine.UI.Image[3];
@@ -1126,15 +1144,15 @@ namespace GameStudioDeals.UI.MainMenu
             RectTransform faRt = finalActionsContainer.GetComponent<RectTransform>();
             if (faRt != null)
             {
-                faRt.anchoredPosition = new Vector2(0f, 28f);
-                faRt.sizeDelta = new Vector2(-88f, 224f);
+                faRt.anchoredPosition = new Vector2(0f, 22f);
+                faRt.sizeDelta = new Vector2(-72f, 356f);
             }
 
             _part3PolishedRoot = new GameObject("Part3PolishedRoot", typeof(RectTransform), typeof(VerticalLayoutGroup));
             _part3PolishedRoot.transform.SetParent(finalActionsContainer.transform, false);
             StretchRect(_part3PolishedRoot.GetComponent<RectTransform>());
             VerticalLayoutGroup rootVlg = _part3PolishedRoot.GetComponent<VerticalLayoutGroup>();
-            rootVlg.spacing = 14f;
+            rootVlg.spacing = 10f;
             rootVlg.childAlignment = TextAnchor.LowerCenter;
             rootVlg.childControlWidth = true;
             rootVlg.childControlHeight = true;
@@ -1144,14 +1162,73 @@ namespace GameStudioDeals.UI.MainMenu
             // Separador superior sutil
             GameObject div = new GameObject("Part3Divider", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(LayoutElement));
             div.transform.SetParent(_part3PolishedRoot.transform, false);
-            div.GetComponent<LayoutElement>().preferredHeight = 1.5f;
+            LayoutElement divLe = div.GetComponent<LayoutElement>();
+            divLe.minHeight = 1.5f; divLe.preferredHeight = 1.5f; divLe.flexibleHeight = 0f;
             _part3DividerImage = div.GetComponent<UnityEngine.UI.Image>();
             _part3DividerImage.raycastTarget = false;
+
+            // 0) Selector de Habilidad / Especialidad del CEO (5 perfiles seleccionables)
+            _ceoSpecialtyHeaderText = CreateTMP(_part3PolishedRoot.transform, "CeoSpecialtyHeader",
+                "ELIGE LA HABILIDAD ESPECIAL DE TU CEO", 10.5f, FontStyles.Bold, TextAlignmentOptions.Left);
+            LayoutElement shLe = _ceoSpecialtyHeaderText.gameObject.AddComponent<LayoutElement>();
+            shLe.minHeight = 16f; shLe.preferredHeight = 16f; shLe.flexibleHeight = 0f;
+
+            GameObject ceoRow = new GameObject("CeoSpecialtyRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            ceoRow.transform.SetParent(_part3PolishedRoot.transform, false);
+            LayoutElement crLe = ceoRow.GetComponent<LayoutElement>();
+            crLe.minHeight = 96f; crLe.preferredHeight = 96f; crLe.flexibleHeight = 0f;
+            HorizontalLayoutGroup crHlg = ceoRow.GetComponent<HorizontalLayoutGroup>();
+            crHlg.spacing = 10f;
+            crHlg.childControlWidth = true;
+            crHlg.childControlHeight = true;
+            crHlg.childForceExpandWidth = true;
+            crHlg.childForceExpandHeight = true;
+
+            for (int i = 0; i < _ceoRoleValues.Length; i++)
+            {
+                EspecialidadCEO rolCap = _ceoRoleValues[i];
+                InfoEspecialidadCEO info = SistemaBarrasDesarrollo.ObtenerInfoEspecialidad(rolCap);
+
+                GameObject roleCard = new GameObject($"CeoRole_{rolCap}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+                roleCard.transform.SetParent(ceoRow.transform, false);
+                _ceoRoleBgs[i] = roleCard.GetComponent<UnityEngine.UI.Image>();
+                _ceoRoleBtns[i] = roleCard.GetComponent<UnityEngine.UI.Button>();
+                _ceoRoleBtns[i].targetGraphic = _ceoRoleBgs[i];
+                _ceoRoleBtns[i].onClick.AddListener(() => SelectCeoSpecialty(rolCap));
+
+                GameObject rStrip = new GameObject("TopStrip", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                rStrip.transform.SetParent(roleCard.transform, false);
+                RectTransform rsRt = rStrip.GetComponent<RectTransform>();
+                rsRt.anchorMin = new Vector2(0f, 1f); rsRt.anchorMax = new Vector2(1f, 1f);
+                rsRt.pivot = new Vector2(0.5f, 1f); rsRt.sizeDelta = new Vector2(0f, 3f);
+                _ceoRoleStrips[i] = rStrip.GetComponent<UnityEngine.UI.Image>();
+                _ceoRoleStrips[i].raycastTarget = false;
+
+                GameObject rIn = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup));
+                rIn.transform.SetParent(roleCard.transform, false);
+                StretchRect(rIn.GetComponent<RectTransform>(), 10f, 10f, 10f, 8f);
+                VerticalLayoutGroup rVlg = rIn.GetComponent<VerticalLayoutGroup>();
+                rVlg.spacing = 4f;
+                rVlg.childAlignment = TextAnchor.UpperLeft;
+                rVlg.childControlWidth = true; rVlg.childControlHeight = true;
+                rVlg.childForceExpandWidth = true; rVlg.childForceExpandHeight = false;
+
+                _ceoRoleTitles[i] = CreateTMP(rIn.transform, "RoleTitle", info.nombreCorto.ToUpperInvariant(), 12f, FontStyles.Bold, TextAlignmentOptions.Left);
+                LayoutElement rtLe = _ceoRoleTitles[i].gameObject.AddComponent<LayoutElement>();
+                rtLe.minHeight = 18f; rtLe.preferredHeight = 18f; rtLe.flexibleHeight = 0f;
+
+                _ceoRoleBonuses[i] = CreateTMP(rIn.transform, "RoleBonus", info.resumenBono, 10f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+                _ceoRoleBonuses[i].textWrappingMode = TextWrappingModes.Normal;
+                _ceoRoleBonuses[i].overflowMode = TextOverflowModes.Ellipsis;
+                LayoutElement rbLe = _ceoRoleBonuses[i].gameObject.AddComponent<LayoutElement>();
+                rbLe.minHeight = 46f; rbLe.preferredHeight = 50f; rbLe.flexibleHeight = 1f;
+            }
 
             // A) Dossier de Fundación: 3 tarjetas limpias (Propietario / Estudio / Inicio)
             GameObject dossierRow = new GameObject("FounderDossierRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             dossierRow.transform.SetParent(_part3PolishedRoot.transform, false);
-            dossierRow.GetComponent<LayoutElement>().preferredHeight = 96f;
+            LayoutElement dosLe = dossierRow.GetComponent<LayoutElement>();
+            dosLe.minHeight = 82f; dosLe.preferredHeight = 82f; dosLe.flexibleHeight = 0f;
             HorizontalLayoutGroup dHlg = dossierRow.GetComponent<HorizontalLayoutGroup>();
             dHlg.spacing = 14f;
             dHlg.childControlWidth = true;
@@ -1259,19 +1336,32 @@ namespace GameStudioDeals.UI.MainMenu
             _txtPolishedLaunchArrow.gameObject.AddComponent<LayoutElement>().preferredWidth = 28f;
         }
 
+        private void SelectCeoSpecialty(EspecialidadCEO nuevaEsp)
+        {
+            _selectedEspecialidadCEO = nuevaEsp;
+            PopulatePart3Dossier();
+        }
+
         private void PopulatePart3Dossier()
         {
             string finalOwner = string.IsNullOrWhiteSpace(_ownerName) ? "Alex Mercer" : _ownerName;
             string finalCompany = string.IsNullOrWhiteSpace(_companyName) ? "NovaByte Studios" : _companyName;
+            InfoEspecialidadCEO infoCeo = SistemaBarrasDesarrollo.ObtenerInfoEspecialidad(_selectedEspecialidadCEO);
+            long capitalInicial = SistemaBarrasDesarrollo.CalcularCapitalInicialConEspecialidad(StudioHUDController.StartingMoneyMxn, _selectedEspecialidadCEO);
 
-            if (_dossierValues[0] != null) _dossierValues[0].text = finalOwner;
+            if (_dossierValues[0] != null) _dossierValues[0].text = $"{finalOwner}  •  {infoCeo.nombreCorto}";
             if (_dossierValues[1] != null) _dossierValues[1].text = finalCompany;
             if (_dossierValues[2] != null) _dossierValues[2].text = "01 / ENE / 2000";
+            if (_dossierCapitalSubtext != null)
+            {
+                string extraCap = _selectedEspecialidadCEO == EspecialidadCEO.Magnate ? " (x2 Magnate)" : "";
+                _dossierCapitalSubtext.text = $"${capitalInicial:N0} USD{extraCap}  •  Lab I+D Activo";
+            }
 
             if (founderSummaryText != null)
             {
                 string accentHex = GetActiveAccentHex();
-                founderSummaryText.text = $"PROPIETARIO: <color=#{accentHex}>{finalOwner}</color>   •   EMPRESA: <color=#{accentHex}>{finalCompany}</color>   •   AÑO 2000";
+                founderSummaryText.text = $"PROPIETARIO: <color=#{accentHex}>{finalOwner}</color> ({infoCeo.nombreCorto})   •   EMPRESA: <color=#{accentHex}>{finalCompany}</color>   •   AÑO 2000";
             }
 
             ApplyPolishedTheme();
@@ -1295,6 +1385,21 @@ namespace GameStudioDeals.UI.MainMenu
             if (_part3DividerImage != null)
             {
                 _part3DividerImage.color = p.headerDividerColor;
+            }
+            if (_ceoSpecialtyHeaderText != null)
+            {
+                _ceoSpecialtyHeaderText.color = p.topAccentStripColor;
+            }
+            for (int i = 0; i < _ceoRoleValues.Length; i++)
+            {
+                bool sel = _ceoRoleValues[i] == _selectedEspecialidadCEO;
+                StyleButton(_ceoRoleBtns[i], _ceoRoleBgs[i],
+                    sel ? p.cardSelectedBg : p.cardUnlockedBg,
+                    sel ? p.cardSelectedBg : p.cardUnlockedHoverBg,
+                    p.cardUnlockedPressedBg);
+                if (_ceoRoleStrips[i] != null) _ceoRoleStrips[i].color = sel ? p.topAccentStripColor : p.headerDividerColor;
+                if (_ceoRoleTitles[i] != null) _ceoRoleTitles[i].color = sel ? p.topAccentStripColor : p.cardUnlockedTitleText;
+                if (_ceoRoleBonuses[i] != null) _ceoRoleBonuses[i].color = sel ? p.cardUnlockedTitleText : p.cardUnlockedDescText;
             }
 
             for (int i = 0; i < 3; i++)
@@ -1366,7 +1471,7 @@ namespace GameStudioDeals.UI.MainMenu
             if (_narrativeBoxRect == null) return;
             // En Partes 1 y 2 sin el panel de input inferior, la caja narrativa aprovecha el espacio con elegancia;
             // en Parte 3 se ajusta para mostrar el Dossier de Fundación y los botones de lanzamiento.
-            _narrativeBoxRect.sizeDelta = new Vector2(_narrativeBoxRect.sizeDelta.x, expanded ? 470f : 268f);
+            _narrativeBoxRect.sizeDelta = new Vector2(_narrativeBoxRect.sizeDelta.x, expanded ? 470f : 152f);
         }
 
         private void SetInlineHint(string text)
@@ -1526,6 +1631,8 @@ namespace GameStudioDeals.UI.MainMenu
             string finalOwner = string.IsNullOrWhiteSpace(_ownerName) ? "Alex Mercer" : _ownerName;
             string finalCompany = string.IsNullOrWhiteSpace(_companyName) ? "NovaByte Studios" : _companyName;
 
+            long capitalInicial = SistemaBarrasDesarrollo.CalcularCapitalInicialConEspecialidad(StudioHUDController.StartingMoneyMxn, _selectedEspecialidadCEO);
+
             SaveSlotData newSlot = new SaveSlotData
             {
                 slotId = $"slot_{DateTime.Now:yyyyMMdd_HHmmss_fff}",
@@ -1533,21 +1640,21 @@ namespace GameStudioDeals.UI.MainMenu
                 studioName = finalCompany,
                 currentYear = 2000,
                 currentMonth = 1,
-                money = StudioHUDController.StartingMoneyMxn,
+                money = capitalInicial,
                 researchPoints = StudioHUDController.StartingResearchPoints,
                 fans = 0,
                 activeProjectName = "",
                 activeProjectProgress = 0f,
-                activeDeal = "Oficina Inicial Independiente",
+                activeDeal = $"Oficina Inicial • CEO {SistemaBarrasDesarrollo.ObtenerInfoEspecialidad(_selectedEspecialidadCEO).nombreCorto}",
                 lastSavedTimestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
             };
 
             SaveSystemManager.WriteSaveSlot(newSlot);
-            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}', Empresa: '{finalCompany}', Capital: $100,000,000 USD, Investigación: 100 pts.");
+            Debug.Log($"[NewGameIntroController] Estudio fundado en el Año 2000 -> Propietario: '{finalOwner}' ({_selectedEspecialidadCEO}), Empresa: '{finalCompany}', Capital: ${capitalInicial:N0} USD.");
 
             if (mainMenuController != null)
             {
-                mainMenuController.OnNewGameIntroCompleted(finalOwner, finalCompany);
+                mainMenuController.OnNewGameIntroCompleted(finalOwner, finalCompany, _selectedEspecialidadCEO);
             }
             else if (Application.CanStreamedLevelBeLoaded(targetGameplaySceneName))
             {

@@ -192,7 +192,13 @@ namespace GameStudioDeals.UI.Gameplay
             float redQA = Mathf.Clamp01(proyecto.resumenCalidadTecnica.reduccionBugsPorcentaje / 100f);
             mult *= (1f - (redQA * 0.45f));
 
-            res.multiplicadorFactores = Mathf.Clamp(mult, 0.35f, 2.40f);
+            // 5. Especialidad CEO Tester QA: reduce un 20% los bugs que nacen en cada proyecto
+            if (SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual() == EspecialidadCEO.Tester)
+            {
+                mult *= 0.80f;
+            }
+
+            res.multiplicadorFactores = Mathf.Clamp(mult, 0.30f, 2.40f);
             int bruto = BugsBaseMinimosJuego + bugsMec;
             res.bugsTotalesEstimados = Mathf.Max(1, Mathf.RoundToInt(bruto * res.multiplicadorFactores));
             return res;
@@ -201,17 +207,39 @@ namespace GameStudioDeals.UI.Gameplay
         /// <summary>
         /// Devuelve la capacidad diaria de depuración del CEO según la fase actual de desarrollo
         /// (o velocidad estándar 0.11 bugs/día para contratos externos).
+        /// Con EspecialidadCEO.Tester el CEO elimina 2.4x más bugs que el estándar.
         /// </summary>
-        public static float ObtenerCapacidadDepuracionDiariaCEO(FaseDesarrolloJuego fase, bool esContratoExterno = false)
+        public static float ObtenerCapacidadDepuracionDiariaCEO(
+            FaseDesarrolloJuego fase,
+            bool esContratoExterno = false,
+            EspecialidadCEO especialidadCEO = EspecialidadCEO.Ninguna)
         {
-            if (esContratoExterno) return 0.11f;
-            return fase switch
+            float baseCap;
+            if (esContratoExterno)
             {
-                FaseDesarrolloJuego.Fase1PreProduccion => CapDepuracionDiariaCEO_Fase1,
-                FaseDesarrolloJuego.Fase2Produccion    => CapDepuracionDiariaCEO_Fase2,
-                FaseDesarrolloJuego.Fase3PulidoYQA     => CapDepuracionDiariaCEO_Fase3,
-                _                                      => 0f
-            };
+                baseCap = 0.11f;
+            }
+            else
+            {
+                baseCap = fase switch
+                {
+                    FaseDesarrolloJuego.Fase1PreProduccion => CapDepuracionDiariaCEO_Fase1,
+                    FaseDesarrolloJuego.Fase2Produccion    => CapDepuracionDiariaCEO_Fase2,
+                    FaseDesarrolloJuego.Fase3PulidoYQA     => CapDepuracionDiariaCEO_Fase3,
+                    _                                      => 0f
+                };
+            }
+
+            EspecialidadCEO esp = especialidadCEO != EspecialidadCEO.Ninguna
+                ? especialidadCEO
+                : SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
+
+            // CEO con habilidad Tester QA elimina ~2.4x más bugs (2-3 bugs por cada 1 de un Tester normal)
+            if (esp == EspecialidadCEO.Tester)
+            {
+                baseCap *= 2.40f;
+            }
+            return baseCap;
         }
 
         /// <summary>
