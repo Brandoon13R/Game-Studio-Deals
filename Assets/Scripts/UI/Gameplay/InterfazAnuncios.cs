@@ -86,6 +86,7 @@ namespace GameStudioDeals.UI.Gameplay
         private readonly HashSet<string> _idsNotificados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<BurbujaNoticiaActiva> _burbujasActivas = new List<BurbujaNoticiaActiva>();
         private readonly Queue<RegistroAnuncio> _colaBurbujasDiferidas = new Queue<RegistroAnuncio>();
+        private readonly List<GameObject> _filasHistorial = new List<GameObject>();
         private readonly List<TarjetaHistorialUI> _tarjetasHistorial = new List<TarjetaHistorialUI>();
 
         // 1. Botón circular flotante de Noticias (esquina inferior derecha, mismo estilo que los botones del HUD)
@@ -1113,12 +1114,13 @@ namespace GameStudioDeals.UI.Gameplay
                 _txtFiltros.Add(fTxt);
             }
 
-            // Área Scrollable de Historial
+            // Área Scrollable de Historial (ocupa 100% del alto restante)
             GameObject scrollContainer = new GameObject("ScrollHistorialNoticias", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
             scrollContainer.transform.SetParent(layout.transform, false);
             LayoutElement scLe = scrollContainer.GetComponent<LayoutElement>();
+            scLe.minHeight = 200f;
+            scLe.preferredHeight = 0f;
             scLe.flexibleHeight = 1f;
-            scLe.minHeight = 300f;
             _scrollHistorialBg = scrollContainer.GetComponent<Image>();
 
             _scrollHistorial = scrollContainer.GetComponent<ScrollRect>();
@@ -1196,32 +1198,76 @@ namespace GameStudioDeals.UI.Gameplay
             _scrollHistorial.verticalScrollbar = _scrollbarHistorial;
             _scrollHistorial.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
-            // Pie con botón Cerrar
+            // Pie fijo con botón Cerrar (alto estrictamente bloqueado para que no se estire)
             GameObject footer = new GameObject("Footer", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             footer.transform.SetParent(layout.transform, false);
-            footer.GetComponent<LayoutElement>().preferredHeight = 38f;
+            LayoutElement ftLe = footer.GetComponent<LayoutElement>();
+            ftLe.minHeight = 40f;
+            ftLe.preferredHeight = 40f;
+            ftLe.flexibleHeight = 0f;
             HorizontalLayoutGroup ftHlg = footer.GetComponent<HorizontalLayoutGroup>();
             ftHlg.childAlignment = TextAnchor.MiddleRight;
-            ftHlg.childControlWidth = false;
+            ftHlg.childControlWidth = true;
             ftHlg.childControlHeight = true;
+            ftHlg.childForceExpandWidth = false;
+            ftHlg.childForceExpandHeight = false;
 
-            CrearBoton(footer.transform, "BtnCerrarHistorial", "CERRAR (ESC)", 13f, FontStyles.Bold,
+            GameObject ftSpacer = new GameObject("FooterSpacer", typeof(RectTransform), typeof(LayoutElement));
+            ftSpacer.transform.SetParent(footer.transform, false);
+            ftSpacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CrearBoton(footer.transform, "BtnCerrarHistorial", "CERRAR (ESC)", 12.5f, FontStyles.Bold,
                 out _btnCerrarHistorialFooter, out _bgBtnCerrarFooter, out _txtBtnCerrarFooter);
-            _btnCerrarHistorialFooter.GetComponent<RectTransform>().sizeDelta = new Vector2(156f, 38f);
+            LayoutElement btnFtLe = _btnCerrarHistorialFooter.gameObject.AddComponent<LayoutElement>();
+            btnFtLe.minWidth = 156f;
+            btnFtLe.preferredWidth = 156f;
+            btnFtLe.flexibleWidth = 0f;
+            btnFtLe.minHeight = 38f;
+            btnFtLe.preferredHeight = 38f;
+            btnFtLe.flexibleHeight = 0f;
             _btnCerrarHistorialFooter.onClick.AddListener(CerrarHistorialNoticias);
 
             _btnCerrarHistorialX.transform.SetAsLastSibling();
             _modalHistorialRoot.SetActive(false);
         }
 
-        private TarjetaHistorialUI CrearTarjetaHistorial(int idx)
+        private void AsegurarFilaHistorial(int indiceFila)
         {
-            GameObject card = new GameObject($"HistorialNoticia_{idx + 1}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
-            card.transform.SetParent(_contentHistorialRect, false);
+            while (_filasHistorial.Count <= indiceFila)
+            {
+                int f = _filasHistorial.Count;
+                GameObject row = new GameObject($"FilaHistorial_{f + 1}", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                row.transform.SetParent(_contentHistorialRect, false);
+                LayoutElement rLe = row.GetComponent<LayoutElement>();
+                rLe.minHeight = 88f;
+                rLe.preferredHeight = 88f;
+                rLe.flexibleHeight = 0f;
 
-            ContentSizeFitter csf = card.GetComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                HorizontalLayoutGroup rHlg = row.GetComponent<HorizontalLayoutGroup>();
+                rHlg.spacing = 8f;
+                rHlg.childAlignment = TextAnchor.UpperCenter;
+                rHlg.childControlWidth = true;
+                rHlg.childControlHeight = true;
+                rHlg.childForceExpandWidth = true;
+                rHlg.childForceExpandHeight = true;
+
+                _filasHistorial.Add(row);
+                _tarjetasHistorial.Add(CrearTarjetaHistorial(row.transform, f * 2));
+                _tarjetasHistorial.Add(CrearTarjetaHistorial(row.transform, f * 2 + 1));
+            }
+        }
+
+        private TarjetaHistorialUI CrearTarjetaHistorial(Transform parent, int idx)
+        {
+            GameObject card = new GameObject($"HistorialNoticia_{idx + 1}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement cardLe = card.GetComponent<LayoutElement>();
+            cardLe.minWidth = 0f;
+            cardLe.preferredWidth = 0f;
+            cardLe.flexibleWidth = 1f;
+            cardLe.minHeight = 88f;
+            cardLe.preferredHeight = 88f;
+            cardLe.flexibleHeight = 0f;
 
             HorizontalLayoutGroup hlg = card.GetComponent<HorizontalLayoutGroup>();
             hlg.spacing = 0f;
@@ -1234,7 +1280,10 @@ namespace GameStudioDeals.UI.Gameplay
 
             GameObject strip = new GameObject("FranjaCat", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             strip.transform.SetParent(card.transform, false);
-            strip.GetComponent<LayoutElement>().preferredWidth = 5f;
+            LayoutElement stripLe = strip.GetComponent<LayoutElement>();
+            stripLe.minWidth = 4f;
+            stripLe.preferredWidth = 4f;
+            stripLe.flexibleWidth = 0f;
             Image stripImg = strip.GetComponent<Image>();
             stripImg.raycastTarget = false;
 
@@ -1242,17 +1291,20 @@ namespace GameStudioDeals.UI.Gameplay
             body.transform.SetParent(card.transform, false);
             body.GetComponent<LayoutElement>().flexibleWidth = 1f;
             VerticalLayoutGroup vlg = body.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(12, 12, 9, 9);
-            vlg.spacing = 4f;
+            vlg.padding = new RectOffset(10, 10, 6, 6);
+            vlg.spacing = 3f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Meta: Badge + Fecha
+            // Meta: Pastilla compacta de categoría + Fecha a la derecha
             GameObject meta = new GameObject("Meta", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             meta.transform.SetParent(body.transform, false);
-            meta.GetComponent<LayoutElement>().preferredHeight = 18f;
+            LayoutElement metaLe = meta.GetComponent<LayoutElement>();
+            metaLe.minHeight = 18f;
+            metaLe.preferredHeight = 18f;
+            metaLe.flexibleHeight = 0f;
             HorizontalLayoutGroup mHlg = meta.GetComponent<HorizontalLayoutGroup>();
             mHlg.spacing = 8f;
             mHlg.childAlignment = TextAnchor.MiddleLeft;
@@ -1261,25 +1313,44 @@ namespace GameStudioDeals.UI.Gameplay
             mHlg.childForceExpandWidth = false;
             mHlg.childForceExpandHeight = true;
 
-            GameObject badge = new GameObject("Badge", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
+            GameObject badge = new GameObject("Badge", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             badge.transform.SetParent(meta.transform, false);
+            LayoutElement badgeLe = badge.GetComponent<LayoutElement>();
+            badgeLe.minWidth = 112f;
+            badgeLe.preferredWidth = 152f;
+            badgeLe.flexibleWidth = 0f;
             Image badgeBg = badge.GetComponent<Image>();
             badgeBg.raycastTarget = false;
             HorizontalLayoutGroup bHlg = badge.GetComponent<HorizontalLayoutGroup>();
-            bHlg.padding = new RectOffset(7, 7, 1, 1);
+            bHlg.padding = new RectOffset(6, 6, 1, 1);
             bHlg.childControlWidth = true;
             bHlg.childControlHeight = true;
-            TextMeshProUGUI badgeTxt = CrearTexto(badge.transform, "Cat", "", 9.5f, FontStyles.Bold, TextAlignmentOptions.Center);
+            TextMeshProUGUI badgeTxt = CrearTexto(badge.transform, "Cat", "", 9f, FontStyles.Bold, TextAlignmentOptions.Center);
+            badgeTxt.enableAutoSizing = true;
+            badgeTxt.fontSizeMin = 7.5f;
+            badgeTxt.fontSizeMax = 9.5f;
             badgeTxt.color = Color.white;
 
-            TextMeshProUGUI fechaTxt = CrearTexto(meta.transform, "Fecha", "", 10.5f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+            TextMeshProUGUI fechaTxt = CrearTexto(meta.transform, "Fecha", "", 10f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
             fechaTxt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            TextMeshProUGUI titularTxt = CrearTexto(body.transform, "Titular", "", 13.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-            titularTxt.textWrappingMode = TextWrappingModes.Normal;
+            TextMeshProUGUI titularTxt = CrearTexto(body.transform, "Titular", "", 12.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            titularTxt.enableAutoSizing = true;
+            titularTxt.fontSizeMin = 10f;
+            titularTxt.fontSizeMax = 12.5f;
+            titularTxt.overflowMode = TextOverflowModes.Ellipsis;
+            LayoutElement titLe = titularTxt.gameObject.AddComponent<LayoutElement>();
+            titLe.minHeight = 18f;
+            titLe.preferredHeight = 18f;
+            titLe.flexibleHeight = 0f;
 
-            TextMeshProUGUI mensajeTxt = CrearTexto(body.transform, "Mensaje", "", 12f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            TextMeshProUGUI mensajeTxt = CrearTexto(body.transform, "Mensaje", "", 10.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
             mensajeTxt.textWrappingMode = TextWrappingModes.Normal;
+            mensajeTxt.overflowMode = TextOverflowModes.Ellipsis;
+            LayoutElement msgLe = mensajeTxt.gameObject.AddComponent<LayoutElement>();
+            msgLe.minHeight = 32f;
+            msgLe.preferredHeight = 34f;
+            msgLe.flexibleHeight = 0f;
 
             return new TarjetaHistorialUI
             {
@@ -1326,49 +1397,67 @@ namespace GameStudioDeals.UI.Gameplay
             bool hayNoticias = filtradas.Count > 0;
             _estadoVacioHistorialObj.SetActive(!hayNoticias);
 
-            while (_tarjetasHistorial.Count < filtradas.Count)
+            int filasNecesarias = (filtradas.Count + 1) / 2;
+            if (filasNecesarias > 0)
             {
-                _tarjetasHistorial.Add(CrearTarjetaHistorial(_tarjetasHistorial.Count));
+                AsegurarFilaHistorial(filasNecesarias - 1);
             }
 
             MenuColorTheme tema = themeController != null ? themeController.ActiveTheme : null;
             GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(tema);
 
-            for (int i = 0; i < _tarjetasHistorial.Count; i++)
+            for (int f = 0; f < _filasHistorial.Count; f++)
             {
-                TarjetaHistorialUI ui = _tarjetasHistorial[i];
-                if (i < filtradas.Count)
+                bool filaActiva = f < filasNecesarias;
+                _filasHistorial[f].SetActive(filaActiva);
+                if (!filaActiva) continue;
+
+                for (int col = 0; col < 2; col++)
                 {
-                    RegistroAnuncio reg = filtradas[i];
-                    ui.root.SetActive(true);
-                    Color cCat = ObtenerColorCategoria(reg.tipo);
-
-                    ui.fondo.color = p.cardUnlockedBg;
-                    ui.franjaIzquierda.color = cCat;
-                    ui.badgeFondo.color = cCat;
-                    ui.badgeTexto.text = !string.IsNullOrWhiteSpace(reg.categoriaTexto)
-                        ? reg.categoriaTexto.ToUpperInvariant()
-                        : ObtenerEtiquetaCategoriaCorta(reg.tipo);
-
-                    ui.fechaTexto.text = reg.fecha.EsValida
-                        ? TimeControlManager.FormatSpanishDate(reg.fecha.dia, reg.fecha.mes, reg.fecha.ano)
-                        : "";
-                    ui.fechaTexto.color = p.headerSubtitleColor;
-
-                    ui.titularTexto.text = !string.IsNullOrWhiteSpace(reg.titular) ? reg.titular : "Noticia de la Industria";
-                    ui.titularTexto.color = p.cardUnlockedTitleText;
-
-                    string cuerpo = reg.mensaje ?? "";
-                    if (reg.tipo == TipoAnuncioSistema.PreReservasJuego && reg.cantidadPreReservas > 0L)
+                    int idx = f * 2 + col;
+                    TarjetaHistorialUI ui = _tarjetasHistorial[idx];
+                    if (idx < filtradas.Count)
                     {
-                        cuerpo += $"\n<b>Pre-reservas alcanzadas:</b> {GeneradorTextosAnuncios.FormatearCantidadReservas(reg.cantidadPreReservas)}";
+                        RegistroAnuncio reg = filtradas[idx];
+                        ui.root.SetActive(true);
+                        Color cCat = ObtenerColorCategoria(reg.tipo);
+
+                        ui.fondo.color = p.cardUnlockedBg;
+                        ui.franjaIzquierda.color = cCat;
+                        ui.badgeFondo.color = cCat;
+                        ui.badgeTexto.text = !string.IsNullOrWhiteSpace(reg.categoriaTexto)
+                            ? reg.categoriaTexto.ToUpperInvariant()
+                            : ObtenerEtiquetaCategoriaCorta(reg.tipo);
+                        ui.badgeTexto.color = MenuThemeController.ObtenerTextoContrastado(cCat);
+
+                        ui.fechaTexto.text = reg.fecha.EsValida
+                            ? TimeControlManager.FormatSpanishDate(reg.fecha.dia, reg.fecha.mes, reg.fecha.ano)
+                            : "";
+                        ui.fechaTexto.color = p.headerSubtitleColor;
+
+                        ui.titularTexto.text = !string.IsNullOrWhiteSpace(reg.titular) ? reg.titular : "Noticia de la Industria";
+                        ui.titularTexto.color = p.cardUnlockedTitleText;
+
+                        string cuerpo = reg.mensaje ?? "";
+                        if (reg.tipo == TipoAnuncioSistema.PreReservasJuego && reg.cantidadPreReservas > 0L)
+                        {
+                            cuerpo += $"  •  <b>Pre-reservas:</b> {GeneradorTextosAnuncios.FormatearCantidadReservas(reg.cantidadPreReservas)}";
+                        }
+                        ui.mensajeTexto.text = cuerpo;
+                        ui.mensajeTexto.color = p.cardUnlockedDescText;
                     }
-                    ui.mensajeTexto.text = cuerpo;
-                    ui.mensajeTexto.color = p.cardUnlockedDescText;
-                }
-                else
-                {
-                    ui.root.SetActive(false);
+                    else
+                    {
+                        // Hueco derecho vacío cuando la cantidad de noticias es impar (mantiene alineación 50/50)
+                        ui.root.SetActive(true);
+                        ui.fondo.color = new Color(0f, 0f, 0f, 0f);
+                        ui.franjaIzquierda.color = new Color(0f, 0f, 0f, 0f);
+                        ui.badgeFondo.color = new Color(0f, 0f, 0f, 0f);
+                        ui.badgeTexto.text = "";
+                        ui.fechaTexto.text = "";
+                        ui.titularTexto.text = "";
+                        ui.mensajeTexto.text = "";
+                    }
                 }
             }
 
@@ -1505,7 +1594,12 @@ namespace GameStudioDeals.UI.Gameplay
                 for (int i = 0; i < _tarjetasHistorial.Count; i++)
                 {
                     TarjetaHistorialUI ui = _tarjetasHistorial[i];
-                    if (ui == null || ui.root == null || !ui.root.activeSelf) continue;
+                    if (ui == null || ui.root == null || !ui.root.activeInHierarchy) continue;
+                    if (string.IsNullOrEmpty(ui.titularTexto.text))
+                    {
+                        ui.fondo.color = new Color(0f, 0f, 0f, 0f);
+                        continue;
+                    }
                     ui.fondo.color = p.cardUnlockedBg;
                     ui.fechaTexto.color = p.headerSubtitleColor;
                     ui.titularTexto.color = p.cardUnlockedTitleText;
