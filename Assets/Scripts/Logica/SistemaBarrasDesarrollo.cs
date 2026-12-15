@@ -224,6 +224,13 @@ namespace GameStudioDeals.UI.Gameplay
                 metaDis = 110;
                 metaTech = 105;
             }
+            else if (proyecto.esActualizacionPostLanzamiento)
+            {
+                EspecificacionActualizacionPost specPost = SistemaPostLanzamiento.CalcularEspecificacion(
+                    proyecto, proyecto.tipoActualizacionPost, proyecto.alcanceActualizacionPost, empleadosManager);
+                metaDis = Mathf.Max(8, specPost.metaDiseno);
+                metaTech = Mathf.Max(14, specPost.metaTecnologia);
+            }
             else if (proyecto.esPortConsola)
             {
                 int cantPlat = proyecto.lanzamiento != null ? proyecto.lanzamiento.ContarPlataformasTotalesActivas(true) : 1;

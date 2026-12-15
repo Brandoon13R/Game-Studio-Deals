@@ -87,14 +87,37 @@ namespace GameStudioDeals.UI.Gameplay
         public float PorcentajeHypeProyecto => _proyectoActual != null ? _proyectoActual.porcentajeHypeProyecto : 0f;
         public long FansEsperandoProyecto => _proyectoActual != null ? _proyectoActual.fansEsperandoProyecto : 0L;
 
-        public string NombreFaseActual => faseActual switch
+        public string NombreFaseActual
         {
-            FaseDesarrolloJuego.Fase1PreProduccion => "Fase 1: Pre-producción",
-            FaseDesarrolloJuego.Fase2Produccion    => "Fase 2: Producción",
-            FaseDesarrolloJuego.Fase3PulidoYQA     => "Fase 3: Pulido y QA",
-            FaseDesarrolloJuego.ListoParaLanzar    => "¡Listo para Lanzar!",
-            _                                      => "Sin proyecto"
-        };
+            get
+            {
+                if (_proyectoActual != null && _proyectoActual.esActualizacionPostLanzamiento)
+                {
+                    if (faseActual == FaseDesarrolloJuego.ListoParaLanzar)
+                    {
+                        return _proyectoActual.tipoActualizacionPost switch
+                        {
+                            TipoActualizacionPostLanzamiento.ParcheCorreccion => "¡Parche Listo!",
+                            TipoActualizacionPostLanzamiento.TemporadaGaaS    => "¡Temporada Lista!",
+                            _                                                 => "¡DLC Listo para Lanzar!"
+                        };
+                    }
+                    if (_proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion)
+                    {
+                        return "Parche: Depuración QA";
+                    }
+                }
+
+                return faseActual switch
+                {
+                    FaseDesarrolloJuego.Fase1PreProduccion => "Fase 1: Pre-producción",
+                    FaseDesarrolloJuego.Fase2Produccion    => "Fase 2: Producción",
+                    FaseDesarrolloJuego.Fase3PulidoYQA     => "Fase 3: Pulido y QA",
+                    FaseDesarrolloJuego.ListoParaLanzar    => "¡Listo para Lanzar!",
+                    _                                      => "Sin proyecto"
+                };
+            }
+        }
 
         public event Action<VideoJuegos.DatosProyectoVideojuego> OnDesarrolloIniciado;
         public event Action<TipoBurbuja, int> OnBurbujaGenerada;
@@ -103,6 +126,7 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<VideoJuegos.DatosProyectoVideojuego, int, int, int> OnJuegoLanzado;
         public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnResenasGeneradas;
         public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnPostLanzamientoCompletado;
+        public event Action<ResultadoLanzamientoPost> OnActualizacionPostLanzada;
         public event Action OnDesarrolloCancelado;
 
         private void Awake()
@@ -232,17 +256,34 @@ namespace GameStudioDeals.UI.Gameplay
 
             puntosDiseno = 0;
             puntosTecnologia = 0;
-            bugsActuales = 0;
             progresoPorcentaje = 0f;
 
-            // Calcular carga real de bugs según mecánicas elegidas, sobrecarga, motor, hardware, QA y especialidad CEO
+            // Calcular carga real de bugs según tipo de proyecto:
+            // - Parche: hereda los bugs vivos del juego base y genera 0 bugs nuevos (depuración desde el día 1).
+            // - DLC / Temporada: hereda los bugs vivos del juego base + suma nuevos bugs durante desarrollo.
+            // - Juego normal / Port: arranca en 0 bugs visibles y genera sus bugs según complejidad.
             int anoInicio = timeControlManager != null
                 ? timeControlManager.CurrentYear
                 : (_proyectoActual.anoInicioDesarrollo >= 2000 ? _proyectoActual.anoInicioDesarrollo : 2000);
-            ResumenCargaBugsProyecto cargaBugs = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(
-                _proyectoActual, anoInicio, consolasJuego, empleadosManager);
             if (_estadoBugs == null) _estadoBugs = new EstadoDepuracionBugs();
-            _estadoBugs.Reiniciar(cargaBugs.bugsTotalesEstimados);
+
+            int bugsProgramadosNuevos;
+            if (_proyectoActual.esActualizacionPostLanzamiento)
+            {
+                bugsActuales = Mathf.Max(0, _proyectoActual.bugsHeredadosAlIniciar);
+                bugsProgramadosNuevos = _proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion
+                    ? 0
+                    : Mathf.Max(0, _proyectoActual.bugsNuevosEstimadosActualizacion);
+                _estadoBugs.Reiniciar(bugsProgramadosNuevos);
+            }
+            else
+            {
+                bugsActuales = 0;
+                ResumenCargaBugsProyecto cargaBugs = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(
+                    _proyectoActual, anoInicio, consolasJuego, empleadosManager);
+                bugsProgramadosNuevos = cargaBugs.bugsTotalesEstimados;
+                _estadoBugs.Reiniciar(bugsProgramadosNuevos);
+            }
 
             // Calcular metas de las barras de Diseño y Tecnología según complejidad y equipo actual
             EspecialidadCEO espCeo = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual();
@@ -251,14 +292,17 @@ namespace GameStudioDeals.UI.Gameplay
             if (_estadoBarras == null) _estadoBarras = new EstadoBarrasDesarrollo();
             _estadoBarras.Reiniciar(metasBarras.metaDiseno, metasBarras.metaTecnologia);
 
-            semanasTotales = Mathf.Max(2, metasBarras.semanasEstimadasConEquipoActual);
+            semanasTotales = Mathf.Max(1, metasBarras.semanasEstimadasConEquipoActual);
             _diasTotales = Mathf.Max(7, metasBarras.diasEstimadosConEquipoActual);
             _diasTranscurridos = 0;
             _contadorDiasBurbuja = 0;
 
             enDesarrollo = true;
             listoParaLanzar = false;
-            faseActual = FaseDesarrolloJuego.Fase1PreProduccion;
+            faseActual = (_proyectoActual.esActualizacionPostLanzamiento &&
+                          _proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion)
+                ? FaseDesarrolloJuego.Fase3PulidoYQA
+                : FaseDesarrolloJuego.Fase1PreProduccion;
 
             _proyectoActual.enDesarrollo = true;
             _proyectoActual.finalizado = false;
@@ -270,7 +314,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             mensajeError = "";
-            Debug.Log($"[DesarrolloJuegoManager] Desarrollo por barras iniciado: '{_proyectoActual.nombreVideojuego}' (Meta Dis: {metasBarras.metaDiseno}, Meta Tech: {metasBarras.metaTecnologia}, Bugs: {cargaBugs.bugsTotalesEstimados}, Ritmo est.: {metasBarras.etiquetaRitmoEstimado}).");
+            Debug.Log($"[DesarrolloJuegoManager] Desarrollo iniciado: '{_proyectoActual.nombreVideojuego}' (Meta Dis: {metasBarras.metaDiseno}, Meta Tech: {metasBarras.metaTecnologia}, Bugs heredados: {bugsActuales}, Bugs nuevos: {bugsProgramadosNuevos}, Ritmo est.: {metasBarras.etiquetaRitmoEstimado}).");
             OnDesarrolloIniciado?.Invoke(_proyectoActual);
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
             return true;
@@ -361,8 +405,14 @@ namespace GameStudioDeals.UI.Gameplay
             progresoPorcentaje = Mathf.Clamp(_estadoBarras.ProgresoGlobal01 * 100f, 0f, 100f);
             _proyectoActual.progresoDesarrollo01 = progresoPorcentaje / 100f;
 
-            // Actualizar fase según tramo de progreso (70% = cierre de código e inicio de Pulido y QA)
-            if (progresoPorcentaje < 35f)
+            // Actualizar fase según tramo de progreso (los Parches se mantienen en Depuración QA de principio a fin)
+            bool esParcheActivo = _proyectoActual.esActualizacionPostLanzamiento &&
+                                  _proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion;
+            if (esParcheActivo)
+            {
+                faseActual = FaseDesarrolloJuego.Fase3PulidoYQA;
+            }
+            else if (progresoPorcentaje < 35f)
             {
                 faseActual = FaseDesarrolloJuego.Fase1PreProduccion;
             }
@@ -375,20 +425,29 @@ namespace GameStudioDeals.UI.Gameplay
                 faseActual = FaseDesarrolloJuego.Fase3PulidoYQA;
             }
 
-            // 2. Generación progresiva de bugs según mecánicas + depuración diaria activa por CEO y Testers QA
+            // 2. Generación progresiva de bugs + depuración diaria activa por CEO y equipo QA
             if (_estadoBugs != null)
             {
-                float capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual, false, espCeo);
-                float multFaseTesters = SistemaBugsYDepuracion.ObtenerMultiplicadorFaseTesters(faseActual);
-                float capTesters = empleadosManager != null
-                    ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(multFaseTesters)
-                    : 0f;
+                float capCEO;
+                float capEquipo;
+                if (esParcheActivo)
+                {
+                    SistemaPostLanzamiento.CalcularDepuracionDiariaParche(empleadosManager, espCeo, out capCEO, out capEquipo);
+                }
+                else
+                {
+                    capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual, false, espCeo);
+                    float multFaseTesters = SistemaBugsYDepuracion.ObtenerMultiplicadorFaseTesters(faseActual);
+                    capEquipo = empleadosManager != null
+                        ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(multFaseTesters)
+                        : 0f;
+                }
 
                 _estadoBugs.AvanzarUnDia(
                     progresoPorcentaje / 100f,
                     ref bugsActuales,
                     capCEO,
-                    capTesters,
+                    capEquipo,
                     out int bugsNuevosHoy,
                     out int bugsCorregidosHoy);
 
@@ -654,10 +713,56 @@ namespace GameStudioDeals.UI.Gameplay
                 ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
                 : (logicaVideoJuegos != null ? logicaVideoJuegos.FechaActualJuego : new FechaCalendario(1, 1, 2000));
 
+            // Flujo dedicado para Actualizaciones Post-Lanzamiento (Parches, DLCs y Temporadas GaaS)
+            if (lanzado.esActualizacionPostLanzamiento)
+            {
+                int bugsNuevosGenerados = _estadoBugs != null ? _estadoBugs.bugsYaGenerados : 0;
+
+                lanzado.enDesarrollo = false;
+                lanzado.finalizado = true;
+                lanzado.progresoDesarrollo01 = 1f;
+                lanzado.anoLanzamiento = fechaActual.ano;
+                lanzado.bugsActualesEnVivo = bugsFinal;
+
+                enDesarrollo = false;
+                listoParaLanzar = false;
+                faseActual = FaseDesarrolloJuego.Inactivo;
+                _proyectoActual = null;
+
+                if (studioHudController != null)
+                {
+                    studioHudController.SetNoActiveProject();
+                }
+
+                VentasMensualesJuego ventasPost = FindAnyObjectByType<VentasMensualesJuego>(FindObjectsInactive.Include);
+                Anuncios anunciosPost = FindAnyObjectByType<Anuncios>(FindObjectsInactive.Include);
+                ResultadoLanzamientoPost resPost = SistemaPostLanzamiento.FinalizarYLanzarActualizacion(
+                    lanzado,
+                    bugsFinal,
+                    bugsNuevosGenerados,
+                    fechaActual,
+                    logicaVideoJuegos,
+                    ventasPost,
+                    studioHudController,
+                    anunciosPost);
+
+                Debug.Log($"[DesarrolloJuegoManager] ¡POST-LANZAMIENTO ({fechaActual})! {resPost.resumenNarrativo}");
+                OnProgresoActualizado?.Invoke(0f, faseActual);
+                OnJuegoLanzado?.Invoke(lanzado, disenoFinal, techFinal, bugsFinal);
+                OnActualizacionPostLanzada?.Invoke(resPost);
+
+                // Mostrar modal compacto de resultados post-lanzamiento
+                InterfazActualizarJuegos uiPost = FindAnyObjectByType<InterfazActualizarJuegos>(FindObjectsInactive.Include);
+                if (uiPost == null) uiPost = gameObject.AddComponent<InterfazActualizarJuegos>();
+                uiPost.MostrarModalResultadoPostLanzamiento(resPost);
+                return true;
+            }
+
             lanzado.enDesarrollo = false;
             lanzado.finalizado = true;
             lanzado.progresoDesarrollo01 = 1f;
             lanzado.anoLanzamiento = fechaActual.ano;
+            lanzado.bugsActualesEnVivo = bugsFinal;
 
             // Evaluar cada consola seleccionada contra la fecha actual del juego sin bloquear el lanzamiento
             System.Collections.Generic.List<VideoJuegos.ResultadoLanzamientoConsola> evalConsolas =

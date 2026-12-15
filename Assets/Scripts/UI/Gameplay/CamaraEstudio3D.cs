@@ -251,6 +251,12 @@ namespace GameStudioDeals.UI.Gameplay
             InterfazSelectorSagaRemake saga = FindAnyObjectByType<InterfazSelectorSagaRemake>();
             if (saga != null && saga.EstaAbierto) return true;
 
+            InterfazActualizarJuegos actPost = FindAnyObjectByType<InterfazActualizarJuegos>();
+            if (actPost != null && actPost.EstaAbierto) return true;
+
+            InterfazMarketingYOfertas mktOf = FindAnyObjectByType<InterfazMarketingYOfertas>();
+            if (mktOf != null && mktOf.EstaAbierto) return true;
+
             InterfazAnuncios an = FindAnyObjectByType<InterfazAnuncios>();
             if (an != null && an.EstaAbierto) return true;
 

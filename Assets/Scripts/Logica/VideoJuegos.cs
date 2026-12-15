@@ -153,8 +153,27 @@ namespace GameStudioDeals.UI.Gameplay
             public int exigenciaGraficaOriginalRemake = 0;
             public int misionesSecundariasOriginalesRemake = 0;
 
+            [Header("Estado Vivo Post-Lanzamiento (Bugs persistentes, Parches, DLCs y Temporadas)")]
+            public int bugsActualesEnVivo = 0;
+            public int parchesPublicados = 0;
+            public int dlcsPublicados = 0;
+            public int temporadasPublicadas = 0;
+            public long ingresosExtraPostLanzamientoUSD = 0L;
+
+            [Header("Metadatos cuando este proyecto es un Parche / DLC / Temporada")]
+            public bool esActualizacionPostLanzamiento = false;
+            public TipoActualizacionPostLanzamiento tipoActualizacionPost = TipoActualizacionPostLanzamiento.Ninguna;
+            public AlcanceActualizacionPost alcanceActualizacionPost = AlcanceActualizacionPost.Estandar;
+            public string idJuegoBaseActualizacion = "";
+            public string nombreJuegoBaseActualizacion = "";
+            public int bugsHeredadosAlIniciar = 0;
+            public int bugsNuevosEstimadosActualizacion = 0;
+            public int precioVentaDLCUSD = 0;
+
             public bool EsSecuela => tipoProyecto == TipoProyectoHype.Secuela;
             public bool EsRemake => tipoProyecto == TipoProyectoHype.Remake;
+            public bool EsJuegoComoServicio => juegoComoServicio != null && juegoComoServicio.activarJuegoComoServicio;
+            public string VersionActualTexto => $"v1.{Math.Max(0, parchesPublicados)}";
         }
 
         [Header("Nombre y Costo de Producción Total Acumulado (USD)")]

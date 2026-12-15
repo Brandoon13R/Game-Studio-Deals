@@ -524,6 +524,23 @@ namespace GameStudioDeals.UI.Gameplay
                 _contenedorBotonLanzar.SetActive(desarrolloManager.ListoParaLanzar);
             }
 
+            if (_txtBtnLanzar != null)
+            {
+                if (proy != null && proy.esActualizacionPostLanzamiento)
+                {
+                    _txtBtnLanzar.text = proy.tipoActualizacionPost switch
+                    {
+                        TipoActualizacionPostLanzamiento.ParcheCorreccion => "PUBLICAR PARCHE",
+                        TipoActualizacionPostLanzamiento.TemporadaGaaS    => "LANZAR TEMPORADA",
+                        _                                                 => "LANZAR DLC"
+                    };
+                }
+                else
+                {
+                    _txtBtnLanzar.text = "LANZAR JUEGO";
+                }
+            }
+
             ActualizarContadoresEnVivo();
             AplicarTemaVisual();
 

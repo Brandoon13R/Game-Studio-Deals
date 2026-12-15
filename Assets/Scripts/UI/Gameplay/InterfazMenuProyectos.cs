@@ -37,6 +37,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private InterfazMotoresGraficos interfazMotoresGraficos;
         [SerializeField] private InterfazPortJuego interfazPortJuego;
         [SerializeField] private InterfazSelectorSagaRemake interfazSelectorSagaRemake;
+        [SerializeField] private InterfazActualizarJuegos interfazActualizarJuegos;
         [SerializeField] private MenuThemeController themeController;
         [SerializeField] private GameHUDController gameHudController;
 
@@ -115,6 +116,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (interfazMotoresGraficos == null) interfazMotoresGraficos = GetComponent<InterfazMotoresGraficos>() ?? FindAnyObjectByType<InterfazMotoresGraficos>(FindObjectsInactive.Include);
             if (interfazPortJuego == null) interfazPortJuego = GetComponent<InterfazPortJuego>() ?? FindAnyObjectByType<InterfazPortJuego>(FindObjectsInactive.Include);
             if (interfazSelectorSagaRemake == null) interfazSelectorSagaRemake = GetComponent<InterfazSelectorSagaRemake>() ?? FindAnyObjectByType<InterfazSelectorSagaRemake>(FindObjectsInactive.Include);
+            if (interfazActualizarJuegos == null) interfazActualizarJuegos = GetComponent<InterfazActualizarJuegos>() ?? FindAnyObjectByType<InterfazActualizarJuegos>(FindObjectsInactive.Include);
             if (themeController == null) themeController = FindAnyObjectByType<MenuThemeController>(FindObjectsInactive.Include);
             if (gameHudController == null) gameHudController = GetComponent<GameHUDController>() ?? FindAnyObjectByType<GameHUDController>(FindObjectsInactive.Include);
         }
@@ -312,6 +314,20 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        private void OnActualizarJuegosSeleccionado()
+        {
+            ResolverReferencias();
+            CerrarMenuProyectos();
+            if (interfazActualizarJuegos == null)
+            {
+                interfazActualizarJuegos = gameObject.AddComponent<InterfazActualizarJuegos>();
+            }
+            if (interfazActualizarJuegos != null)
+            {
+                interfazActualizarJuegos.AbrirActualizarJuegos(_fuenteUI);
+            }
+        }
+
         private void OnAbrirLaboratorioIDSeleccionado(CategoriaInvestigacion? categoria = null)
         {
             ResolverReferencias();
@@ -461,12 +477,12 @@ namespace GameStudioDeals.UI.Gameplay
             _tarjetas[4] = CrearTarjetaProyecto(
                 gridCont.transform,
                 "Tarjeta_ActualizarVivo",
-                titulo: "Juego\nEn Vivo",
-                badge: "PRÓXIMAMENTE",
-                descripcion: "Lanza parches, expansiones y contenido recurrente para títulos activos y juegos como servicio.",
-                accionInferior: "Próximamente",
-                habilitada: false,
-                onClick: null);
+                titulo: "Actualizar\nJuegos",
+                badge: "DISPONIBLE",
+                descripcion: "Lanza parches para reducir bugs vivos, desarrolla DLCs/Expansiones y publica Temporadas para juegos como servicio.",
+                accionInferior: "ACTUALIZAR JUEGO  →",
+                habilitada: true,
+                onClick: OnActualizarJuegosSeleccionado);
 
             _lineaDivisoriaFooter = CrearLineaDivisoria(contenido.transform, "LineaDivisoriaFooter");
 

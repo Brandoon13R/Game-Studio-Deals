@@ -775,8 +775,8 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Activa una rebaja temporal (por defecto -35%) durante el mes actual:
-        /// reduce el precio unitario temporalmente pero dispara el volumen de copias (+85% a +140%)
+        /// Activa una rebaja temporal (-20%, -35%, -50% o -75%) durante el mes actual:
+        /// reduce el precio unitario temporalmente pero dispara el volumen de copias (+55% a +210%)
         /// generando un pico inmediato en la gráfica y atrayendo nuevos fans.
         /// </summary>
         public bool ActivarOfertaTemporal(string idJuego, int porcentajeDescuento, out string mensaje)
@@ -790,12 +790,14 @@ namespace GameStudioDeals.UI.Gameplay
                 return false;
             }
 
-            int desc = Mathf.Clamp(porcentajeDescuento, 15, 60);
+            int desc = Mathf.Clamp(porcentajeDescuento, 15, 75);
             ciclo.porcentajeOfertaActiva = desc;
             ciclo.ultimoMesOferta = ciclo.mesActual;
 
-            // En Cola Larga (Mes 7+) las rebajas tienen aún más elasticidad relativa
-            float multVolumenExtra = desc >= 45 ? 1.35f : 0.85f;
+            // Elasticidad realista por nivel de descuento (-20% -> +55%, -35% -> +95%, -50% -> +145%, -75% -> +210%)
+            float multVolumenExtra = desc >= 70 ? 2.10f
+                : (desc >= 45 ? 1.45f
+                : (desc >= 30 ? 0.95f : 0.55f));
             if (ciclo.mesActual > DuracionCicloMeses) multVolumenExtra += 0.35f;
 
             AplicarImpulsoObjetivoMesActual(ciclo, multVolumenExtra, fraccionArrastreSiguienteMes: 0.15f);
@@ -806,9 +808,17 @@ namespace GameStudioDeals.UI.Gameplay
                 studioHudController.SumarFansEstudio(fansOferta);
             }
 
-            mensaje = $"¡Oferta -{desc}% activa este mes! +{Mathf.RoundToInt(multVolumenExtra * 100f)}% copias esperadas.";
+            mensaje = $"¡Oferta -{desc}% activa este mes en {ciclo.nombreJuego}! +{Mathf.RoundToInt(multVolumenExtra * 100f)}% demanda esperada.";
             OnListaCiclosActualizada?.Invoke();
             return true;
+        }
+
+        public static int CalcularRepunteEstimadoOfertaPorcentaje(CicloVentasActivo ciclo, int porcentajeDescuento)
+        {
+            int desc = Mathf.Clamp(porcentajeDescuento, 15, 75);
+            float mult = desc >= 70 ? 2.10f : (desc >= 45 ? 1.45f : (desc >= 30 ? 0.95f : 0.55f));
+            if (ciclo != null && ciclo.mesActual > DuracionCicloMeses) mult += 0.35f;
+            return Mathf.RoundToInt(mult * 100f);
         }
 
         /// <summary>
@@ -865,6 +875,20 @@ namespace GameStudioDeals.UI.Gameplay
             float basePrecio = Mathf.Max(1f, ciclo.precioVenta);
             if (ciclo.porcentajeOfertaActiva <= 0) return basePrecio;
             return Mathf.Max(1f, basePrecio * (1f - (ciclo.porcentajeOfertaActiva / 100f)));
+        }
+
+        public CicloVentasActivo BuscarCicloActivoPorIdONombre(string idJuego, string nombreJuego)
+        {
+            if (!string.IsNullOrWhiteSpace(idJuego))
+            {
+                CicloVentasActivo porId = BuscarCicloActivo(idJuego);
+                if (porId != null) return porId;
+            }
+            if (!string.IsNullOrWhiteSpace(nombreJuego))
+            {
+                return BuscarCicloActivo(nombreJuego);
+            }
+            return null;
         }
 
         public CicloVentasActivo BuscarCicloActivo(string idONombreJuego)

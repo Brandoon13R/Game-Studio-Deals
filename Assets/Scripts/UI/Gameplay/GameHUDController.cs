@@ -54,6 +54,10 @@ namespace GameStudioDeals.UI.Gameplay
         [Header("Plantas y Oficinas (Pantalla Completa)")]
         [SerializeField] private InterfazPlantas interfazPlantas;
 
+        [Header("Marketing, Ofertas y Actualizaciones Post-Lanzamiento")]
+        [SerializeField] private InterfazMarketingYOfertas interfazMarketingYOfertas;
+        [SerializeField] private InterfazActualizarJuegos interfazActualizarJuegos;
+
         [Header("Guardar Partida & Menú 3 Rayas")]
         [SerializeField] private GuardarPartida guardarPartida;
 
@@ -245,6 +249,22 @@ namespace GameStudioDeals.UI.Gameplay
             if (FindAnyObjectByType<InterfazInvestigacion>(FindObjectsInactive.Include) == null)
             {
                 gameObject.AddComponent<InterfazInvestigacion>();
+            }
+            if (interfazMarketingYOfertas == null)
+            {
+                interfazMarketingYOfertas = GetComponent<InterfazMarketingYOfertas>() ?? FindAnyObjectByType<InterfazMarketingYOfertas>(FindObjectsInactive.Include);
+            }
+            if (interfazMarketingYOfertas == null)
+            {
+                interfazMarketingYOfertas = gameObject.AddComponent<InterfazMarketingYOfertas>();
+            }
+            if (interfazActualizarJuegos == null)
+            {
+                interfazActualizarJuegos = GetComponent<InterfazActualizarJuegos>() ?? FindAnyObjectByType<InterfazActualizarJuegos>(FindObjectsInactive.Include);
+            }
+            if (interfazActualizarJuegos == null)
+            {
+                interfazActualizarJuegos = gameObject.AddComponent<InterfazActualizarJuegos>();
             }
             if (guardarPartida == null)
             {
@@ -648,8 +668,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (marketingActionButton != null)
             {
                 marketingActionButton.onClick.RemoveAllListeners();
-                marketingActionButton.onClick.AddListener(() =>
-                    OpenFeatureModal("Marketing", "Lanza campañas en revistas especializadas, televisión, demos en ferias y eventos internacionales para aumentar el hype."));
+                marketingActionButton.onClick.AddListener(OnMarketingActionButtonClicked);
             }
 
             if (floorsActionButton != null)
@@ -817,6 +836,30 @@ namespace GameStudioDeals.UI.Gameplay
 
             TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
             interfazPlantas.AbrirInterfazPlantas(fuente);
+        }
+
+        public void OnMarketingActionButtonClicked()
+        {
+            CloseFeatureModal();
+            if (interfazMenuProyectos != null && interfazMenuProyectos.EstaAbierto) interfazMenuProyectos.CerrarMenuProyectos();
+            if (interfazEmpleados != null && interfazEmpleados.EstaAbierto) interfazEmpleados.CerrarInterfazEmpleados();
+            if (interfazExclusividades != null && interfazExclusividades.EstaAbierto) interfazExclusividades.CerrarInterfazExclusividades();
+            if (interfazEstadisticas != null && interfazEstadisticas.EstaAbierto) interfazEstadisticas.CerrarEstadisticas();
+            if (interfazPlantas != null && interfazPlantas.EstaAbierto) interfazPlantas.CerrarInterfazPlantas();
+            if (interfazActualizarJuegos != null && interfazActualizarJuegos.EstaAbierto) interfazActualizarJuegos.CerrarInterfaz();
+            if (guardarPartida != null) guardarPartida.EstablecerMenuDesplegableAbierto(false);
+
+            if (interfazMarketingYOfertas == null)
+            {
+                interfazMarketingYOfertas = GetComponent<InterfazMarketingYOfertas>() ?? FindAnyObjectByType<InterfazMarketingYOfertas>(FindObjectsInactive.Include);
+            }
+            if (interfazMarketingYOfertas == null)
+            {
+                interfazMarketingYOfertas = gameObject.AddComponent<InterfazMarketingYOfertas>();
+            }
+
+            TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
+            interfazMarketingYOfertas.AbrirInterfaz(fuente, InterfazMarketingYOfertas.PestanaComercial.OfertasYRebajas);
         }
 
         public void OnNewGameActionButtonClicked()
