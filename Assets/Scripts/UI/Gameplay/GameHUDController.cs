@@ -250,6 +250,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<InterfazInvestigacion>();
             }
+            if (FindAnyObjectByType<ContratosSoftware>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<ContratosSoftware>();
+            }
             if (interfazMarketingYOfertas == null)
             {
                 interfazMarketingYOfertas = GetComponent<InterfazMarketingYOfertas>() ?? FindAnyObjectByType<InterfazMarketingYOfertas>(FindObjectsInactive.Include);

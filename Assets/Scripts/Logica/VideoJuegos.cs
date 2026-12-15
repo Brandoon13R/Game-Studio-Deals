@@ -170,6 +170,16 @@ namespace GameStudioDeals.UI.Gameplay
             public int bugsNuevosEstimadosActualizacion = 0;
             public int precioVentaDLCUSD = 0;
 
+            [Header("Metadatos cuando este proyecto es un Contrato Externo / Encargo de Software")]
+            public bool esContratoExterno = false;
+            public string idContratoExterno = "";
+            public string nombreEmpresaContrato = "";
+            public int metaDisenoContrato = 0;
+            public int metaTecnologiaContrato = 0;
+            public int bugsInicialesContrato = 0;
+            public int diasPlazoContrato = 0;
+            public long pagoTotalContratoUSD = 0L;
+
             public bool EsSecuela => tipoProyecto == TipoProyectoHype.Secuela;
             public bool EsRemake => tipoProyecto == TipoProyectoHype.Remake;
             public bool EsJuegoComoServicio => juegoComoServicio != null && juegoComoServicio.activarJuegoComoServicio;

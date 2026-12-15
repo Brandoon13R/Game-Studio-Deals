@@ -62,11 +62,16 @@ namespace GameStudioDeals.UI.Gameplay
         private int _diasTotales = 1;
         private int _diasTranscurridos = 0;
         private int _contadorDiasBurbuja = 0;
+        private int _diasRestantesPlazoContrato = 0;
 
         public VideoJuegos.DatosProyectoVideojuego ProyectoActual => _proyectoActual;
         public InformeResenasLanzamiento UltimoInformeResenas => _ultimoInformeResenas;
         public EstadoDepuracionBugs EstadoBugsActual => _estadoBugs;
         public EstadoBarrasDesarrollo EstadoBarrasActual => _estadoBarras;
+        public bool EsContratoExternoActivo => _proyectoActual != null && _proyectoActual.esContratoExterno;
+        public int DiasRestantesPlazoContrato => Mathf.Max(0, _diasRestantesPlazoContrato);
+        public bool PuedeEntregarContratoManualmente =>
+            EsContratoExternoActivo && (listoParaLanzar || (_estadoBarras != null && _estadoBarras.AmbasBarrasCompletas));
         public int MetaDiseno => _estadoBarras != null ? _estadoBarras.metaDiseno : 100;
         public int MetaTecnologia => _estadoBarras != null ? _estadoBarras.metaTecnologia : 100;
         public float ProgresoDiseno01 => _estadoBarras != null ? _estadoBarras.RatioDiseno01 : 0f;
@@ -91,6 +96,14 @@ namespace GameStudioDeals.UI.Gameplay
         {
             get
             {
+                if (_proyectoActual != null && _proyectoActual.esContratoExterno)
+                {
+                    if (listoParaLanzar) return "¡Contrato 100% — Listo para Entregar!";
+                    if (_estadoBarras != null && _estadoBarras.AmbasBarrasCompletas && bugsActuales > 0)
+                        return $"Contrato: Limpiando {bugsActuales} Bugs";
+                    return "Contrato Externo en Curso";
+                }
+
                 if (_proyectoActual != null && _proyectoActual.esActualizacionPostLanzamiento)
                 {
                     if (faseActual == FaseDesarrolloJuego.ListoParaLanzar)
@@ -127,6 +140,7 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnResenasGeneradas;
         public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnPostLanzamientoCompletado;
         public event Action<ResultadoLanzamientoPost> OnActualizacionPostLanzada;
+        public event Action<ResultadoEntregaContrato> OnContratoEntregado;
         public event Action OnDesarrolloCancelado;
 
         private void Awake()
@@ -268,7 +282,15 @@ namespace GameStudioDeals.UI.Gameplay
             if (_estadoBugs == null) _estadoBugs = new EstadoDepuracionBugs();
 
             int bugsProgramadosNuevos;
-            if (_proyectoActual.esActualizacionPostLanzamiento)
+            _diasRestantesPlazoContrato = 0;
+            if (_proyectoActual.esContratoExterno)
+            {
+                bugsActuales = 0;
+                bugsProgramadosNuevos = Mathf.Max(0, _proyectoActual.bugsInicialesContrato);
+                _estadoBugs.Reiniciar(bugsProgramadosNuevos);
+                _diasRestantesPlazoContrato = Mathf.Max(7, _proyectoActual.diasPlazoContrato);
+            }
+            else if (_proyectoActual.esActualizacionPostLanzamiento)
             {
                 bugsActuales = Mathf.Max(0, _proyectoActual.bugsHeredadosAlIniciar);
                 bugsProgramadosNuevos = _proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion
@@ -296,6 +318,7 @@ namespace GameStudioDeals.UI.Gameplay
             _diasTotales = Mathf.Max(7, metasBarras.diasEstimadosConEquipoActual);
             _diasTranscurridos = 0;
             _contadorDiasBurbuja = 0;
+            _diasRestantesPlazoContrato = 0;
 
             enDesarrollo = true;
             listoParaLanzar = false;
@@ -406,9 +429,15 @@ namespace GameStudioDeals.UI.Gameplay
             _proyectoActual.progresoDesarrollo01 = progresoPorcentaje / 100f;
 
             // Actualizar fase según tramo de progreso (los Parches se mantienen en Depuración QA de principio a fin)
+            bool esContratoActivo = _proyectoActual.esContratoExterno;
             bool esParcheActivo = _proyectoActual.esActualizacionPostLanzamiento &&
                                   _proyectoActual.tipoActualizacionPost == TipoActualizacionPostLanzamiento.ParcheCorreccion;
-            if (esParcheActivo)
+            if (esContratoActivo)
+            {
+                _diasRestantesPlazoContrato = Mathf.Max(0, _diasRestantesPlazoContrato - 1);
+            }
+
+            if (esParcheActivo || (esContratoActivo && (_estadoBarras.AmbasBarrasCompletas || progresoPorcentaje >= 65f)))
             {
                 faseActual = FaseDesarrolloJuego.Fase3PulidoYQA;
             }
@@ -430,9 +459,18 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 float capCEO;
                 float capEquipo;
-                if (esParcheActivo)
+                if (esParcheActivo || (esContratoActivo && _estadoBarras.AmbasBarrasCompletas))
                 {
+                    // Cuando las barras del contrato ya terminaron (o es un parche), todo el equipo caza los bugs restantes
                     SistemaPostLanzamiento.CalcularDepuracionDiariaParche(empleadosManager, espCeo, out capCEO, out capEquipo);
+                }
+                else if (esContratoActivo)
+                {
+                    capCEO = SistemaBugsYDepuracion.ObtenerCapacidadDepuracionDiariaCEO(faseActual, true, espCeo);
+                    float multFaseTesters = SistemaBugsYDepuracion.ObtenerMultiplicadorFaseTesters(faseActual, true);
+                    capEquipo = empleadosManager != null
+                        ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(multFaseTesters)
+                        : 0f;
                 }
                 else
                 {
@@ -477,7 +515,38 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 4. Finalizar exactamente al llenar ambas barras (Diseño 100% y Tecnología 100%)
+            // 4. Control especial de contratos externos (fecha límite automática y 0 bugs para 100%)
+            if (esContratoActivo)
+            {
+                bool barrasListas = _estadoBarras.AmbasBarrasCompletas || progresoPorcentaje >= 100f;
+                if (barrasListas && bugsActuales <= 0)
+                {
+                    progresoPorcentaje = 100f;
+                    _proyectoActual.progresoDesarrollo01 = 1f;
+                    listoParaLanzar = true;
+                    faseActual = FaseDesarrolloJuego.ListoParaLanzar;
+                    if (studioHudController != null) studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, 1f);
+                    OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
+                    OnDesarrolloListoParaLanzar?.Invoke(_proyectoActual);
+                    return;
+                }
+
+                if (_diasRestantesPlazoContrato <= 0)
+                {
+                    // Fecha límite alcanzada: entrega automática con el porcentaje alcanzado
+                    EntregarContratoActual(entregadoPorVencimiento: true);
+                    return;
+                }
+
+                if (studioHudController != null)
+                {
+                    studioHudController.SetActiveProject(_proyectoActual.nombreVideojuego, _proyectoActual.progresoDesarrollo01);
+                }
+                OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
+                return;
+            }
+
+            // 4b. Finalizar exactamente al llenar ambas barras (Diseño 100% y Tecnología 100%)
             if (_estadoBarras.AmbasBarrasCompletas || progresoPorcentaje >= 100f)
             {
                 progresoPorcentaje = 100f;
@@ -695,9 +764,58 @@ namespace GameStudioDeals.UI.Gameplay
         /// contra la fecha actual (aplicando "Último título de la consola" y 0.330f solo a las retiradas),
         /// limpia el estado activo y dispara OnJuegoLanzado.
         /// </summary>
+        public bool EntregarContratoActual(bool entregadoPorVencimiento)
+        {
+            if (_proyectoActual == null || !_proyectoActual.esContratoExterno) return false;
+            ResolverReferencias();
+
+            VideoJuegos.DatosProyectoVideojuego contratoProy = _proyectoActual;
+            int disLogrado = _estadoBarras != null ? Mathf.RoundToInt(_estadoBarras.progresoDisenoAcum) : puntosDiseno;
+            int techLograda = _estadoBarras != null ? Mathf.RoundToInt(_estadoBarras.progresoTecnologiaAcum) : puntosTecnologia;
+            int bugsFin = bugsActuales;
+            int diasUsados = _diasTranscurridos;
+
+            enDesarrollo = false;
+            listoParaLanzar = false;
+            faseActual = FaseDesarrolloJuego.Inactivo;
+            _proyectoActual = null;
+            _diasRestantesPlazoContrato = 0;
+
+            if (studioHudController != null)
+            {
+                studioHudController.SetNoActiveProject();
+            }
+
+            ContratosSoftware gestorContratos = FindAnyObjectByType<ContratosSoftware>(FindObjectsInactive.Include);
+            if (gestorContratos == null) gestorContratos = gameObject.AddComponent<ContratosSoftware>();
+
+            ResultadoEntregaContrato resultado = gestorContratos.EvaluarYAplicarEntregaContrato(
+                contratoProy, disLogrado, techLograda, bugsFin, diasUsados, entregadoPorVencimiento);
+
+            Debug.Log($"[DesarrolloJuegoManager] Contrato entregado ({resultado.porcentajeCumplimiento}%): {resultado.resumen}");
+            OnProgresoActualizado?.Invoke(0f, faseActual);
+            OnContratoEntregado?.Invoke(resultado);
+
+            InterfazExclusividades uiContratos = FindAnyObjectByType<InterfazExclusividades>(FindObjectsInactive.Include);
+            if (uiContratos == null) uiContratos = gameObject.AddComponent<InterfazExclusividades>();
+            uiContratos.MostrarResultadoEntregaContrato(resultado);
+            return true;
+        }
+
         public bool LanzarJuegoActual()
         {
-            if (_proyectoActual == null || !listoParaLanzar)
+            if (_proyectoActual == null)
+            {
+                return false;
+            }
+
+            if (_proyectoActual.esContratoExterno)
+            {
+                if (!PuedeEntregarContratoManualmente) return false;
+                return EntregarContratoActual(entregadoPorVencimiento: false);
+            }
+
+            if (!listoParaLanzar)
             {
                 return false;
             }
@@ -977,6 +1095,7 @@ namespace GameStudioDeals.UI.Gameplay
             _diasTotales = 1;
             _diasTranscurridos = 0;
             _contadorDiasBurbuja = 0;
+            _diasRestantesPlazoContrato = 0;
 
             BurbujasProgresoUI burbujas = FindAnyObjectByType<BurbujasProgresoUI>(FindObjectsInactive.Include);
             if (burbujas != null)
@@ -1030,6 +1149,7 @@ namespace GameStudioDeals.UI.Gameplay
                 diasTotales = _diasTotales,
                 diasTranscurridos = _diasTranscurridos,
                 contadorDiasBurbuja = _contadorDiasBurbuja,
+                diasRestantesPlazoContrato = _diasRestantesPlazoContrato,
                 estadoBugs = _estadoBugs != null ? _estadoBugs.Clonar() : new EstadoDepuracionBugs(),
                 estadoBarras = _estadoBarras != null ? _estadoBarras.Clonar() : new EstadoBarrasDesarrollo()
             };
@@ -1069,6 +1189,9 @@ namespace GameStudioDeals.UI.Gameplay
             _diasTotales = Mathf.Max(7, datos.diasTotales > 0 ? datos.diasTotales : semanasTotales * 7);
             _diasTranscurridos = Mathf.Clamp(datos.diasTranscurridos, 0, _diasTotales);
             _contadorDiasBurbuja = Mathf.Max(0, datos.contadorDiasBurbuja);
+            _diasRestantesPlazoContrato = _proyectoActual.esContratoExterno
+                ? Mathf.Max(1, datos.diasRestantesPlazoContrato > 0 ? datos.diasRestantesPlazoContrato : _proyectoActual.diasPlazoContrato)
+                : 0;
 
             puntosDiseno = Mathf.Max(0, datos.puntosDiseno);
             puntosTecnologia = Mathf.Max(0, datos.puntosTecnologia);

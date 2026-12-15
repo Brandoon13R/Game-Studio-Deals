@@ -24,7 +24,24 @@ namespace GameStudioDeals.UI.Gameplay
         private enum PestanaExclusividad
         {
             Ofrecidas = 0,
-            Firmadas = 1
+            Firmadas = 1,
+            Encargos = 2
+        }
+
+        private class TarjetaEncargoSoftwareUI
+        {
+            public DatosContratoSoftware contrato;
+            public Image fondo;
+            public Image franja;
+            public TextMeshProUGUI txtNivelEmpresa;
+            public TextMeshProUGUI txtCaducidad;
+            public TextMeshProUGUI txtTitulo;
+            public TextMeshProUGUI txtDesc;
+            public TextMeshProUGUI txtRequisitos;
+            public TextMeshProUGUI txtPago;
+            public Button btnAceptar;
+            public Image bgBtnAceptar;
+            public TextMeshProUGUI txtBtnAceptar;
         }
 
         private class TarjetaExclusividadUI
@@ -48,6 +65,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         [Header("Referencias del Sistema")]
         [SerializeField] private Exclusividad logicaExclusividad;
+        [SerializeField] private ContratosSoftware logicaContratosSoftware;
+        [SerializeField] private TimeControlManager timeControlManager;
         [SerializeField] private MenuThemeController themeController;
 
         [Header("Recursos Visuales (Opcionales)")]
@@ -69,8 +88,13 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _subtituloHeaderText;
         private TextMeshProUGUI _resumenHeaderText;
 
-        // Barra lateral izquierda (2 botones funcionando como pestañas)
+        // Barra lateral izquierda (3 botones funcionando como pestañas: Encargos | Ofrecidas | Firmadas)
         private Image _sidebarFondoImage;
+        private Button _btnTabEncargos;
+        private Image _bgTabEncargos;
+        private Image _franjaTabEncargos;
+        private TextMeshProUGUI _txtTabEncargos;
+
         private Button _btnTabOfrecidas;
         private Image _bgTabOfrecidas;
         private Image _franjaTabOfrecidas;
@@ -80,6 +104,39 @@ namespace GameStudioDeals.UI.Gameplay
         private Image _bgTabFirmadas;
         private Image _franjaTabFirmadas;
         private TextMeshProUGUI _txtTabFirmadas;
+
+        // Pestaña 0: Encargos de Software (Contratos Externos)
+        private GameObject _panelEncargosObj;
+        private TextMeshProUGUI _tituloSeccionEncargos;
+        private TextMeshProUGUI _resumenStatsEncargosText;
+        private GameObject _estadoVacioEncargosObj;
+        private Image _estadoVacioEncargosBg;
+        private TextMeshProUGUI _estadoVacioEncargosText;
+        private GameObject _scrollEncargosObj;
+        private Image _scrollEncargosBg;
+        private RectTransform _contentEncargos;
+        private readonly List<TarjetaEncargoSoftwareUI> _tarjetasEncargos = new List<TarjetaEncargoSoftwareUI>();
+
+        // Modal compacto de resultado de entrega de contrato externo
+        private GameObject _modalResContratoRoot;
+        private CanvasGroup _modalResContratoCg;
+        private Image _veloResContrato;
+        private Image _ventanaResContratoBg;
+        private Image _franjaResContrato;
+        private TextMeshProUGUI _txtResCtrEtiqueta;
+        private TextMeshProUGUI _txtResCtrTitulo;
+        private TextMeshProUGUI _txtResCtrCumplimiento;
+        private TextMeshProUGUI _txtResCtrDesglose;
+        private TextMeshProUGUI _txtResCtrMonto;
+        private TextMeshProUGUI _txtResCtrResumen;
+        private Button _btnCerrarResContrato;
+        private Image _bgBtnCerrarResContrato;
+        private TextMeshProUGUI _txtBtnCerrarResContrato;
+        private bool _modalResContratoConstruido;
+        private bool _modalResContratoAbierto;
+        private bool _resCtrEsFalloGrave;
+        private bool _resCtrPausadoAntes;
+        private TimeControlManager.TimeSpeedState _resCtrVelAntes = TimeControlManager.TimeSpeedState.Speed1x;
 
         // Pestaña 1: Exclusividades Ofrecidas
         private GameObject _panelOfrecidasObj;
@@ -138,11 +195,11 @@ namespace GameStudioDeals.UI.Gameplay
         private bool _detalleEsFirmada;
         private bool _modalDetalleAbierto;
 
-        private PestanaExclusividad _pestanaActiva = PestanaExclusividad.Ofrecidas;
+        private PestanaExclusividad _pestanaActiva = PestanaExclusividad.Encargos;
         private bool _uiConstruida;
         private bool _estaAbierto;
 
-        public bool EstaAbierto => _estaAbierto;
+        public bool EstaAbierto => _estaAbierto || _modalResContratoAbierto;
 
         private void Awake()
         {
@@ -160,6 +217,11 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 logicaExclusividad.OnExclusividadesActualizadas += HandleExclusividadesActualizadas;
             }
+            if (logicaContratosSoftware != null)
+            {
+                logicaContratosSoftware.OnContratosActualizados -= HandleExclusividadesActualizadas;
+                logicaContratosSoftware.OnContratosActualizados += HandleExclusividadesActualizadas;
+            }
         }
 
         private void OnDisable()
@@ -172,11 +234,15 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 logicaExclusividad.OnExclusividadesActualizadas -= HandleExclusividadesActualizadas;
             }
+            if (logicaContratosSoftware != null)
+            {
+                logicaContratosSoftware.OnContratosActualizados -= HandleExclusividadesActualizadas;
+            }
         }
 
         private void Update()
         {
-            if (!_estaAbierto)
+            if (!_estaAbierto && !_modalResContratoAbierto)
             {
                 return;
             }
@@ -195,7 +261,11 @@ namespace GameStudioDeals.UI.Gameplay
 #endif
             if (escapePressed)
             {
-                if (_modalDetalleAbierto)
+                if (_modalResContratoAbierto)
+                {
+                    CerrarModalResultadoContrato();
+                }
+                else if (_modalDetalleAbierto)
                 {
                     CerrarModalDetalleOferta();
                 }
@@ -215,6 +285,20 @@ namespace GameStudioDeals.UI.Gameplay
             if (logicaExclusividad == null)
             {
                 logicaExclusividad = gameObject.AddComponent<Exclusividad>();
+            }
+
+            if (logicaContratosSoftware == null)
+            {
+                logicaContratosSoftware = GetComponent<ContratosSoftware>() ?? FindAnyObjectByType<ContratosSoftware>(FindObjectsInactive.Include);
+            }
+            if (logicaContratosSoftware == null)
+            {
+                logicaContratosSoftware = gameObject.AddComponent<ContratosSoftware>();
+            }
+
+            if (timeControlManager == null)
+            {
+                timeControlManager = GetComponent<TimeControlManager>() ?? FindAnyObjectByType<TimeControlManager>(FindObjectsInactive.Include);
             }
 
             if (themeController == null)
@@ -263,9 +347,13 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 logicaExclusividad.LimpiarOfertasDeEmpresasInactivas();
             }
+            if (logicaContratosSoftware != null)
+            {
+                logicaContratosSoftware.AsegurarOfertasInicialesSiVacio();
+            }
 
-            ActualizarMensajeEstado("Revisa las exclusividades ofrecidas por las plataformas o consulta tus contratos activos.");
-            CambiarPestana(PestanaExclusividad.Ofrecidas);
+            ActualizarMensajeEstado("Acepta encargos de software para generar ingresos rápidos o negocia exclusividades con fabricantes de consolas.");
+            CambiarPestana(PestanaExclusividad.Encargos);
         }
 
         public void CerrarInterfazExclusividades()
@@ -367,6 +455,7 @@ namespace GameStudioDeals.UI.Gameplay
             }
         }
 
+        public void SeleccionarPestanaEncargos() => CambiarPestana(PestanaExclusividad.Encargos);
         public void SeleccionarPestanaOfrecidas() => CambiarPestana(PestanaExclusividad.Ofrecidas);
         public void SeleccionarPestanaFirmadas() => CambiarPestana(PestanaExclusividad.Firmadas);
 
@@ -374,6 +463,10 @@ namespace GameStudioDeals.UI.Gameplay
         {
             _pestanaActiva = nuevaPestana;
 
+            if (_panelEncargosObj != null)
+            {
+                _panelEncargosObj.SetActive(_pestanaActiva == PestanaExclusividad.Encargos);
+            }
             if (_panelOfrecidasObj != null)
             {
                 _panelOfrecidasObj.SetActive(_pestanaActiva == PestanaExclusividad.Ofrecidas);
@@ -385,6 +478,92 @@ namespace GameStudioDeals.UI.Gameplay
 
             RefrescarContenidoCompleto();
             AplicarTemaVisual();
+        }
+
+        private void OnAceptarEncargoSoftwareClicked(DatosContratoSoftware contrato)
+        {
+            if (contrato == null) return;
+            ResolverReferencias();
+            if (logicaContratosSoftware == null) return;
+
+            if (logicaContratosSoftware.AceptarContrato(contrato.idContrato, out string error))
+            {
+                CerrarInterfazExclusividades();
+            }
+            else
+            {
+                ActualizarMensajeEstado(error);
+            }
+        }
+
+        public void MostrarResultadoEntregaContrato(ResultadoEntregaContrato res)
+        {
+            ResolverReferencias();
+            if (fuenteBold == null)
+            {
+                TextMeshProUGUI cualquierTmp = FindAnyObjectByType<TextMeshProUGUI>();
+                if (cualquierTmp != null)
+                {
+                    fuenteBold = cualquierTmp.font;
+                    if (fuenteRegular == null) fuenteRegular = cualquierTmp.font;
+                }
+            }
+
+            if (!_modalResContratoConstruido)
+            {
+                ConstruirModalResultadoContrato();
+                _modalResContratoConstruido = true;
+            }
+
+            if (!_modalResContratoAbierto && timeControlManager != null)
+            {
+                _resCtrPausadoAntes = timeControlManager.CurrentSpeedState == TimeControlManager.TimeSpeedState.Paused;
+                _resCtrVelAntes = timeControlManager.CurrentSpeedState;
+                if (!_resCtrPausadoAntes) timeControlManager.SetSpeedState(TimeControlManager.TimeSpeedState.Paused);
+            }
+
+            _resCtrEsFalloGrave = res.esIncumplimientoGrave;
+            _txtResCtrEtiqueta.text = res.esIncumplimientoGrave
+                ? "CONTRATO EXTERNO  •  INCUMPLIMIENTO GRAVE"
+                : (res.porcentajeCumplimiento == 100
+                    ? "CONTRATO EXTERNO  •  ENTREGA IMPECABLE (100%)"
+                    : "CONTRATO EXTERNO  •  ENTREGA PARCIAL");
+            _txtResCtrTitulo.text = $"{res.tituloEncargo}";
+            _txtResCtrCumplimiento.text = $"Cumplimiento final: {res.porcentajeCumplimiento}%   •   Duración: {res.diasUsados} / {res.diasPlazo} días";
+            _txtResCtrDesglose.text = $"Diseño: {res.disenoLogrado} / {res.metaDiseno}   •   Tecnología: {res.techLograda} / {res.metaTecnologia}   •   Bugs restantes: {res.bugsRestantes}";
+            _txtResCtrMonto.text = res.esIncumplimientoGrave
+                ? $"MULTA APLICADA (-20%):  -${Math.Abs(res.montoFinalUSD):N0} USD"
+                : $"PAGO RECIBIDO:  +${res.montoFinalUSD:N0} USD  (de ${res.pagoPactadoUSD:N0} pactados)";
+            _txtResCtrResumen.text = res.resumen;
+
+            _modalResContratoAbierto = true;
+            _modalResContratoRoot.SetActive(true);
+            _modalResContratoRoot.transform.SetAsLastSibling();
+            _modalResContratoCg.alpha = 1f;
+            _modalResContratoCg.interactable = true;
+            _modalResContratoCg.blocksRaycasts = true;
+
+            AplicarTemaResultadoContrato();
+        }
+
+        private void CerrarModalResultadoContrato()
+        {
+            if (!_modalResContratoAbierto) return;
+            _modalResContratoAbierto = false;
+            if (_modalResContratoCg != null)
+            {
+                _modalResContratoCg.alpha = 0f;
+                _modalResContratoCg.interactable = false;
+                _modalResContratoCg.blocksRaycasts = false;
+            }
+            if (_modalResContratoRoot != null) _modalResContratoRoot.SetActive(false);
+
+            if (timeControlManager != null && !_resCtrPausadoAntes)
+            {
+                timeControlManager.SetSpeedState(_resCtrVelAntes != TimeControlManager.TimeSpeedState.Paused
+                    ? _resCtrVelAntes
+                    : TimeControlManager.TimeSpeedState.Speed1x);
+            }
         }
 
         private void OnAceptarOfertaClicked(int indiceOferta)
@@ -565,20 +744,20 @@ namespace GameStudioDeals.UI.Gameplay
             leftVlg.childForceExpandWidth = true;
             leftVlg.childForceExpandHeight = false;
 
-            _migasPanText = CrearTexto(leftCol.transform, "MigasPan", "CONTRATOS Y PLATAFORMAS  •  EXCLUSIVIDADES", 11f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _migasPanText = CrearTexto(leftCol.transform, "MigasPan", "CONTRATOS EXTERNOS Y PLATAFORMAS  •  ENCARGOS Y EXCLUSIVIDADES", 11f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
             _migasPanText.characterSpacing = 2.4f;
             _migasPanText.overflowMode = TextOverflowModes.Overflow;
             LayoutElement migasLe = _migasPanText.gameObject.AddComponent<LayoutElement>();
             migasLe.preferredHeight = 16f;
             migasLe.minHeight = 16f;
 
-            _tituloHeaderText = CrearTexto(leftCol.transform, "Titulo", "Exclusividades del Estudio", 22f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _tituloHeaderText = CrearTexto(leftCol.transform, "Titulo", "Contratos y Exclusividades", 22f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
             _tituloHeaderText.overflowMode = TextOverflowModes.Overflow;
             LayoutElement titLe = _tituloHeaderText.gameObject.AddComponent<LayoutElement>();
             titLe.preferredHeight = 32f;
             titLe.minHeight = 32f;
 
-            _subtituloHeaderText = CrearTexto(leftCol.transform, "Subtitulo", "Negocia contratos con fabricantes de consolas según el Hype de tus juegos", 12f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, usarBold: false);
+            _subtituloHeaderText = CrearTexto(leftCol.transform, "Subtitulo", "Acepta encargos de software por plazo para ganar dinero o negocia exclusividades de consola", 12f, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, usarBold: false);
             _subtituloHeaderText.overflowMode = TextOverflowModes.Overflow;
             LayoutElement subLe = _subtituloHeaderText.gameObject.AddComponent<LayoutElement>();
             subLe.preferredHeight = 16f;
@@ -619,11 +798,22 @@ namespace GameStudioDeals.UI.Gameplay
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Botón 1 (Arriba): Exclusividades Ofrecidas
+            // Botón 0 (Arriba): Encargos de Software Externos
+            CrearBotonPestanaLateral(
+                sidebar.transform,
+                "TabBtn_Encargos",
+                "ENCARGOS (0)\n<size=11>Contratos software</size>",
+                out _btnTabEncargos,
+                out _bgTabEncargos,
+                out _franjaTabEncargos,
+                out _txtTabEncargos);
+            _btnTabEncargos.onClick.AddListener(SeleccionarPestanaEncargos);
+
+            // Botón 1 (Medio): Exclusividades Ofrecidas
             CrearBotonPestanaLateral(
                 sidebar.transform,
                 "TabBtn_Ofrecidas",
-                "OFRECIDAS (0)\n<size=11>Ofertas recibidas</size>",
+                "EXCLUSIVAS (0)\n<size=11>Ofertas consolas</size>",
                 out _btnTabOfrecidas,
                 out _bgTabOfrecidas,
                 out _franjaTabOfrecidas,
@@ -690,8 +880,262 @@ namespace GameStudioDeals.UI.Gameplay
             colDer.transform.SetParent(parent, false);
             colDer.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
+            ConstruirPanelEncargos(colDer.transform);
             ConstruirPanelOfrecidas(colDer.transform);
             ConstruirPanelFirmadas(colDer.transform);
+        }
+
+        // ---------------------------------------------------------------------
+        // PESTAÑA 0: ENCARGOS DE SOFTWARE (CONTRATOS EXTERNOS)
+        // ---------------------------------------------------------------------
+        private void ConstruirPanelEncargos(Transform parent)
+        {
+            _panelEncargosObj = new GameObject("Panel_EncargosSoftware", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            _panelEncargosObj.transform.SetParent(parent, false);
+            EstirarRect(_panelEncargosObj.GetComponent<RectTransform>());
+
+            VerticalLayoutGroup vlg = _panelEncargosObj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            GameObject headerRow = new GameObject("CabeceraEncargos", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            headerRow.transform.SetParent(_panelEncargosObj.transform, false);
+            LayoutElement hrLe = headerRow.GetComponent<LayoutElement>();
+            hrLe.preferredHeight = 30f; hrLe.minHeight = 30f; hrLe.flexibleHeight = 0f;
+            HorizontalLayoutGroup hlg = headerRow.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 10f; hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true; hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
+
+            _tituloSeccionEncargos = CrearTexto(headerRow.transform, "TituloEncargos", "ENCARGOS DE SOFTWARE DISPONIBLES (0)", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            _tituloSeccionEncargos.characterSpacing = 1.6f;
+            _tituloSeccionEncargos.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _resumenStatsEncargosText = CrearTexto(headerRow.transform, "ResumenEncargos", "Completados: 0  •  Ganado: $0 USD", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineRight, usarBold: true);
+            _resumenStatsEncargosText.gameObject.AddComponent<LayoutElement>().preferredWidth = 340f;
+
+            GameObject zonaLista = new GameObject("ZonaListaEncargos", typeof(RectTransform), typeof(LayoutElement));
+            zonaLista.transform.SetParent(_panelEncargosObj.transform, false);
+            LayoutElement zlLe = zonaLista.GetComponent<LayoutElement>();
+            zlLe.flexibleHeight = 1f; zlLe.minHeight = 340f;
+
+            _estadoVacioEncargosObj = new GameObject("EstadoVacioEncargos", typeof(RectTransform), typeof(Image));
+            _estadoVacioEncargosObj.transform.SetParent(zonaLista.transform, false);
+            EstirarRect(_estadoVacioEncargosObj.GetComponent<RectTransform>());
+            _estadoVacioEncargosBg = _estadoVacioEncargosObj.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_estadoVacioEncargosBg);
+
+            _estadoVacioEncargosText = CrearTexto(
+                _estadoVacioEncargosObj.transform,
+                "TextoVacioEncargos",
+                "No hay contratos externos disponibles en este momento.\nLlegarán nuevas ofertas de empresas tecnológicas en los próximos días.",
+                13.5f, FontStyles.Normal, TextAlignmentOptions.Center, usarBold: false);
+            _estadoVacioEncargosText.textWrappingMode = TextWrappingModes.Normal;
+            EstirarRect(_estadoVacioEncargosText.rectTransform);
+
+            _scrollEncargosObj = new GameObject("ScrollEncargos", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            _scrollEncargosObj.transform.SetParent(zonaLista.transform, false);
+            EstirarRect(_scrollEncargosObj.GetComponent<RectTransform>());
+            _scrollEncargosBg = _scrollEncargosObj.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_scrollEncargosBg);
+
+            GameObject vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            vp.transform.SetParent(_scrollEncargosObj.transform, false);
+            RectTransform vpRt = vp.GetComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero; vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = new Vector2(10f, 10f); vpRt.offsetMax = new Vector2(-10f, -10f);
+
+            GameObject cnt = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            cnt.transform.SetParent(vp.transform, false);
+            _contentEncargos = cnt.GetComponent<RectTransform>();
+            _contentEncargos.anchorMin = new Vector2(0f, 1f); _contentEncargos.anchorMax = new Vector2(1f, 1f);
+            _contentEncargos.pivot = new Vector2(0.5f, 1f); _contentEncargos.anchoredPosition = Vector2.zero; _contentEncargos.sizeDelta = Vector2.zero;
+            VerticalLayoutGroup cntVlg = cnt.GetComponent<VerticalLayoutGroup>();
+            cntVlg.spacing = 8f; cntVlg.padding = new RectOffset(2, 2, 2, 8);
+            cntVlg.childControlWidth = true; cntVlg.childControlHeight = true;
+            cntVlg.childForceExpandWidth = true; cntVlg.childForceExpandHeight = false;
+            cnt.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = _scrollEncargosObj.GetComponent<ScrollRect>();
+            sr.viewport = vpRt; sr.content = _contentEncargos;
+            sr.horizontal = false; sr.vertical = true; sr.scrollSensitivity = 36f;
+        }
+
+        private TarjetaEncargoSoftwareUI CrearTarjetaEncargo(Transform parent, DatosContratoSoftware c)
+        {
+            var ui = new TarjetaEncargoSoftwareUI { contrato = c };
+
+            GameObject card = new GameObject($"Contrato_{c.idContrato}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            card.transform.SetParent(parent, false);
+            LayoutElement cLe = card.GetComponent<LayoutElement>();
+            cLe.minWidth = 0f; cLe.preferredWidth = 0f; cLe.flexibleWidth = 1f;
+            cLe.minHeight = 148f; cLe.preferredHeight = 148f; cLe.flexibleHeight = 0f;
+            ui.fondo = card.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(ui.fondo);
+
+            GameObject strip = new GameObject("Franja", typeof(RectTransform), typeof(Image));
+            strip.transform.SetParent(card.transform, false);
+            RectTransform stRt = strip.GetComponent<RectTransform>();
+            stRt.anchorMin = new Vector2(0f, 0f); stRt.anchorMax = new Vector2(0f, 1f);
+            stRt.pivot = new Vector2(0f, 0.5f); stRt.sizeDelta = new Vector2(4f, 0f);
+            ui.franja = strip.GetComponent<Image>(); ui.franja.raycastTarget = false;
+
+            GameObject inner = new GameObject("Inner", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            inner.transform.SetParent(card.transform, false);
+            RectTransform inRt = inner.GetComponent<RectTransform>();
+            inRt.anchorMin = Vector2.zero; inRt.anchorMax = Vector2.one;
+            inRt.offsetMin = new Vector2(14f, 8f); inRt.offsetMax = new Vector2(-12f, -8f);
+            VerticalLayoutGroup v = inner.GetComponent<VerticalLayoutGroup>();
+            v.spacing = 4f; v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+
+            // Fila 1: Nivel + Empresa | Caducidad
+            GameObject r1 = new GameObject("R1", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            r1.transform.SetParent(inner.transform, false);
+            LayoutElement r1Le = r1.GetComponent<LayoutElement>(); r1Le.minHeight = 18f; r1Le.preferredHeight = 18f; r1Le.flexibleHeight = 0f;
+            HorizontalLayoutGroup r1H = r1.GetComponent<HorizontalLayoutGroup>();
+            r1H.spacing = 8f; r1H.childControlWidth = true; r1H.childControlHeight = true; r1H.childForceExpandWidth = false;
+
+            ui.txtNivelEmpresa = CrearTexto(r1.transform, "Emp", $"{c.EtiquetaNivel}  •  {c.nombreEmpresaCliente}", 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            ui.txtNivelEmpresa.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            ui.txtCaducidad = CrearTexto(r1.transform, "Cad", $"Caduca en {c.diasParaCaducarOferta}d", 10f, FontStyles.Bold, TextAlignmentOptions.MidlineRight, usarBold: true);
+            ui.txtCaducidad.gameObject.AddComponent<LayoutElement>().preferredWidth = 115f;
+
+            // Fila 2: Título del encargo
+            ui.txtTitulo = CrearTexto(inner.transform, "Tit", c.tituloEncargo, 14.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            ui.txtTitulo.enableAutoSizing = true; ui.txtTitulo.fontSizeMin = 11f; ui.txtTitulo.fontSizeMax = 14.5f;
+            LayoutElement tLe = ui.txtTitulo.gameObject.AddComponent<LayoutElement>(); tLe.minHeight = 20f; tLe.preferredHeight = 20f; tLe.flexibleHeight = 0f;
+
+            // Fila 3: Descripción
+            ui.txtDesc = CrearTexto(inner.transform, "Desc", c.descripcion, 10.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft, usarBold: false);
+            ui.txtDesc.textWrappingMode = TextWrappingModes.Normal; ui.txtDesc.overflowMode = TextOverflowModes.Ellipsis;
+            LayoutElement dLe = ui.txtDesc.gameObject.AddComponent<LayoutElement>(); dLe.minHeight = 26f; dLe.preferredHeight = 26f; dLe.flexibleHeight = 0f;
+
+            // Fila 4: Requisitos exactos (Diseño, Tecnología, Bugs y Plazo)
+            ui.txtRequisitos = CrearTexto(inner.transform, "Req",
+                $"Diseño: {c.metaDiseno}  •  Tecnología: {c.metaTecnologia}  •  Bugs: {c.bugsObjetivo}  •  Plazo: {c.diasPlazoEntrega} días (~{c.SemanasPlazoAprox} sem.)",
+                10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            LayoutElement rqLe = ui.txtRequisitos.gameObject.AddComponent<LayoutElement>(); rqLe.minHeight = 18f; rqLe.preferredHeight = 18f; rqLe.flexibleHeight = 0f;
+
+            // Fila 5: Pago total + Botón Aceptar
+            GameObject r5 = new GameObject("R5", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            r5.transform.SetParent(inner.transform, false);
+            LayoutElement r5Le = r5.GetComponent<LayoutElement>(); r5Le.minHeight = 32f; r5Le.preferredHeight = 32f; r5Le.flexibleHeight = 0f;
+            HorizontalLayoutGroup r5H = r5.GetComponent<HorizontalLayoutGroup>();
+            r5H.spacing = 10f; r5H.childAlignment = TextAnchor.MiddleLeft;
+            r5H.childControlWidth = true; r5H.childControlHeight = true; r5H.childForceExpandWidth = false;
+
+            ui.txtPago = CrearTexto(r5.transform, "Pago", $"<b>${c.pagoTotalUSD:N0} USD</b>  <size=9.5>(% cumplido • multa -20% si <50%)</size>", 13f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, usarBold: true);
+            ui.txtPago.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            GameObject btnObj = new GameObject("BtnAceptarContrato", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            btnObj.transform.SetParent(r5.transform, false);
+            LayoutElement bLe = btnObj.GetComponent<LayoutElement>(); bLe.minWidth = 148f; bLe.preferredWidth = 148f; bLe.minHeight = 30f; bLe.preferredHeight = 30f;
+            ui.bgBtnAceptar = btnObj.GetComponent<Image>(); ConfigurarSpriteRedondeado(ui.bgBtnAceptar);
+            ui.btnAceptar = btnObj.GetComponent<Button>(); ui.btnAceptar.targetGraphic = ui.bgBtnAceptar;
+            DatosContratoSoftware capC = c;
+            ui.btnAceptar.onClick.AddListener(() => OnAceptarEncargoSoftwareClicked(capC));
+            ui.txtBtnAceptar = CrearTexto(btnObj.transform, "Lbl", "ACEPTAR CONTRATO", 10.5f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+            EstirarRect(ui.txtBtnAceptar.rectTransform);
+
+            return ui;
+        }
+
+        private void ConstruirModalResultadoContrato()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ?? FindAnyObjectByType<Canvas>();
+            Transform raiz = canvas != null ? canvas.transform : transform;
+
+            _modalResContratoRoot = new GameObject("ModalResultadoContratoSoftware", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+            _modalResContratoRoot.transform.SetParent(raiz, false);
+            EstirarRect(_modalResContratoRoot.GetComponent<RectTransform>());
+            _modalResContratoCg = _modalResContratoRoot.GetComponent<CanvasGroup>();
+            _veloResContrato = _modalResContratoRoot.GetComponent<Image>();
+            _veloResContrato.raycastTarget = true;
+
+            GameObject win = new GameObject("VentanaResContrato", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+            win.transform.SetParent(_modalResContratoRoot.transform, false);
+            RectTransform wRt = win.GetComponent<RectTransform>();
+            wRt.anchorMin = new Vector2(0.5f, 0.5f); wRt.anchorMax = new Vector2(0.5f, 0.5f);
+            wRt.pivot = new Vector2(0.5f, 0.5f); wRt.sizeDelta = new Vector2(620f, 320f);
+            _ventanaResContratoBg = win.GetComponent<Image>();
+            ConfigurarSpriteRedondeado(_ventanaResContratoBg);
+
+            VerticalLayoutGroup wVlg = win.GetComponent<VerticalLayoutGroup>();
+            wVlg.padding = new RectOffset(22, 22, 16, 18); wVlg.spacing = 8f;
+            wVlg.childControlWidth = true; wVlg.childControlHeight = true;
+            wVlg.childForceExpandWidth = true; wVlg.childForceExpandHeight = false;
+
+            GameObject strip = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            strip.transform.SetParent(win.transform, false);
+            LayoutElement sLe = strip.GetComponent<LayoutElement>(); sLe.minHeight = 4f; sLe.preferredHeight = 4f; sLe.flexibleHeight = 0f;
+            _franjaResContrato = strip.GetComponent<Image>();
+
+            _txtResCtrEtiqueta = CrearTexto(win.transform, "Etiq", "", 11f, FontStyles.Bold, TextAlignmentOptions.Left, usarBold: true);
+            _txtResCtrEtiqueta.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
+
+            _txtResCtrTitulo = CrearTexto(win.transform, "Tit", "", 19f, FontStyles.Bold, TextAlignmentOptions.Left, usarBold: true);
+            _txtResCtrTitulo.enableAutoSizing = true; _txtResCtrTitulo.fontSizeMin = 13f; _txtResCtrTitulo.fontSizeMax = 19f;
+            _txtResCtrTitulo.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
+
+            _txtResCtrCumplimiento = CrearTexto(win.transform, "Cump", "", 14f, FontStyles.Bold, TextAlignmentOptions.Left, usarBold: true);
+            _txtResCtrCumplimiento.gameObject.AddComponent<LayoutElement>().preferredHeight = 22f;
+
+            _txtResCtrDesglose = CrearTexto(win.transform, "Desg", "", 12f, FontStyles.Normal, TextAlignmentOptions.Left, usarBold: false);
+            _txtResCtrDesglose.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
+
+            _txtResCtrMonto = CrearTexto(win.transform, "Monto", "", 15f, FontStyles.Bold, TextAlignmentOptions.Left, usarBold: true);
+            _txtResCtrMonto.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+            _txtResCtrResumen = CrearTexto(win.transform, "Res", "", 11.5f, FontStyles.Normal, TextAlignmentOptions.TopLeft, usarBold: false);
+            _txtResCtrResumen.textWrappingMode = TextWrappingModes.Normal;
+            _txtResCtrResumen.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            GameObject foot = new GameObject("Foot", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            foot.transform.SetParent(win.transform, false);
+            LayoutElement fLe = foot.GetComponent<LayoutElement>(); fLe.minHeight = 40f; fLe.preferredHeight = 40f; fLe.flexibleHeight = 0f;
+            HorizontalLayoutGroup fH = foot.GetComponent<HorizontalLayoutGroup>();
+            fH.childAlignment = TextAnchor.MiddleRight; fH.childControlWidth = true; fH.childControlHeight = true; fH.childForceExpandWidth = false;
+
+            GameObject sp = new GameObject("Sp", typeof(RectTransform), typeof(LayoutElement));
+            sp.transform.SetParent(foot.transform, false);
+            sp.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+            GameObject btnOk = new GameObject("BtnOk", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            btnOk.transform.SetParent(foot.transform, false);
+            LayoutElement okLe = btnOk.GetComponent<LayoutElement>(); okLe.minWidth = 165f; okLe.preferredWidth = 165f; okLe.minHeight = 38f; okLe.preferredHeight = 38f;
+            _bgBtnCerrarResContrato = btnOk.GetComponent<Image>(); ConfigurarSpriteRedondeado(_bgBtnCerrarResContrato);
+            _btnCerrarResContrato = btnOk.GetComponent<Button>(); _btnCerrarResContrato.targetGraphic = _bgBtnCerrarResContrato;
+            _btnCerrarResContrato.onClick.AddListener(CerrarModalResultadoContrato);
+            _txtBtnCerrarResContrato = CrearTexto(btnOk.transform, "Lbl", "CONTINUAR", 12.5f, FontStyles.Bold, TextAlignmentOptions.Center, usarBold: true);
+            EstirarRect(_txtBtnCerrarResContrato.rectTransform);
+
+            _modalResContratoRoot.SetActive(false);
+        }
+
+        private void AplicarTemaResultadoContrato()
+        {
+            if (!_modalResContratoConstruido) return;
+            MenuColorTheme theme = themeController != null ? themeController.ActiveTheme : null;
+            GameCreationModalPalette p = MenuThemeController.BuildCreationModalPalette(theme);
+
+            _veloResContrato.color = p.backdropVeilColor;
+            _ventanaResContratoBg.color = new Color(p.modalPanelBackground.r, p.modalPanelBackground.g, p.modalPanelBackground.b, 1f);
+            Color acentoRes = _resCtrEsFalloGrave ? PotenciaGraficaHardware.ColorRojo : PotenciaGraficaHardware.ColorVerde;
+            _franjaResContrato.color = acentoRes;
+            _txtResCtrEtiqueta.color = acentoRes;
+            _txtResCtrTitulo.color = p.headerTitleColor;
+            _txtResCtrCumplimiento.color = p.topAccentStripColor;
+            _txtResCtrDesglose.color = p.headerSubtitleColor;
+            _txtResCtrMonto.color = acentoRes;
+            _txtResCtrResumen.color = p.cardUnlockedDescText;
+            EstiloBoton(_btnCerrarResContrato, _bgBtnCerrarResContrato, _txtBtnCerrarResContrato,
+                p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
         }
 
         // ---------------------------------------------------------------------
@@ -1262,14 +1706,72 @@ namespace GameStudioDeals.UI.Gameplay
                     : $"Firmadas: {firmadas.Count}  •  Confianza: {confianzaPct}%";
             }
 
+            IReadOnlyList<DatosContratoSoftware> encargos = logicaContratosSoftware != null
+                ? logicaContratosSoftware.OfertasDisponibles
+                : Array.Empty<DatosContratoSoftware>();
+
+            if (_txtTabEncargos != null)
+            {
+                _txtTabEncargos.text = $"ENCARGOS ({encargos.Count})\n<size=11>Contratos software</size>";
+            }
+
             if (_txtTabOfrecidas != null)
             {
-                _txtTabOfrecidas.text = $"OFRECIDAS ({ofrecidas.Count})\n<size=11>Ofertas recibidas</size>";
+                _txtTabOfrecidas.text = $"EXCLUSIVAS ({ofrecidas.Count})\n<size=11>Ofertas consolas</size>";
             }
 
             if (_txtTabFirmadas != null)
             {
                 _txtTabFirmadas.text = $"FIRMADAS ({firmadas.Count})\n<size=11>Contratos activos</size>";
+            }
+
+            // 0. Refrescar Encargos de Software Externos (2 columnas compactas)
+            if (_tituloSeccionEncargos != null)
+            {
+                _tituloSeccionEncargos.text = $"ENCARGOS DE SOFTWARE DISPONIBLES ({encargos.Count})";
+            }
+            if (_resumenStatsEncargosText != null && logicaContratosSoftware != null)
+            {
+                _resumenStatsEncargosText.text = $"Completados: {logicaContratosSoftware.ContratosCompletados}  •  Ganado: ${logicaContratosSoftware.IngresosTotalesContratosUSD:N0} USD";
+            }
+            if (_contentEncargos != null)
+            {
+                for (int i = _contentEncargos.childCount - 1; i >= 0; i--)
+                {
+                    Destroy(_contentEncargos.GetChild(i).gameObject);
+                }
+                _tarjetasEncargos.Clear();
+
+                bool hayEncargos = encargos.Count > 0;
+                if (_estadoVacioEncargosObj != null) _estadoVacioEncargosObj.SetActive(!hayEncargos);
+                if (_scrollEncargosObj != null) _scrollEncargosObj.SetActive(hayEncargos);
+
+                for (int i = 0; i < encargos.Count; i += 2)
+                {
+                    GameObject row = new GameObject($"FilaEncargo_{i / 2}", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                    row.transform.SetParent(_contentEncargos, false);
+                    row.GetComponent<LayoutElement>().flexibleHeight = 0f;
+                    HorizontalLayoutGroup rHlg = row.GetComponent<HorizontalLayoutGroup>();
+                    rHlg.spacing = 10f; rHlg.childAlignment = TextAnchor.UpperCenter;
+                    rHlg.childControlWidth = true; rHlg.childControlHeight = true;
+                    rHlg.childForceExpandWidth = true; rHlg.childForceExpandHeight = false;
+
+                    _tarjetasEncargos.Add(CrearTarjetaEncargo(row.transform, encargos[i]));
+                    if (i + 1 < encargos.Count)
+                    {
+                        _tarjetasEncargos.Add(CrearTarjetaEncargo(row.transform, encargos[i + 1]));
+                    }
+                    else
+                    {
+                        GameObject sp = new GameObject("SpacerEncargo", typeof(RectTransform), typeof(LayoutElement));
+                        sp.transform.SetParent(row.transform, false);
+                        LayoutElement spLe = sp.GetComponent<LayoutElement>();
+                        spLe.minWidth = 0f; spLe.preferredWidth = 0f; spLe.flexibleWidth = 1f;
+                        spLe.minHeight = 148f; spLe.preferredHeight = 148f; spLe.flexibleHeight = 0f;
+                    }
+                }
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_contentEncargos);
             }
 
             // 1. Refrescar Ofrecidas (estrictamente basadas en fans permanentes reales del estudio)
@@ -1439,9 +1941,36 @@ namespace GameStudioDeals.UI.Gameplay
 
             _sidebarFondoImage.color = panelContenedorSutil;
 
-            bool tabOfrecidasActiva = _pestanaActiva == PestanaExclusividad.Ofrecidas;
-            AplicarEstiloPestanaLateral(_btnTabOfrecidas, _bgTabOfrecidas, _franjaTabOfrecidas, _txtTabOfrecidas, tabOfrecidasActiva, in p);
-            AplicarEstiloPestanaLateral(_btnTabFirmadas, _bgTabFirmadas, _franjaTabFirmadas, _txtTabFirmadas, !tabOfrecidasActiva, in p);
+            AplicarEstiloPestanaLateral(_btnTabEncargos, _bgTabEncargos, _franjaTabEncargos, _txtTabEncargos, _pestanaActiva == PestanaExclusividad.Encargos, in p);
+            AplicarEstiloPestanaLateral(_btnTabOfrecidas, _bgTabOfrecidas, _franjaTabOfrecidas, _txtTabOfrecidas, _pestanaActiva == PestanaExclusividad.Ofrecidas, in p);
+            AplicarEstiloPestanaLateral(_btnTabFirmadas, _bgTabFirmadas, _franjaTabFirmadas, _txtTabFirmadas, _pestanaActiva == PestanaExclusividad.Firmadas, in p);
+
+            // Pestaña 0: Encargos de Software
+            if (_tituloSeccionEncargos != null) _tituloSeccionEncargos.color = p.headerSubtitleColor;
+            if (_resumenStatsEncargosText != null) _resumenStatsEncargosText.color = p.moneyGoldAccentColor;
+            if (_estadoVacioEncargosBg != null) _estadoVacioEncargosBg.color = panelContenedorSutil;
+            if (_estadoVacioEncargosText != null) _estadoVacioEncargosText.color = p.headerSubtitleColor;
+            if (_scrollEncargosBg != null) _scrollEncargosBg.color = panelContenedorSutil;
+
+            for (int i = 0; i < _tarjetasEncargos.Count; i++)
+            {
+                var c = _tarjetasEncargos[i];
+                if (c == null || c.fondo == null) continue;
+                c.fondo.color = p.cardUnlockedBg;
+                c.franja.color = c.contrato.nivel == NivelContratoSoftware.Corporativo
+                    ? p.moneyGoldAccentColor
+                    : (c.contrato.nivel == NivelContratoSoftware.Mediano ? p.topAccentStripColor : PotenciaGraficaHardware.ColorVerde);
+                c.txtNivelEmpresa.color = c.franja.color;
+                c.txtCaducidad.color = c.contrato.diasParaCaducarOferta <= 15
+                    ? PotenciaGraficaHardware.ColorRojo
+                    : (c.contrato.diasParaCaducarOferta <= 30 ? PotenciaGraficaHardware.ColorAmarillo : p.headerSubtitleColor);
+                c.txtTitulo.color = p.cardUnlockedTitleText;
+                c.txtDesc.color = p.cardUnlockedDescText;
+                c.txtRequisitos.color = p.topAccentStripColor;
+                c.txtPago.color = p.moneyGoldAccentColor;
+                EstiloBoton(c.btnAceptar, c.bgBtnAceptar, c.txtBtnAceptar,
+                    p.footerNextBtnBg, p.footerNextBtnHover, p.footerNextBtnPressed, p.footerNextBtnText);
+            }
 
             // Pestaña 1: Ofrecidas
             _tituloSeccionOfrecidas.color = p.headerSubtitleColor;

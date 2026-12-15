@@ -25,6 +25,7 @@ namespace GameStudioDeals.UI.Gameplay
         public int diasTotales = 1;
         public int diasTranscurridos;
         public int contadorDiasBurbuja;
+        public int diasRestantesPlazoContrato;
         public EstadoDepuracionBugs estadoBugs = new EstadoDepuracionBugs();
         public EstadoBarrasDesarrollo estadoBarras = new EstadoBarrasDesarrollo();
     }
@@ -83,6 +84,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaEmpleados personalEstudio = new DatosPersistenciaEmpleados();
         public DatosPersistenciaCiberseguridad ciberseguridad = new DatosPersistenciaCiberseguridad();
         public DatosPersistenciaInvestigacion investigacionEstudio = new DatosPersistenciaInvestigacion();
+        public DatosPersistenciaContratosSoftware contratosSoftware = new DatosPersistenciaContratosSoftware();
     }
 
     /// <summary>
@@ -109,6 +111,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private Empleados empleadosManager;
         [SerializeField] private EventosCiberseguridad ciberseguridadManager;
         [SerializeField] private SistemaInvestigacion investigacionManager;
+        [SerializeField] private ContratosSoftware contratosSoftwareManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -238,6 +241,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 investigacionManager = GetComponent<SistemaInvestigacion>()
                     ?? FindAnyObjectByType<SistemaInvestigacion>(FindObjectsInactive.Include);
+            }
+
+            if (contratosSoftwareManager == null)
+            {
+                contratosSoftwareManager = GetComponent<ContratosSoftware>()
+                    ?? FindAnyObjectByType<ContratosSoftware>(FindObjectsInactive.Include);
             }
         }
 
@@ -490,6 +499,17 @@ namespace GameStudioDeals.UI.Gameplay
             return investigacionManager;
         }
 
+        private ContratosSoftware AsegurarContratosSoftwareManager()
+        {
+            ResolverReferencias();
+            if (contratosSoftwareManager == null)
+            {
+                contratosSoftwareManager = gameObject.GetComponent<ContratosSoftware>()
+                    ?? gameObject.AddComponent<ContratosSoftware>();
+            }
+            return contratosSoftwareManager;
+        }
+
         private void HandleMotorPropioActualizado(DatosMotorPropio _)
         {
             SincronizarMotorGraficoPropio();
@@ -533,6 +553,7 @@ namespace GameStudioDeals.UI.Gameplay
                 personalEstudio = new DatosPersistenciaEmpleados(),
                 ciberseguridad = new DatosPersistenciaCiberseguridad(),
                 investigacionEstudio = new DatosPersistenciaInvestigacion(),
+                contratosSoftware = new DatosPersistenciaContratosSoftware(),
                 historialFinanciero = new List<PuntoHistorialFinanciero>
                 {
                     new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
@@ -551,6 +572,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorCiber != null) gestorCiber.ReiniciarParaNuevaPartida();
             SistemaInvestigacion gestorInv = AsegurarInvestigacionManager();
             if (gestorInv != null) gestorInv.ReiniciarParaNuevaPartida();
+            ContratosSoftware gestorCtr = AsegurarContratosSoftwareManager();
+            if (gestorCtr != null) gestorCtr.ReiniciarParaNuevaPartida();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -687,6 +710,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (empleadosManager != null) datosEmpresa.personalEstudio = empleadosManager.ExportarDatos();
             if (ciberseguridadManager != null) datosEmpresa.ciberseguridad = ciberseguridadManager.ExportarDatos();
             if (investigacionManager != null) datosEmpresa.investigacionEstudio = investigacionManager.ExportarDatos();
+            if (contratosSoftwareManager != null) datosEmpresa.contratosSoftware = contratosSoftwareManager.ExportarEstado();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -935,6 +959,12 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorInv != null)
             {
                 gestorInv.ImportarDatos(datosEmpresa.investigacionEstudio);
+            }
+
+            ContratosSoftware gestorCtr = AsegurarContratosSoftwareManager();
+            if (gestorCtr != null)
+            {
+                gestorCtr.ImportarEstado(datosEmpresa.contratosSoftware);
             }
 
             SuscribirEventosConectados();

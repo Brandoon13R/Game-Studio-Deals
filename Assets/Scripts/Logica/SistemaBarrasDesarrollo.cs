@@ -224,6 +224,11 @@ namespace GameStudioDeals.UI.Gameplay
                 metaDis = 110;
                 metaTech = 105;
             }
+            else if (proyecto.esContratoExterno)
+            {
+                metaDis = Mathf.Max(10, proyecto.metaDisenoContrato);
+                metaTech = Mathf.Max(10, proyecto.metaTecnologiaContrato);
+            }
             else if (proyecto.esActualizacionPostLanzamiento)
             {
                 EspecificacionActualizacionPost specPost = SistemaPostLanzamiento.CalcularEspecificacion(

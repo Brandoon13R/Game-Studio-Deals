@@ -512,21 +512,37 @@ namespace GameStudioDeals.UI.Gameplay
 
             int pctInt = Mathf.RoundToInt(desarrolloManager.ProgresoPorcentaje);
             _progresoTextoIzq.text = $"Progreso: {pctInt}%";
-            _semanasTextoDer.text = desarrolloManager.ListoParaLanzar
-                ? "Completado"
-                : $"{desarrolloManager.SemanasRestantes} sem. restantes";
+            if (desarrolloManager.EsContratoExternoActivo)
+            {
+                _semanasTextoDer.text = desarrolloManager.ListoParaLanzar
+                    ? "100% Completado"
+                    : $"Plazo: {desarrolloManager.DiasRestantesPlazoContrato} día{(desarrolloManager.DiasRestantesPlazoContrato == 1 ? "" : "s")}";
+            }
+            else
+            {
+                _semanasTextoDer.text = desarrolloManager.ListoParaLanzar
+                    ? "Completado"
+                    : $"{desarrolloManager.SemanasRestantes} sem. restantes";
+            }
 
             float norm = Mathf.Clamp01(desarrolloManager.ProgresoPorcentaje / 100f);
             _barraRellenoRect.anchorMax = new Vector2(norm, 1f);
 
+            bool mostrarBtnLanzar = desarrolloManager.ListoParaLanzar || desarrolloManager.PuedeEntregarContratoManualmente;
             if (_contenedorBotonLanzar != null)
             {
-                _contenedorBotonLanzar.SetActive(desarrolloManager.ListoParaLanzar);
+                _contenedorBotonLanzar.SetActive(mostrarBtnLanzar);
             }
 
             if (_txtBtnLanzar != null)
             {
-                if (proy != null && proy.esActualizacionPostLanzamiento)
+                if (proy != null && proy.esContratoExterno)
+                {
+                    _txtBtnLanzar.text = desarrolloManager.BugsActuales > 0
+                        ? $"ENTREGAR AHORA ({desarrolloManager.BugsActuales} BUGS)"
+                        : "ENTREGAR CONTRATO (100%)";
+                }
+                else if (proy != null && proy.esActualizacionPostLanzamiento)
                 {
                     _txtBtnLanzar.text = proy.tipoActualizacionPost switch
                     {
