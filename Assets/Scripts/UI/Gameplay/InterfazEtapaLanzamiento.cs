@@ -64,6 +64,13 @@ namespace GameStudioDeals.UI.Gameplay
             public float ratioCargaVisual;
         }
 
+        private class CabeceraSeccionLanzUI
+        {
+            public Image fondo;
+            public Image franja;
+            public TextMeshProUGUI titulo;
+        }
+
         [Header("Referencias del Sistema")]
         [SerializeField] private VideoJuegos logicaVideoJuegos;
         [SerializeField] private InterfazProduccionAvanzada interfazProduccionAvanzada;
@@ -82,13 +89,14 @@ namespace GameStudioDeals.UI.Gameplay
         private TextMeshProUGUI _tituloHeaderText;
         private TextMeshProUGUI _subtituloHeaderText;
 
-        // 3 pestañas individuales superiores
-        private readonly Button[] _btnsTabSuperior = new Button[3];
-        private readonly Image[] _bgsTabSuperior = new Image[3];
-        private readonly TextMeshProUGUI[] _txtsTabSuperior = new TextMeshProUGUI[3];
+        // 2 pestañas superiores unificadas (Venta+Marketing | Plataformas y Consolas)
+        private readonly Button[] _btnsTabSuperior = new Button[2];
+        private readonly Image[] _bgsTabSuperior = new Image[2];
+        private readonly TextMeshProUGUI[] _txtsTabSuperior = new TextMeshProUGUI[2];
 
         private TextMeshProUGUI _avisoSeccionText;
-        private readonly GameObject[] _panelesTab = new GameObject[3];
+        private readonly GameObject[] _panelesTab = new GameObject[2];
+        private readonly List<CabeceraSeccionLanzUI> _cabecerasSeccion = new List<CabeceraSeccionLanzUI>();
 
         // Pestaña 1: Modelo de Venta y Formato
         private SelectorUI _selModeloPrecio;
@@ -133,9 +141,8 @@ namespace GameStudioDeals.UI.Gameplay
 
         private static readonly string[] TitulosTabs =
         {
-            "1. MODELO DE VENTA Y FORMATO",
-            "2. MARKETING INICIAL",
-            "3. PLATAFORMA DE LANZAMIENTO"
+            "1. VENTA, FORMATO Y MARKETING",
+            "2. PLATAFORMAS Y CONSOLAS"
         };
 
         public bool EstaAbierto => _estaAbierto;
@@ -280,12 +287,15 @@ namespace GameStudioDeals.UI.Gameplay
         public void SeleccionarSubPestana(int indice)
         {
             _mensajeFeedback = "";
-            _tabActual = (SubPestanaLanzamiento)Mathf.Clamp(indice, 0, 2);
-            int activa = (int)_tabActual;
+            // 0 = Venta, Formato y Marketing (unificado) | 1 (o 2) = Plataformas y Consolas
+            int idxPanel = indice <= 0 ? 0 : 1;
+            _tabActual = idxPanel == 0
+                ? SubPestanaLanzamiento.ModeloVentaYFormato
+                : SubPestanaLanzamiento.PlataformaLanzamiento;
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < _panelesTab.Length; i++)
             {
-                if (_panelesTab[i] != null) _panelesTab[i].SetActive(i == activa);
+                if (_panelesTab[i] != null) _panelesTab[i].SetActive(i == idxPanel);
             }
 
             RefrescarDatosYVisual();
@@ -564,7 +574,7 @@ namespace GameStudioDeals.UI.Gameplay
             tabsHlg.childForceExpandWidth = true;
             tabsHlg.childForceExpandHeight = true;
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 2; i++)
             {
                 int idx = i;
                 CrearBoton(tabsBar.transform, $"TabLanzamiento_{i + 1}", TitulosTabs[i], 11.5f, FontStyles.Bold,
@@ -598,9 +608,8 @@ namespace GameStudioDeals.UI.Gameplay
             contenedorPestanas.transform.SetParent(columnaContenido.transform, false);
             contenedorPestanas.GetComponent<LayoutElement>().flexibleHeight = 1f;
 
-            ConstruirPestana1ModeloVenta(contenedorPestanas.transform);
-            ConstruirPestana2Marketing(contenedorPestanas.transform);
-            ConstruirPestana3Plataformas(contenedorPestanas.transform);
+            ConstruirPestana1VentaYMarketing(contenedorPestanas.transform);
+            ConstruirPestana2Plataformas(contenedorPestanas.transform);
 
             // Footer
             GameObject footer = new GameObject("BarraInferior", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -646,35 +655,73 @@ namespace GameStudioDeals.UI.Gameplay
             _btnIniciarDesarrollo.onClick.AddListener(ConfirmarEIniciarDesarrollo);
         }
 
-        private void ConstruirPestana1ModeloVenta(Transform parent)
+        private void ConstruirPestana1VentaYMarketing(Transform parent)
         {
-            GameObject p1 = CrearContenedorVertical(parent, "Lanzamiento_Tab1_ModeloVenta", 6f);
+            // Panel 1 unificado con scroll: 2 columnas lado a lado (Izq: Venta, Formato y Coleccionista | Der: Marketing Inicial)
+            GameObject p1 = new GameObject("Lanzamiento_Tab1_VentaYMarketing", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            p1.transform.SetParent(parent, false);
+            EstirarRect(p1.GetComponent<RectTransform>());
+            p1.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             _panelesTab[0] = p1;
 
-            // Fila 1: Modelo de Precio | Precio de Lanzamiento (USD)
-            Transform r1 = CrearFilaDosColumnas(p1.transform, "Fila_Venta_R1");
-            _selModeloPrecio = CrearTarjetaSelector(r1, "Modelo de Precio",
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewport.transform.SetParent(p1.transform, false);
+            EstirarRect(viewport.GetComponent<RectTransform>());
+
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            RectTransform cRt = content.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f);
+            cRt.offsetMin = Vector2.zero;
+            cRt.offsetMax = Vector2.zero;
+
+            HorizontalLayoutGroup colsHlg = content.GetComponent<HorizontalLayoutGroup>();
+            colsHlg.spacing = 12f;
+            colsHlg.padding = new RectOffset(0, 4, 0, 8);
+            colsHlg.childAlignment = TextAnchor.UpperCenter;
+            colsHlg.childControlWidth = true;
+            colsHlg.childControlHeight = true;
+            colsHlg.childForceExpandWidth = true;
+            colsHlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = p1.GetComponent<ScrollRect>();
+            sr.viewport = viewport.GetComponent<RectTransform>();
+            sr.content = cRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 32f;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+
+            // --- COLUMNA IZQUIERDA (46%): Modelo de Venta, Precio, Formato y Edición Coleccionista ---
+            Transform colIzq = CrearColumnaSeccion(content.transform, "Col_VentaYFormato", 0.92f);
+
+            CrearEncabezadoSeccion(colIzq, "MODELO DE VENTA Y PRECIO");
+            _selModeloPrecio = CrearTarjetaSelector(colIzq, "Modelo de Precio",
                 "Premium de pago o Free-to-Play (requiere Juego como Servicio en Pestaña 5).",
-                70f, () => CambiarModeloPrecio(-1), () => CambiarModeloPrecio(1));
-            _selPrecioUSD = CrearTarjetaSelector(r1, "Precio de Lanzamiento (USD)",
-                "Tope histórico realista: $50 (2000), $60 (2005) y $70 (2020+).",
-                70f, () => CambiarPrecioVenta(-1), () => CambiarPrecioVenta(1));
-
-            // Fila 2: Formato de Distribución | Edición Coleccionista
-            Transform r2 = CrearFilaDosColumnas(p1.transform, "Fila_Venta_R2");
-            _selFormato = CrearTarjetaSelector(r2, "Formato de Distribución",
+                64f, () => CambiarModeloPrecio(-1), () => CambiarModeloPrecio(1));
+            _selPrecioUSD = CrearTarjetaSelector(colIzq, "Precio de Lanzamiento (USD)",
+                "Bandas de precio por época histórica y escala del estudio.",
+                64f, () => CambiarPrecioVenta(-1), () => CambiarPrecioVenta(1));
+            _selFormato = CrearTarjetaSelector(colIzq, "Formato de Distribución",
                 "Físico desde 2000 (costo por copia). Digital desde 2005 (Steam / XBLA, mejor margen).",
-                70f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
-            _swColeccionista = CrearTarjetaSwitch(r2, "Edición Coleccionista", "+$225K base",
-                "Suma producción inicial pero eleva mucho las ganancias de tus fans el primer mes.",
-                70f, ToggleColeccionista);
+                64f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
 
-            // Fila 3: Extras Coleccionables (2x2 visible solo cuando Edición Coleccionista está activa)
+            CrearEncabezadoSeccion(colIzq, "EDICIÓN COLECCIONISTA Y EXTRAS");
+            _swColeccionista = CrearTarjetaSwitch(colIzq, "Edición Coleccionista", "+$225K base",
+                "Suma producción inicial pero eleva mucho las ganancias de tus fans el primer mes.",
+                64f, ToggleColeccionista);
+
             _panelExtrasColeccionista = new GameObject("ExtrasColeccionista", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            _panelExtrasColeccionista.transform.SetParent(p1.transform, false);
+            _panelExtrasColeccionista.transform.SetParent(colIzq, false);
             _panelExtrasColeccionista.GetComponent<LayoutElement>().flexibleHeight = 0f;
             VerticalLayoutGroup exVlg = _panelExtrasColeccionista.GetComponent<VerticalLayoutGroup>();
-            exVlg.spacing = 6f;
+            exVlg.spacing = 5f;
             exVlg.childControlWidth = true;
             exVlg.childControlHeight = true;
             exVlg.childForceExpandWidth = true;
@@ -682,50 +729,50 @@ namespace GameStudioDeals.UI.Gameplay
 
             Transform ex1 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_1");
             _swArtbook = CrearTarjetaSwitchCompacta(ex1, "Extra: Artbook Impreso", "+$68K • +1s", () => ToggleExtraColeccionista(d => d.extraArtbook = !d.extraArtbook));
-            _swBandaSonoraCD = CrearTarjetaSwitchCompacta(ex1, "Extra: Banda Sonora Física (CD)", "+$52K", () => ToggleExtraColeccionista(d => d.extraBandaSonoraCD = !d.extraBandaSonoraCD));
+            _swBandaSonoraCD = CrearTarjetaSwitchCompacta(ex1, "Extra: Banda Sonora (CD)", "+$52K", () => ToggleExtraColeccionista(d => d.extraBandaSonoraCD = !d.extraBandaSonoraCD));
 
             Transform ex2 = CrearFilaDosColumnas(_panelExtrasColeccionista.transform, "Fila_Extras_2");
             _swSteelbook = CrearTarjetaSwitchCompacta(ex2, "Extra: Caja Steelbook", "+$90K", () => ToggleExtraColeccionista(d => d.extraSteelbook = !d.extraSteelbook));
-            _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura de Colección", "+$210K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
-        }
+            _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura Colección", "+$210K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
 
-        private void ConstruirPestana2Marketing(Transform parent)
-        {
-            GameObject p2 = CrearContenedorVertical(parent, "Lanzamiento_Tab2_Marketing", 6f);
-            _panelesTab[1] = p2;
+            // --- COLUMNA DERECHA (54%): Marketing Inicial (7 campañas en 2 mini-columnas compactas) ---
+            Transform colDer = CrearColumnaSeccion(content.transform, "Col_MarketingInicial", 1.08f);
+
+            CrearEncabezadoSeccion(colDer, "MARKETING INICIAL (HYPE DE LANZAMIENTO)");
             _switchesMarketing.Clear();
-
             DefinicionCampanaMarketing[] cat = LanzamientosJuegos.CatalogoMarketing;
             for (int i = 0; i < cat.Length; i += 2)
             {
-                Transform row = CrearFilaDosColumnas(p2.transform, $"Fila_Mkt_{i / 2}");
+                Transform row = CrearFilaDosColumnas(colDer, $"Fila_Mkt_{i / 2}");
 
                 DefinicionCampanaMarketing c1 = cat[i];
-                string meta1 = $"Año {c1.anoDesbloqueo} • {c1.nivelCostoEtiqueta} (+{IdiomaDoblajeJuegos.FormatearCostoCorto(c1.costoUSD)})";
+                string meta1 = $"Año {c1.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c1.costoUSD)}";
                 TipoCampanaMarketing t1 = c1.tipo;
-                _switchesMarketing[t1] = CrearTarjetaSwitch(row, c1.nombre, meta1, c1.descripcion, 68f, () => ToggleCampanaMarketing(t1));
+                _switchesMarketing[t1] = CrearTarjetaSwitch(row, c1.nombre, meta1, c1.descripcion, 66f, () => ToggleCampanaMarketing(t1));
 
                 if (i + 1 < cat.Length)
                 {
                     DefinicionCampanaMarketing c2 = cat[i + 1];
-                    string meta2 = $"Año {c2.anoDesbloqueo} • {c2.nivelCostoEtiqueta} (+{IdiomaDoblajeJuegos.FormatearCostoCorto(c2.costoUSD)})";
+                    string meta2 = $"Año {c2.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c2.costoUSD)}";
                     TipoCampanaMarketing t2 = c2.tipo;
-                    _switchesMarketing[t2] = CrearTarjetaSwitch(row, c2.nombre, meta2, c2.descripcion, 68f, () => ToggleCampanaMarketing(t2));
+                    _switchesMarketing[t2] = CrearTarjetaSwitch(row, c2.nombre, meta2, c2.descripcion, 66f, () => ToggleCampanaMarketing(t2));
                 }
                 else
                 {
-                    CrearEspaciadorColumna(row, 68f);
+                    CrearEspaciadorColumna(row, 66f);
                 }
             }
         }
 
-        private void ConstruirPestana3Plataformas(Transform parent)
+        private void ConstruirPestana2Plataformas(Transform parent)
         {
-            GameObject p3 = CrearContenedorVertical(parent, "Lanzamiento_Tab3_Plataformas", 6f);
-            _panelesTab[2] = p3;
+            GameObject p2 = CrearContenedorVertical(parent, "Lanzamiento_Tab2_Plataformas", 6f);
+            _panelesTab[1] = p2;
+
+            CrearEncabezadoSeccion(p2.transform, "PLATAFORMAS DISPONIBLES Y SEMÁFORO DE POTENCIA GRÁFICA");
 
             GameObject scrollObj = new GameObject("ScrollConsolas", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
-            scrollObj.transform.SetParent(p3.transform, false);
+            scrollObj.transform.SetParent(p2.transform, false);
             scrollObj.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             LayoutElement scrollLe = scrollObj.GetComponent<LayoutElement>();
             scrollLe.minHeight = 120f;
@@ -768,7 +815,7 @@ namespace GameStudioDeals.UI.Gameplay
 
             // Barra inferior de aviso cuando alguna consola sale del mercado en <= 12 meses
             _barraAvisoSalidaProximaObj = new GameObject("BarraAvisoSalidaProxima", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            _barraAvisoSalidaProximaObj.transform.SetParent(p3.transform, false);
+            _barraAvisoSalidaProximaObj.transform.SetParent(p2.transform, false);
             LayoutElement avLe = _barraAvisoSalidaProximaObj.GetComponent<LayoutElement>();
             avLe.minHeight = 32f;
             avLe.preferredHeight = 32f;
@@ -1163,12 +1210,8 @@ namespace GameStudioDeals.UI.Gameplay
             else if (_tabActual == SubPestanaLanzamiento.ModeloVentaYFormato)
             {
                 EpocaPreciosMercado epoca = PreciosPorEpoca.ObtenerEpocaPorAno(ano);
-                string colTxt = l.activarEdicionColeccionista ? $" • Coleccionista: +{res.bonoGananciasFansPrimerMesPorcentaje:0}% fans 1er mes" : "";
-                _avisoSeccionText.text = $"Año {ano} ({epoca.FormatearEtiquetaPeriodo()}) • {epoca.FormatearResumenBandas()} • Fabricación: ${res.costoFabricacionPorCopiaUSD:0.#}/copia{colTxt}.";
-            }
-            else if (_tabActual == SubPestanaLanzamiento.MarketingInicial)
-            {
-                _avisoSeccionText.text = $"Año {ano} • Campañas activas: {l.ContarCampanasActivas()}/7 • Bono Hype Marketing: +{res.bonoHypeMarketingPorcentaje:0}% • Confianza: +{res.bonoConfianzaVentas:0}.";
+                string colTxt = l.activarEdicionColeccionista ? $" • Coleccionista: +{res.bonoGananciasFansPrimerMesPorcentaje:0}%" : "";
+                _avisoSeccionText.text = $"Año {ano} ({epoca.FormatearEtiquetaPeriodo()}) • {epoca.FormatearResumenBandas()} • Fab: ${res.costoFabricacionPorCopiaUSD:0.#}/u{colTxt} • Campañas: {l.ContarCampanasActivas()}/7 (+{res.bonoHypeMarketingPorcentaje:0}% Hype).";
             }
             else
             {
@@ -1266,7 +1309,14 @@ namespace GameStudioDeals.UI.Gameplay
             if (_btnIniciarDesarrollo != null) _btnIniciarDesarrollo.interactable = puedeIniciar;
 
             if (_panelesTab[0] != null && _panelesTab[0].activeInHierarchy)
+            {
+                ScrollRect sr0 = _panelesTab[0].GetComponent<ScrollRect>();
+                if (sr0 != null && sr0.content != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(sr0.content);
+                }
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_panelesTab[0].GetComponent<RectTransform>());
+            }
 
             AplicarTemaVisual();
         }
@@ -1296,8 +1346,8 @@ namespace GameStudioDeals.UI.Gameplay
             _subtituloHeaderText.color = p.headerSubtitleColor;
             _avisoSeccionText.color = p.topAccentStripColor;
 
-            int activa = (int)_tabActual;
-            for (int i = 0; i < 3; i++)
+            int activa = _tabActual == SubPestanaLanzamiento.ModeloVentaYFormato ? 0 : 1;
+            for (int i = 0; i < 2; i++)
             {
                 bool esActiva = i == activa;
                 EstiloBoton(_btnsTabSuperior[i], _bgsTabSuperior[i], _txtsTabSuperior[i],
@@ -1305,6 +1355,15 @@ namespace GameStudioDeals.UI.Gameplay
                     esActiva ? p.paginationActiveHover : p.paginationInactiveHover,
                     p.cardUnlockedPressedBg,
                     esActiva ? p.paginationActiveText : p.paginationInactiveText);
+            }
+
+            Color bgCab = Color.Lerp(p.modalPanelBackground, p.cardUnlockedBg, 0.55f);
+            for (int i = 0; i < _cabecerasSeccion.Count; i++)
+            {
+                CabeceraSeccionLanzUI cab = _cabecerasSeccion[i];
+                if (cab.fondo != null) cab.fondo.color = bgCab;
+                if (cab.franja != null) cab.franja.color = p.topAccentStripColor;
+                if (cab.titulo != null) cab.titulo.color = p.cardUnlockedTitleText;
             }
 
             for (int i = 0; i < _todosSelectores.Count; i++)
@@ -1377,6 +1436,58 @@ namespace GameStudioDeals.UI.Gameplay
         // =====================================================================
         // HELPERS UI (2 COLUMNAS 50/50)
         // =====================================================================
+
+        private static Transform CrearColumnaSeccion(Transform parent, string nombre, float pesoAncho)
+        {
+            GameObject col = new GameObject(nombre, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            col.transform.SetParent(parent, false);
+            LayoutElement le = col.GetComponent<LayoutElement>();
+            le.minWidth = 0f;
+            le.preferredWidth = 0f;
+            le.flexibleWidth = pesoAncho;
+            le.flexibleHeight = 0f;
+
+            VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            return col.transform;
+        }
+
+        private void CrearEncabezadoSeccion(Transform parent, string titulo)
+        {
+            GameObject header = new GameObject($"Sec_{titulo}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            header.transform.SetParent(parent, false);
+            LayoutElement hLe = header.GetComponent<LayoutElement>();
+            hLe.minHeight = 24f;
+            hLe.preferredHeight = 24f;
+            hLe.flexibleHeight = 0f;
+            Image bg = header.GetComponent<Image>();
+            bg.raycastTarget = false;
+
+            HorizontalLayoutGroup hlg = header.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(0, 8, 0, 0);
+            hlg.spacing = 8f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = true;
+
+            GameObject strip = new GameObject("Franja", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            strip.transform.SetParent(header.transform, false);
+            strip.GetComponent<LayoutElement>().preferredWidth = 3.5f;
+            Image franja = strip.GetComponent<Image>();
+            franja.raycastTarget = false;
+
+            TextMeshProUGUI txt = CrearTexto(header.transform, "TituloSec", titulo, 10.5f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            txt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+            _cabecerasSeccion.Add(new CabeceraSeccionLanzUI { fondo = bg, franja = franja, titulo = txt });
+        }
 
         private static GameObject CrearContenedorVertical(Transform parent, string nombre, float spacing)
         {

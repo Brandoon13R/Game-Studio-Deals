@@ -2317,9 +2317,11 @@ namespace GameStudioDeals.UI.Gameplay
                     var datosProy = logicaVideoJuegos.ProyectoActualEnConfiguracion;
                     var mec = datosProy?.mecanicasSistemas;
                     int activas = mec != null ? mec.ContarMecanicasActivas() : 0;
-                    int bugsBaseMec = MecanicasSistemasJuegos.CalcularBugsBaseMecanicas(mec);
                     Empleados empQa = FindAnyObjectByType<Empleados>(FindObjectsInactive.Include);
                     var cargaBugsPrev = SistemaBugsYDepuracion.CalcularCargaBugsProyecto(datosProy, logicaVideoJuegos.AnoActualJuego, logicaVideoJuegos.ConsolasJuegoManager, empQa);
+                    string riesgoBugs = cargaBugsPrev.bugsTotalesEstimados >= 45 ? "Muy alto"
+                        : (cargaBugsPrev.bugsTotalesEstimados >= 26 ? "Alto"
+                        : (cargaBugsPrev.bugsTotalesEstimados >= 14 ? "Moderado" : "Bajo"));
                     string qaTxt = cargaBugsPrev.cantidadTesters > 0
                         ? $"CEO + {cargaBugsPrev.cantidadTesters} Tester{(cargaBugsPrev.cantidadTesters == 1 ? "" : "s")}"
                         : "Solo CEO (contrata Testers QA)";
@@ -2329,11 +2331,11 @@ namespace GameStudioDeals.UI.Gameplay
                         string estadoEsenc = ev.esencialesFaltantes > 0
                             ? $"Esenciales: {ev.esencialesActivas}/{ev.esencialesTotales} (faltan {ev.esencialesFaltantes}: -{ev.penalizacionResenaFaltantes:0} nota)"
                             : $"¡Esenciales: {ev.esencialesActivas}/{ev.esencialesTotales}!";
-                        aviso = $"{estadoEsenc} • Bugs est.: ~{cargaBugsPrev.bugsTotalesEstimados} (mec: +{bugsBaseMec}) • Depura: {qaTxt}";
+                        aviso = $"{estadoEsenc} • Riesgo de bugs: {riesgoBugs} • Depura en Fase 3: {qaTxt}";
                     }
                     else
                     {
-                        aviso = $"Mecánicas: {activas}/{MecanicasSistemasJuegos.CatalogoMecanicas.Length} • Bugs est.: ~{cargaBugsPrev.bugsTotalesEstimados} (mec: +{bugsBaseMec}) • Depura: {qaTxt}";
+                        aviso = $"Mecánicas: {activas}/{MecanicasSistemasJuegos.CatalogoMecanicas.Length} • Riesgo de bugs: {riesgoBugs} • Depura en Fase 3: {qaTxt}";
                     }
                 }
             }

@@ -55,9 +55,12 @@ namespace GameStudioDeals.UI.Gameplay
         }
 
         /// <summary>
-        /// Avanza un día de generación de bugs (según progreso 10%–82%) y depuración paralela
-        /// del CEO y los Testers QA contratados.
-        /// Retorna cuántos bugs nuevos aparecieron hoy y cuántos lograron corregir el CEO y los Testers.
+        /// Avanza un día de generación de bugs y depuración en 2 actos limpios (sin oscilaciones):
+        /// - Acto 1 (5% a 70% — Fases 1 y 2): los bugs van apareciendo y acumulándose progresivamente
+        ///   conforme se construyen las mecánicas y sistemas (el CEO está programando/diseñando y no depura aún;
+        ///   los Testers QA solo mitigan de forma ligera en Fase 2).
+        /// - Acto 2 (70% a 100% — Fase 3: Pulido y QA): cierre de código (0 bugs nuevos);
+        ///   CEO + Testers QA depuran de forma continua y visible hasta el lanzamiento.
         /// </summary>
         public void AvanzarUnDia(
             float progreso01,
@@ -70,11 +73,16 @@ namespace GameStudioDeals.UI.Gameplay
             bugsNuevosHoy = 0;
             bugsCorregidosHoy = 0;
 
-            // 1. Generar los bugs de las mecánicas de forma progresiva entre el 10% y el 82% del desarrollo
-            if (bugsTotalesProgramados > 0 && bugsYaGenerados < bugsTotalesProgramados && progreso01 >= 0.10f)
+            // 1. Acto 1: Generar bugs de forma progresiva entre el 5% y el 70% del desarrollo
+            if (bugsTotalesProgramados > 0 && bugsYaGenerados < bugsTotalesProgramados && progreso01 >= 0.05f)
             {
-                float avanceVentana = Mathf.Clamp01((progreso01 - 0.10f) / 0.72f);
-                int metaGeneradosHoy = Mathf.RoundToInt(bugsTotalesProgramados * avanceVentana);
+                float avanceVentana = Mathf.Clamp01((progreso01 - 0.05f) / 0.65f);
+                // Curva ligeramente acelerada hacia Producción (Fase 2 acumula el grueso de errores)
+                float curva = Mathf.Pow(avanceVentana, 1.15f);
+                int metaGeneradosHoy = avanceVentana >= 0.999f
+                    ? bugsTotalesProgramados
+                    : Mathf.RoundToInt(bugsTotalesProgramados * curva);
+
                 if (metaGeneradosHoy > bugsYaGenerados)
                 {
                     bugsNuevosHoy = metaGeneradosHoy - bugsYaGenerados;
@@ -83,7 +91,7 @@ namespace GameStudioDeals.UI.Gameplay
                 }
             }
 
-            // 2. Depuración activa del CEO y los Testers QA sobre los bugs ya presentes
+            // 2. Depuración activa del CEO y los Testers QA (intensiva en Fase 3: Pulido y QA >= 70%)
             if (bugsActivosActuales > 0)
             {
                 if (capacidadDiariaCEO > 0f)
@@ -119,16 +127,18 @@ namespace GameStudioDeals.UI.Gameplay
     /// </summary>
     public static class SistemaBugsYDepuracion
     {
-        public const int BugsBaseMinimosJuego = 2;
+        public const int BugsBaseMinimosJuego = 5;
 
-        // Capacidad base de corrección diaria del CEO por fase (Indie manejable en solitario; AA/AAA requieren Testers QA)
-        public const float CapDepuracionDiariaCEO_Fase1 = 0.045f;
-        public const float CapDepuracionDiariaCEO_Fase2 = 0.080f;
-        public const float CapDepuracionDiariaCEO_Fase3 = 0.175f;
+        // En Fases 1 y 2 el CEO construye el juego (no depura); en Fase 3 (70%-100%) se dedica a pulir y cazar bugs.
+        // Con solo CEO un Indie ligero queda en ~3-6 bugs; un Indie cargado, AA o AAA exige Testers QA o CEO Tester.
+        public const float CapDepuracionDiariaCEO_Fase1 = 0.00f;
+        public const float CapDepuracionDiariaCEO_Fase2 = 0.00f;
+        public const float CapDepuracionDiariaCEO_Fase3 = 0.145f;
 
         /// <summary>
-        /// Calcula la carga total de bugs que generará un proyecto a partir de sus mecánicas activas,
-        /// sobrecarga (Zona Amarilla/Roja), exigencia gráfica vs hardware, optimización del motor y nivel de QA.
+        /// Calcula la carga total de bugs que generará un proyecto a partir de su escala,
+        /// dimensión, plataformas, mecánicas activas, sobrecarga (Zona Amarilla/Roja),
+        /// exigencia gráfica vs hardware, optimización del motor y nivel de QA.
         /// </summary>
         public static ResumenCargaBugsProyecto CalcularCargaBugsProyecto(
             VideoJuegos.DatosProyectoVideojuego proyecto,
@@ -140,7 +150,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 bugsBaseProyecto = BugsBaseMinimosJuego,
                 multiplicadorFactores = 1f,
-                capacidadDepuracionDiariaCEO = CapDepuracionDiariaCEO_Fase2,
+                capacidadDepuracionDiariaCEO = CapDepuracionDiariaCEO_Fase3,
                 capacidadDepuracionDiariaTesters = empleadosManager != null
                     ? empleadosManager.CalcularCapacidadDepuracionDiariaTesters(1f)
                     : 0f,
@@ -155,15 +165,27 @@ namespace GameStudioDeals.UI.Gameplay
                 return res;
             }
 
-            // Los ports tienen una carga ligera proporcional a la cantidad de consolas destino
+            // Los ports tienen una carga proporcional a la cantidad de consolas destino
             if (proyecto.esPortConsola)
             {
                 int cantPlats = proyecto.lanzamiento != null ? proyecto.lanzamiento.ContarPlataformasTotalesActivas(true) : 1;
-                res.bugsBaseProyecto = 2;
-                res.bugsBaseMecanicas = Mathf.Clamp(cantPlats * 2, 2, 8);
+                res.bugsBaseProyecto = 4;
+                res.bugsBaseMecanicas = Mathf.Clamp(cantPlats * 3, 3, 14);
                 res.bugsTotalesEstimados = res.bugsBaseProyecto + res.bugsBaseMecanicas;
                 return res;
             }
+
+            // Base realista según escala del proyecto + dimensión + multiplataforma
+            int baseEscala = proyecto.escalaProduccion switch
+            {
+                EscalaProduccion.TripleA => 28,
+                EscalaProduccion.DobleA  => 14,
+                _                        => 5
+            };
+            int extraDimension = proyecto.dimension == TipoDimension.Dimension3D ? 3 : (proyecto.dimension == TipoDimension.Dimension2_5D ? 1 : 0);
+            int cantPlataformas = proyecto.lanzamiento != null ? proyecto.lanzamiento.ContarPlataformasTotalesActivas(true) : 1;
+            int extraMultiplat = Mathf.Max(0, cantPlataformas - 1) * 2;
+            res.bugsBaseProyecto = baseEscala + extraDimension + extraMultiplat;
 
             int bugsMec = MecanicasSistemasJuegos.CalcularBugsBaseMecanicas(proyecto.mecanicasSistemas);
             res.bugsBaseMecanicas = bugsMec;
@@ -199,8 +221,8 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             res.multiplicadorFactores = Mathf.Clamp(mult, 0.30f, 2.40f);
-            int bruto = BugsBaseMinimosJuego + bugsMec;
-            res.bugsTotalesEstimados = Mathf.Max(1, Mathf.RoundToInt(bruto * res.multiplicadorFactores));
+            int bruto = res.bugsBaseProyecto + bugsMec;
+            res.bugsTotalesEstimados = Mathf.Max(3, Mathf.RoundToInt(bruto * res.multiplicadorFactores));
             return res;
         }
 
@@ -244,15 +266,17 @@ namespace GameStudioDeals.UI.Gameplay
 
         /// <summary>
         /// Multiplicador de enfoque de los Testers QA según la fase del proyecto.
+        /// En Fase 1 aún no hay build jugable (0x); en Fase 2 mitigan suavemente (0.28x);
+        /// en Fase 3: Pulido y QA trabajan a máxima capacidad (1.65x).
         /// </summary>
         public static float ObtenerMultiplicadorFaseTesters(FaseDesarrolloJuego fase, bool esContratoExterno = false)
         {
             if (esContratoExterno) return 1.15f;
             return fase switch
             {
-                FaseDesarrolloJuego.Fase1PreProduccion => 0.65f,
-                FaseDesarrolloJuego.Fase2Produccion    => 1.00f,
-                FaseDesarrolloJuego.Fase3PulidoYQA     => 1.45f,
+                FaseDesarrolloJuego.Fase1PreProduccion => 0.00f,
+                FaseDesarrolloJuego.Fase2Produccion    => 0.28f,
+                FaseDesarrolloJuego.Fase3PulidoYQA     => 1.65f,
                 _                                      => 0f
             };
         }

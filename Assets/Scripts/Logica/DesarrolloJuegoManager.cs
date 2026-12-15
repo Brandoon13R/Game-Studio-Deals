@@ -361,12 +361,12 @@ namespace GameStudioDeals.UI.Gameplay
             progresoPorcentaje = Mathf.Clamp(_estadoBarras.ProgresoGlobal01 * 100f, 0f, 100f);
             _proyectoActual.progresoDesarrollo01 = progresoPorcentaje / 100f;
 
-            // Actualizar fase según tramo de progreso
+            // Actualizar fase según tramo de progreso (70% = cierre de código e inicio de Pulido y QA)
             if (progresoPorcentaje < 35f)
             {
                 faseActual = FaseDesarrolloJuego.Fase1PreProduccion;
             }
-            else if (progresoPorcentaje < 75f)
+            else if (progresoPorcentaje < 70f)
             {
                 faseActual = FaseDesarrolloJuego.Fase2Produccion;
             }
