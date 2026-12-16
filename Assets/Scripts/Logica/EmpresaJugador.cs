@@ -86,6 +86,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaInvestigacion investigacionEstudio = new DatosPersistenciaInvestigacion();
         public DatosPersistenciaContratosSoftware contratosSoftware = new DatosPersistenciaContratosSoftware();
         public DatosPersistenciaTendenciasMercado tendenciasMercado = new DatosPersistenciaTendenciasMercado();
+        public DatosPersistenciaMarketingYFerias marketingYFerias = new DatosPersistenciaMarketingYFerias();
     }
 
     /// <summary>
@@ -114,6 +115,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private SistemaInvestigacion investigacionManager;
         [SerializeField] private ContratosSoftware contratosSoftwareManager;
         [SerializeField] private TendenciasMercado tendenciasMercadoManager;
+        [SerializeField] private SistemaMarketingYFerias marketingYFeriasManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -255,6 +257,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 tendenciasMercadoManager = GetComponent<TendenciasMercado>()
                     ?? FindAnyObjectByType<TendenciasMercado>(FindObjectsInactive.Include);
+            }
+
+            if (marketingYFeriasManager == null)
+            {
+                marketingYFeriasManager = GetComponent<SistemaMarketingYFerias>()
+                    ?? FindAnyObjectByType<SistemaMarketingYFerias>(FindObjectsInactive.Include);
             }
         }
 
@@ -518,6 +526,17 @@ namespace GameStudioDeals.UI.Gameplay
             return contratosSoftwareManager;
         }
 
+        private SistemaMarketingYFerias AsegurarMarketingYFeriasManager()
+        {
+            ResolverReferencias();
+            if (marketingYFeriasManager == null)
+            {
+                marketingYFeriasManager = gameObject.GetComponent<SistemaMarketingYFerias>()
+                    ?? gameObject.AddComponent<SistemaMarketingYFerias>();
+            }
+            return marketingYFeriasManager;
+        }
+
         private TendenciasMercado AsegurarTendenciasMercadoManager()
         {
             ResolverReferencias();
@@ -596,6 +615,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorCtr != null) gestorCtr.ReiniciarParaNuevaPartida();
             TendenciasMercado gestorTend = AsegurarTendenciasMercadoManager();
             if (gestorTend != null) gestorTend.ReiniciarParaNuevaPartida();
+            SistemaMarketingYFerias gestorMkt = AsegurarMarketingYFeriasManager();
+            if (gestorMkt != null) gestorMkt.ReiniciarParaNuevaPartida();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -734,6 +755,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (investigacionManager != null) datosEmpresa.investigacionEstudio = investigacionManager.ExportarDatos();
             if (contratosSoftwareManager != null) datosEmpresa.contratosSoftware = contratosSoftwareManager.ExportarEstado();
             if (tendenciasMercadoManager != null) datosEmpresa.tendenciasMercado = tendenciasMercadoManager.ExportarDatos();
+            if (marketingYFeriasManager != null) datosEmpresa.marketingYFerias = marketingYFeriasManager.ExportarDatos();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -994,6 +1016,12 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorTend != null)
             {
                 gestorTend.ImportarDatos(datosEmpresa.tendenciasMercado);
+            }
+
+            SistemaMarketingYFerias gestorMkt = AsegurarMarketingYFeriasManager();
+            if (gestorMkt != null)
+            {
+                gestorMkt.ImportarDatos(datosEmpresa.marketingYFerias);
             }
 
             SuscribirEventosConectados();

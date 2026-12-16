@@ -257,6 +257,9 @@ namespace GameStudioDeals.UI.Gameplay
             InterfazMarketingYOfertas mktOf = FindAnyObjectByType<InterfazMarketingYOfertas>();
             if (mktOf != null && mktOf.EstaAbierto) return true;
 
+            InterfazPresentacionEvento presEvt = FindAnyObjectByType<InterfazPresentacionEvento>();
+            if (presEvt != null && presEvt.EstaAbierto) return true;
+
             InterfazAnuncios an = FindAnyObjectByType<InterfazAnuncios>();
             if (an != null && an.EstaAbierto) return true;
 

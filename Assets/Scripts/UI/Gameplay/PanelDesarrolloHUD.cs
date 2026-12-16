@@ -167,6 +167,7 @@ namespace GameStudioDeals.UI.Gameplay
             desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar -= HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado -= HandleJuegoLanzado;
+            desarrolloManager.OnHypeProyectoActivoActualizado -= HandleHypeProyectoActualizado;
             desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
 
             desarrolloManager.OnDesarrolloIniciado += HandleDesarrolloIniciado;
@@ -174,6 +175,7 @@ namespace GameStudioDeals.UI.Gameplay
             desarrolloManager.OnBurbujaGenerada += HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar += HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado += HandleJuegoLanzado;
+            desarrolloManager.OnHypeProyectoActivoActualizado += HandleHypeProyectoActualizado;
             desarrolloManager.OnDesarrolloCancelado += HandleDesarrolloCancelado;
         }
 
@@ -185,6 +187,7 @@ namespace GameStudioDeals.UI.Gameplay
             desarrolloManager.OnBurbujaGenerada -= HandleBurbujaGenerada;
             desarrolloManager.OnDesarrolloListoParaLanzar -= HandleListoParaLanzar;
             desarrolloManager.OnJuegoLanzado -= HandleJuegoLanzado;
+            desarrolloManager.OnHypeProyectoActivoActualizado -= HandleHypeProyectoActualizado;
             desarrolloManager.OnDesarrolloCancelado -= HandleDesarrolloCancelado;
         }
 
@@ -198,6 +201,7 @@ namespace GameStudioDeals.UI.Gameplay
         private void HandleBurbujaGenerada(TipoBurbuja tipo, int cantidad) => ActualizarContadoresEnVivo();
         private void HandleListoParaLanzar(VideoJuegos.DatosProyectoVideojuego proyecto) => ActualizarVisibilidadYDatos();
         private void HandleJuegoLanzado(VideoJuegos.DatosProyectoVideojuego proyecto, int diseno, int tech, int bugs) => ActualizarVisibilidadYDatos();
+        private void HandleHypeProyectoActualizado() => ActualizarContadoresEnVivo();
         private void HandleDesarrolloCancelado() => ActualizarVisibilidadYDatos();
 
         private void OnLanzarJuegoClicked()

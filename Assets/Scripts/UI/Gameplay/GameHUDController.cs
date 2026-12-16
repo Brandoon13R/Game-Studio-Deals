@@ -258,6 +258,14 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<TendenciasMercado>();
             }
+            if (FindAnyObjectByType<SistemaMarketingYFerias>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<SistemaMarketingYFerias>();
+            }
+            if (FindAnyObjectByType<InterfazPresentacionEvento>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<InterfazPresentacionEvento>();
+            }
             if (interfazMarketingYOfertas == null)
             {
                 interfazMarketingYOfertas = GetComponent<InterfazMarketingYOfertas>() ?? FindAnyObjectByType<InterfazMarketingYOfertas>(FindObjectsInactive.Include);
@@ -867,7 +875,12 @@ namespace GameStudioDeals.UI.Gameplay
             }
 
             TMP_FontAsset fuente = moneyText != null ? moneyText.font : (companyNameText != null ? companyNameText.font : null);
-            interfazMarketingYOfertas.AbrirInterfaz(fuente, InterfazMarketingYOfertas.PestanaComercial.OfertasYRebajas);
+            SistemaMarketingYFerias sisMkt = FindAnyObjectByType<SistemaMarketingYFerias>(FindObjectsInactive.Include);
+            bool tieneProyElegible = sisMkt != null && sisMkt.HayProyectoElegibleParaMarketing(out _, out _);
+            var pestanaInicial = tieneProyElegible
+                ? InterfazMarketingYOfertas.PestanaComercial.AgenciasMarketing
+                : InterfazMarketingYOfertas.PestanaComercial.OfertasYRebajas;
+            interfazMarketingYOfertas.AbrirInterfaz(fuente, pestanaInicial);
         }
 
         public void OnNewGameActionButtonClicked()

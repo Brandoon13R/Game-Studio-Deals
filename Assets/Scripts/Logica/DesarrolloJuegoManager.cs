@@ -141,6 +141,7 @@ namespace GameStudioDeals.UI.Gameplay
         public event Action<VideoJuegos.DatosProyectoVideojuego, InformeResenasLanzamiento> OnPostLanzamientoCompletado;
         public event Action<ResultadoLanzamientoPost> OnActualizacionPostLanzada;
         public event Action<ResultadoEntregaContrato> OnContratoEntregado;
+        public event Action OnHypeProyectoActivoActualizado;
         public event Action OnDesarrolloCancelado;
 
         private void Awake()
@@ -341,6 +342,42 @@ namespace GameStudioDeals.UI.Gameplay
             OnDesarrolloIniciado?.Invoke(_proyectoActual);
             OnProgresoActualizado?.Invoke(progresoPorcentaje, faseActual);
             return true;
+        }
+
+        public void RecalcularHypeProyectoActivoEnVivo()
+        {
+            if (_proyectoActual == null) return;
+            ResolverReferencias();
+
+            long fansEstudio = studioHudController != null ? studioHudController.FansTotalesEstudio : 0L;
+            int anoActual = timeControlManager != null ? timeControlManager.CurrentYear : 2000;
+            FechaCalendario fechaActual = timeControlManager != null
+                ? new FechaCalendario(timeControlManager.CurrentDay, timeControlManager.CurrentMonth, timeControlManager.CurrentYear)
+                : new FechaCalendario(1, 1, anoActual);
+            Empresas contratoActivo = exclusividadManager != null ? exclusividadManager.ObtenerContratoActivoEnCartera() : null;
+
+            DesgloseHypeProyecto desglose = SistemaHype.CalcularHypeProyecto(
+                fansEstudio,
+                _proyectoActual,
+                anoActual,
+                0L,
+                fechaExacta: fechaActual,
+                consolasJuego: consolasJuego,
+                contratoExclusividadActivo: contratoActivo);
+
+            float bonoDisenador = SistemaBarrasDesarrollo.ObtenerEspecialidadCEOActual() == EspecialidadCEO.Disenador ? 5f : 0f;
+            float pctFinal = Mathf.Clamp(desglose.porcentajeHype + bonoDisenador, 0f, 100f);
+            desglose.porcentajeHype = pctFinal;
+            if (desglose.techoUsuariosInteresados > 0L)
+            {
+                desglose.usuariosInteresadosFinal = Math.Max(0L, (long)Math.Round(desglose.techoUsuariosInteresados * (double)(pctFinal / 100f)));
+            }
+
+            _proyectoActual.porcentajeHypeProyecto = pctFinal;
+            _proyectoActual.fansEsperandoProyecto = desglose.usuariosInteresadosFinal;
+            _proyectoActual.desgloseHype = desglose;
+
+            OnHypeProyectoActivoActualizado?.Invoke();
         }
 
         private void HandleDateChanged(int day, int month, int year)

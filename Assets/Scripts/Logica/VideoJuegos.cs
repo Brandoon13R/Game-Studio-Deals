@@ -116,6 +116,7 @@ namespace GameStudioDeals.UI.Gameplay
             public long fansEsperandoProyecto;
             public float porcentajeHypeProyecto;
             public DesgloseHypeProyecto desgloseHype;
+            public EstadoMarketingProyecto marketingActivo = new EstadoMarketingProyecto();
 
             public float costoExtraClasificacionUSD;
             public float costoExtraEscalaUSD;
@@ -955,6 +956,7 @@ namespace GameStudioDeals.UI.Gameplay
             proyectoActualEnConfiguracion.fansEsperandoProyecto = 0L;
             proyectoActualEnConfiguracion.porcentajeHypeProyecto = 0f;
             proyectoActualEnConfiguracion.desgloseHype = default;
+            proyectoActualEnConfiguracion.marketingActivo = new EstadoMarketingProyecto();
 
             if (tipoProyecto == TipoProyectoHype.NuevaIP)
             {

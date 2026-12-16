@@ -117,6 +117,10 @@ namespace GameStudioDeals.UI.Gameplay
         private UnityEngine.UI.Image _bgBtnSaltar;
         private TextMeshProUGUI _txtBtnSaltar;
 
+        private UnityEngine.UI.Button _btnWorldPremiere;
+        private UnityEngine.UI.Image _bgBtnWorldPremiere;
+        private TextMeshProUGUI _txtBtnWorldPremiere;
+
         private UnityEngine.UI.Button _btnContinuar;
         private UnityEngine.UI.Image _bgBtnContinuar;
         private TextMeshProUGUI _txtBtnContinuar;
@@ -378,6 +382,28 @@ namespace GameStudioDeals.UI.Gameplay
             cb?.Invoke(res);
         }
 
+        private void OnClickWorldPremiereGoty()
+        {
+            ResultadoGalaGoty res = _resultadoActual;
+            if (res == null)
+            {
+                CerrarYReanudar();
+                return;
+            }
+
+            int anoGala = res.ano;
+            bool nominado = res.recompensasJugador.jugadorFueNominado;
+            bool gano = res.recompensasJugador.jugadorGanoGoty;
+
+            CerrarYReanudar();
+
+            SistemaMarketingYFerias sisMkt = FindAnyObjectByType<SistemaMarketingYFerias>(FindObjectsInactive.Include);
+            if (sisMkt != null)
+            {
+                sisMkt.AbrirInvitacionEvento(TipoEventoEscenario.WorldPremiereGoty, anoGala, nominado, gano);
+            }
+        }
+
         public void CerrarSinRecompensas()
         {
             DetenerCorrutinaGala();
@@ -491,6 +517,7 @@ namespace GameStudioDeals.UI.Gameplay
                 : "Los 5 títulos mejor valorados de la industria se disputan el podio anual.";
 
             _resumenTextosCg.alpha = 1f;
+            if (_btnWorldPremiere != null) _btnWorldPremiere.gameObject.SetActive(false);
             if (_botonesBoxLayout != null) _botonesBoxLayout.preferredWidth = 340f;
             _btnSaltarAnimacion.gameObject.SetActive(true);
             _btnSaltarAnimacion.interactable = true;
@@ -846,9 +873,25 @@ namespace GameStudioDeals.UI.Gameplay
                 ? res.recompensasJugador.resumenTexto
                 : "Tu estudio no obtuvo nominaciones en el Top 5 este año.";
 
-            // Ocultar "Saltar animación", liberar espacio para el resumen y habilitar "Continuar"
             _btnSaltarAnimacion.gameObject.SetActive(false);
-            if (_botonesBoxLayout != null) _botonesBoxLayout.preferredWidth = 176f;
+            bool puedeWorldPremiere = false;
+            SistemaMarketingYFerias sisMkt = FindAnyObjectByType<SistemaMarketingYFerias>(FindObjectsInactive.Include);
+            if (sisMkt != null && sisMkt.PuedePresentarWorldPremiereGoty(res.ano, out VideoJuegos.DatosProyectoVideojuego proyWp))
+            {
+                puedeWorldPremiere = true;
+                if (_txtBtnWorldPremiere != null)
+                {
+                    if (res.recompensasJugador.jugadorGanoGoty)
+                        _txtBtnWorldPremiere.text = "WORLD PREMIERE (GRATIS)";
+                    else if (res.recompensasJugador.jugadorFueNominado)
+                        _txtBtnWorldPremiere.text = "WORLD PREMIERE (-50%)";
+                    else
+                        _txtBtnWorldPremiere.text = "WORLD PREMIERE";
+                }
+            }
+
+            if (_btnWorldPremiere != null) _btnWorldPremiere.gameObject.SetActive(puedeWorldPremiere);
+            if (_botonesBoxLayout != null) _botonesBoxLayout.preferredWidth = puedeWorldPremiere ? 416f : 176f;
             _btnContinuar.interactable = true;
             _txtBtnContinuar.text = "CONTINUAR";
 
@@ -1059,6 +1102,14 @@ namespace GameStudioDeals.UI.Gameplay
             skipLe.preferredWidth = 160f;
             skipLe.preferredHeight = 44f;
             _btnSaltarAnimacion.onClick.AddListener(SaltarAnimacion);
+
+            CrearBoton(botonesBox.transform, "BtnWorldPremiereGoty", "WORLD PREMIERE", 11.5f, FontStyles.Bold,
+                out _btnWorldPremiere, out _bgBtnWorldPremiere, out _txtBtnWorldPremiere);
+            LayoutElement wpLe = _btnWorldPremiere.gameObject.AddComponent<LayoutElement>();
+            wpLe.preferredWidth = 230f;
+            wpLe.preferredHeight = 46f;
+            _btnWorldPremiere.onClick.AddListener(OnClickWorldPremiereGoty);
+            _btnWorldPremiere.gameObject.SetActive(false);
 
             CrearBoton(botonesBox.transform, "BtnContinuarGoty", "CONTINUAR", 13.5f, FontStyles.Bold,
                 out _btnContinuar, out _bgBtnContinuar, out _txtBtnContinuar);
@@ -1493,6 +1544,13 @@ namespace GameStudioDeals.UI.Gameplay
             // Botón Saltar Animación (estilo secundario)
             AplicarEstiloBoton(_btnSaltarAnimacion, _bgBtnSaltar, _txtBtnSaltar,
                 p.footerBackBtnBg, p.footerBackBtnHover, p.footerBackBtnPressed, p.footerBackBtnText);
+
+            // Botón World Premiere (dorado destacado)
+            if (_btnWorldPremiere != null)
+            {
+                AplicarEstiloBoton(_btnWorldPremiere, _bgBtnWorldPremiere, _txtBtnWorldPremiere,
+                    ColorOro, Color.Lerp(ColorOro, Color.white, 0.18f), Color.Lerp(ColorOro, Color.black, 0.15f), ColorOroTextoOscuro);
+            }
 
             // Botón Continuar (estilo principal)
             AplicarEstiloBoton(_btnContinuar, _bgBtnContinuar, _txtBtnContinuar,

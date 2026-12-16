@@ -109,8 +109,10 @@ namespace GameStudioDeals.UI.Gameplay
         private SwitchUI _swSteelbook;
         private SwitchUI _swFigura;
 
-        // Pestaña 2: Marketing Inicial (7 campañas)
-        private readonly Dictionary<TipoCampanaMarketing, SwitchUI> _switchesMarketing = new Dictionary<TipoCampanaMarketing, SwitchUI>();
+        // Tarjeta informativa en Columna Derecha (el marketing activo se movió al botón Marketing durante desarrollo)
+        private Image _bgInfoMarketingVivo;
+        private TextMeshProUGUI _txtInfoMarketingVivoTitulo;
+        private TextMeshProUGUI _txtInfoMarketingVivoDesc;
 
         // Pestaña 3: Plataformas y Consolas Activas (dinámico según fecha exacta y cierre de mercado)
         private RectTransform _contenedorFilasPlataformas;
@@ -141,7 +143,7 @@ namespace GameStudioDeals.UI.Gameplay
 
         private static readonly string[] TitulosTabs =
         {
-            "1. VENTA, FORMATO Y MARKETING",
+            "1. MODELO DE VENTA Y FORMATO",
             "2. PLATAFORMAS Y CONSOLAS"
         };
 
@@ -375,24 +377,6 @@ namespace GameStudioDeals.UI.Gameplay
             if (l == null || !l.activarEdicionColeccionista) return;
             _mensajeFeedback = "";
             accion?.Invoke(l);
-            RefrescarDatosYVisual();
-        }
-
-        private void ToggleCampanaMarketing(TipoCampanaMarketing tipo)
-        {
-            var l = logicaVideoJuegos?.ProyectoActualEnConfiguracion?.lanzamiento;
-            if (l == null || logicaVideoJuegos == null) return;
-
-            if (!LanzamientosJuegos.EstaDisponibleCampana(tipo, logicaVideoJuegos.AnoActualJuego))
-            {
-                var def = LanzamientosJuegos.ObtenerDefinicionMarketing(tipo);
-                _mensajeFeedback = $"{def.nombre} estará disponible en el año {def.anoDesbloqueo}.";
-                RefrescarDatosYVisual();
-                return;
-            }
-
-            _mensajeFeedback = "";
-            l.EstablecerCampanaActiva(tipo, !l.EstaCampanaActiva(tipo));
             RefrescarDatosYVisual();
         }
 
@@ -698,30 +682,33 @@ namespace GameStudioDeals.UI.Gameplay
             sr.scrollSensitivity = 32f;
             sr.movementType = ScrollRect.MovementType.Clamped;
 
-            // --- COLUMNA IZQUIERDA (46%): Modelo de Venta, Precio, Formato y Edición Coleccionista ---
-            Transform colIzq = CrearColumnaSeccion(content.transform, "Col_VentaYFormato", 0.92f);
+            // --- COLUMNA IZQUIERDA (50%): Modelo de Venta, Precio y Formato de Distribución ---
+            Transform colIzq = CrearColumnaSeccion(content.transform, "Col_VentaYFormato", 1.0f);
 
             CrearEncabezadoSeccion(colIzq, "MODELO DE VENTA Y PRECIO");
             _selModeloPrecio = CrearTarjetaSelector(colIzq, "Modelo de Precio",
                 "Premium de pago o Free-to-Play (requiere Juego como Servicio en Pestaña 5).",
-                64f, () => CambiarModeloPrecio(-1), () => CambiarModeloPrecio(1));
+                68f, () => CambiarModeloPrecio(-1), () => CambiarModeloPrecio(1));
             _selPrecioUSD = CrearTarjetaSelector(colIzq, "Precio de Lanzamiento (USD)",
                 "Bandas de precio por época histórica y escala del estudio.",
-                64f, () => CambiarPrecioVenta(-1), () => CambiarPrecioVenta(1));
+                68f, () => CambiarPrecioVenta(-1), () => CambiarPrecioVenta(1));
             _selFormato = CrearTarjetaSelector(colIzq, "Formato de Distribución",
                 "Físico desde 2000 (costo por copia). Digital desde 2005 (Steam / XBLA, mejor margen).",
-                64f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
+                68f, () => CambiarFormatoDistribucion(-1), () => CambiarFormatoDistribucion(1));
 
-            CrearEncabezadoSeccion(colIzq, "EDICIÓN COLECCIONISTA Y EXTRAS");
-            _swColeccionista = CrearTarjetaSwitch(colIzq, "Edición Coleccionista", "+$225K base",
+            // --- COLUMNA DERECHA (50%): Edición Coleccionista + Aviso de Marketing en Vivo ---
+            Transform colDer = CrearColumnaSeccion(content.transform, "Col_ColeccionistaYNota", 1.0f);
+
+            CrearEncabezadoSeccion(colDer, "EDICIÓN COLECCIONISTA Y EXTRAS");
+            _swColeccionista = CrearTarjetaSwitch(colDer, "Edición Coleccionista", "+$225K base",
                 "Suma producción inicial pero eleva mucho las ganancias de tus fans el primer mes.",
-                64f, ToggleColeccionista);
+                66f, ToggleColeccionista);
 
             _panelExtrasColeccionista = new GameObject("ExtrasColeccionista", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            _panelExtrasColeccionista.transform.SetParent(colIzq, false);
+            _panelExtrasColeccionista.transform.SetParent(colDer, false);
             _panelExtrasColeccionista.GetComponent<LayoutElement>().flexibleHeight = 0f;
             VerticalLayoutGroup exVlg = _panelExtrasColeccionista.GetComponent<VerticalLayoutGroup>();
-            exVlg.spacing = 5f;
+            exVlg.spacing = 6f;
             exVlg.childControlWidth = true;
             exVlg.childControlHeight = true;
             exVlg.childForceExpandWidth = true;
@@ -735,33 +722,27 @@ namespace GameStudioDeals.UI.Gameplay
             _swSteelbook = CrearTarjetaSwitchCompacta(ex2, "Extra: Caja Steelbook", "+$90K", () => ToggleExtraColeccionista(d => d.extraSteelbook = !d.extraSteelbook));
             _swFigura = CrearTarjetaSwitchCompacta(ex2, "Extra: Figura Colección", "+$210K • +1s", () => ToggleExtraColeccionista(d => d.extraFiguraColeccion = !d.extraFiguraColeccion));
 
-            // --- COLUMNA DERECHA (54%): Marketing Inicial (7 campañas en 2 mini-columnas compactas) ---
-            Transform colDer = CrearColumnaSeccion(content.transform, "Col_MarketingInicial", 1.08f);
+            CrearEncabezadoSeccion(colDer, "PROMOCIÓN, HITOS Y FERIAS EN VIVO");
+            GameObject infoMkt = new GameObject("TarjetaInfoMarketingVivo", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            infoMkt.transform.SetParent(colDer, false);
+            LayoutElement imLe = infoMkt.GetComponent<LayoutElement>();
+            imLe.minHeight = 96f;
+            imLe.preferredHeight = 96f;
+            imLe.flexibleHeight = 0f;
+            _bgInfoMarketingVivo = infoMkt.GetComponent<Image>();
+            VerticalLayoutGroup imVlg = infoMkt.GetComponent<VerticalLayoutGroup>();
+            imVlg.padding = new RectOffset(14, 14, 10, 10);
+            imVlg.spacing = 5f;
+            imVlg.childControlWidth = true;
+            imVlg.childControlHeight = true;
+            imVlg.childForceExpandWidth = true;
+            imVlg.childForceExpandHeight = false;
 
-            CrearEncabezadoSeccion(colDer, "MARKETING INICIAL (HYPE DE LANZAMIENTO)");
-            _switchesMarketing.Clear();
-            DefinicionCampanaMarketing[] cat = LanzamientosJuegos.CatalogoMarketing;
-            for (int i = 0; i < cat.Length; i += 2)
-            {
-                Transform row = CrearFilaDosColumnas(colDer, $"Fila_Mkt_{i / 2}");
-
-                DefinicionCampanaMarketing c1 = cat[i];
-                string meta1 = $"Año {c1.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c1.costoUSD)}";
-                TipoCampanaMarketing t1 = c1.tipo;
-                _switchesMarketing[t1] = CrearTarjetaSwitch(row, c1.nombre, meta1, c1.descripcion, 66f, () => ToggleCampanaMarketing(t1));
-
-                if (i + 1 < cat.Length)
-                {
-                    DefinicionCampanaMarketing c2 = cat[i + 1];
-                    string meta2 = $"Año {c2.anoDesbloqueo} • +{IdiomaDoblajeJuegos.FormatearCostoCorto(c2.costoUSD)}";
-                    TipoCampanaMarketing t2 = c2.tipo;
-                    _switchesMarketing[t2] = CrearTarjetaSwitch(row, c2.nombre, meta2, c2.descripcion, 66f, () => ToggleCampanaMarketing(t2));
-                }
-                else
-                {
-                    CrearEspaciadorColumna(row, 66f);
-                }
-            }
+            _txtInfoMarketingVivoTitulo = CrearTexto(infoMkt.transform, "TitInfoMkt", "El Marketing ahora se gestiona en vivo durante el desarrollo", 12f, FontStyles.Bold, TextAlignmentOptions.Left);
+            _txtInfoMarketingVivoDesc = CrearTexto(infoMkt.transform, "DescInfoMkt",
+                "Tu proyecto arrancará con un Hype orgánico base. Una vez iniciado el desarrollo, abre el botón Marketing del HUD para lanzar anuncios (Prensa, TV, Redes, Streamers, Campaña Global), publicar Teasers, Gameplay y Demos Jugables, y aceptar invitaciones a Gamescom (Junio) o World Premiere en los GOTY (Diciembre).",
+                10.5f, FontStyles.Normal, TextAlignmentOptions.Left);
+            _txtInfoMarketingVivoDesc.textWrappingMode = TextWrappingModes.Normal;
         }
 
         private void ConstruirPestana2Plataformas(Transform parent)
@@ -1211,7 +1192,7 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 EpocaPreciosMercado epoca = PreciosPorEpoca.ObtenerEpocaPorAno(ano);
                 string colTxt = l.activarEdicionColeccionista ? $" • Coleccionista: +{res.bonoGananciasFansPrimerMesPorcentaje:0}%" : "";
-                _avisoSeccionText.text = $"Año {ano} ({epoca.FormatearEtiquetaPeriodo()}) • {epoca.FormatearResumenBandas()} • Fab: ${res.costoFabricacionPorCopiaUSD:0.#}/u{colTxt} • Campañas: {l.ContarCampanasActivas()}/7 (+{res.bonoHypeMarketingPorcentaje:0}% Hype).";
+                _avisoSeccionText.text = $"Año {ano} ({epoca.FormatearEtiquetaPeriodo()}) • {epoca.FormatearResumenBandas()} • Fab: ${res.costoFabricacionPorCopiaUSD:0.#}/u{colTxt} • Promoción y Ferias: desde Marketing en vivo.";
             }
             else
             {
@@ -1274,20 +1255,7 @@ namespace GameStudioDeals.UI.Gameplay
             ActualizarSwitchSimple(_swSteelbook, l.extraSteelbook);
             ActualizarSwitchSimple(_swFigura, l.extraFiguraColeccion);
 
-            // Pestaña 2: Marketing Inicial
-            foreach (var def in LanzamientosJuegos.CatalogoMarketing)
-            {
-                if (!_switchesMarketing.TryGetValue(def.tipo, out SwitchUI sw)) continue;
-                bool disp = ano >= def.anoDesbloqueo;
-                sw.bloqueado = !disp;
-                sw.activo = disp && l.EstaCampanaActiva(def.tipo);
-                sw.boton.interactable = disp;
-                sw.txtBoton.text = !disp
-                    ? $"DISPONIBLE EN {def.anoDesbloqueo}"
-                    : (sw.activo ? "ACTIVADO" : "DESACTIVADO");
-            }
-
-            // Pestaña 3: Consolas individuales activas en la fecha exacta (cierre automático y sin futuras)
+            // Pestaña 2: Consolas individuales activas en la fecha exacta (cierre automático y sin futuras)
             ReconstruirYActualizarPestana3(l, ano, logicaVideoJuegos.FechaActualJuego);
 
             // Footer
@@ -1390,6 +1358,19 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 _barraAvisoSalidaProximaBg.color = p.cardLockedBg;
                 _barraAvisoSalidaProximaText.color = p.topAccentStripColor;
+            }
+
+            if (_bgInfoMarketingVivo != null)
+            {
+                _bgInfoMarketingVivo.color = p.cardUnlockedBg;
+            }
+            if (_txtInfoMarketingVivoTitulo != null)
+            {
+                _txtInfoMarketingVivoTitulo.color = p.topAccentStripColor;
+            }
+            if (_txtInfoMarketingVivoDesc != null)
+            {
+                _txtInfoMarketingVivoDesc.color = p.cardUnlockedDescText;
             }
 
             _resumenCostoEscalaText.color = p.topAccentStripColor;

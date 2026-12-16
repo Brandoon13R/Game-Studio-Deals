@@ -36,6 +36,8 @@ namespace GameStudioDeals.UI.Gameplay
         public string nombreConsolaExclusivaTecho;
         public long baseInstaladaActivaEvaluada;
         public long techoUsuariosInteresados;
+        public float porcentajeHypeOrganico;
+        public float porcentajeHypeMarketingActivo;
         public float porcentajeHype;
 
         // Compatibilidad con referencias previas
@@ -64,15 +66,20 @@ namespace GameStudioDeals.UI.Gameplay
         public const long TechoFansAA = 2_500_000L;
         public const long TechoFansAAA = 10_000_000L;
 
-        public const float PorcentajeBaseNuevaIP = 0.30f;
-        public const float PorcentajeBaseSecuela = 0.70f;
-        public const float PorcentajeBaseRemake = 0.65f;
+        public const float PorcentajeBaseNuevaIP = 0.14f;
+        public const float PorcentajeBaseSecuela = 0.30f;
+        public const float PorcentajeBaseRemake = 0.25f;
+
+        /// <summary>Techo orgánico máximo de Hype antes de ejecutar Marketing activo, Hitos o Ferias.</summary>
+        public const float TechoHypeOrganicoNuevaIP = 28f;
+        public const float TechoHypeOrganicoSecuela = 36f;
+        public const float TechoHypeOrganicoRemake = 33f;
 
         /// <summary>Porcentaje de la base instalada activa que define el 100% de Hype (15%).</summary>
         public const float FactorTechoBaseInstalada = 0.15f;
 
-        public const float BonoExposicionExclusividadMin = 0.25f;
-        public const float BonoExposicionExclusividadMax = 0.40f;
+        public const float BonoExposicionExclusividadMin = 0.18f;
+        public const float BonoExposicionExclusividadMax = 0.30f;
 
         // =====================================================================
         // TECHO DINÁMICO DEL 100% DE HYPE (ESCALA VS. 15% BASE INSTALADA ACTIVA)
@@ -309,13 +316,13 @@ namespace GameStudioDeals.UI.Gameplay
 
             long fansEstudioSeguro = Math.Max(0L, fansTotalesEstudio);
 
-            // 1. Base del Estudio (30% Nueva IP, 70% Secuela, 65% Remake)
+            // 1. Base del Estudio (orgánico moderado: 14% Nueva IP, 30% Secuela, 25% Remake)
             long usuariosBaseEstudio = CalcularUsuariosBaseEstudio(fansEstudioSeguro, proyecto.tipoProyecto);
 
-            // 2. Atractivo de Producción (gráficos, mundo, doblaje/audio, mecánicas)
-            long usuariosPorProduccion = CalcularUsuariosPorProduccion(proyecto, fecha.ano);
+            // 2. Atractivo de Producción (rebalanceado a ~32% del peso anterior para evitar 70% gratis al día 1)
+            long usuariosPorProduccion = (long)Math.Round(CalcularUsuariosPorProduccion(proyecto, fecha.ano) * 0.32d);
 
-            // 3. Marketing (campañas activas + manual + bono gratuito de exposición por exclusividad +25% a +40%)
+            // 3. Marketing legacy (si existiera en partidas guardadas viejas o manual)
             long usuariosPorMarketing = CalcularUsuariosPorMarketing(
                 proyecto.lanzamiento,
                 fecha.ano,
@@ -332,16 +339,16 @@ namespace GameStudioDeals.UI.Gameplay
                 out long baseInstaladaActiva,
                 out string nombreConsolaExclusiva);
 
-            // 3B. Aumento de usuarios interesados por plataformas/consolas adicionales en multiplataforma
-            long interesAntesExtras = usuariosBaseEstudio + usuariosPorProduccion + usuariosPorMarketing;
-            long usuariosPorPlataformasExtra = CalcularUsuariosPorPlataformasExtra(
+            // 3B. Aumento orgánico por plataformas/consolas adicionales (moderado al inicio)
+            long interesOrganicoAntesExtras = usuariosBaseEstudio + usuariosPorProduccion;
+            long usuariosPorPlataformasExtra = (long)Math.Round(CalcularUsuariosPorPlataformasExtra(
                 proyecto.lanzamiento,
-                interesAntesExtras,
+                interesOrganicoAntesExtras,
                 fecha,
                 consolasJuego,
-                esExclusivoUnaConsola: usaBaseInstalada);
+                esExclusivoUnaConsola: usaBaseInstalada) * 0.45d);
 
-            // 3C. Bono gratuito de exposición de marca (+25% a +40%) únicamente cuando hay contrato de exclusividad
+            // 3C. Bono gratuito de exposición de marca únicamente cuando hay contrato de exclusividad
             float bonoExposicionExcl = 0f;
             long usuariosPorExposicionExcl = 0L;
             if (contratoExclusividadActivo != null &&
@@ -353,27 +360,46 @@ namespace GameStudioDeals.UI.Gameplay
                     BonoExposicionExclusividadMin,
                     BonoExposicionExclusividadMax);
 
-                usuariosPorExposicionExcl = (long)Math.Round(interesAntesExtras * (double)bonoExposicionExcl);
+                usuariosPorExposicionExcl = (long)Math.Round(interesOrganicoAntesExtras * (double)bonoExposicionExcl);
             }
 
             // 4. Sinergias (multiplicadores porcentuales de música y mecánicas/temática)
             float bonoSinergiaMusica = CalcularBonoSinergiaMusica(proyecto);
             float bonoSinergiaMecanicas = CalcularBonoSinergiaMecanicasYTematica(proyecto);
 
-            long sumaAntesSinergias = interesAntesExtras + usuariosPorPlataformasExtra + usuariosPorExposicionExcl;
-            long usuariosInteresadosFinal = (long)Math.Round(sumaAntesSinergias * (1d + bonoSinergiaMusica + bonoSinergiaMecanicas));
+            long sumaOrganica = interesOrganicoAntesExtras + usuariosPorPlataformasExtra + usuariosPorExposicionExcl;
+            long usuariosOrganicosFinal = (long)Math.Round(sumaOrganica * (1d + (bonoSinergiaMusica + bonoSinergiaMecanicas) * 0.65d));
 
-            // 5. Bono de Hype por Tendencias del Mercado (+12% uno en auge, +25% combo Género + Temática)
+            // 5. Bono orgánico de Hype por Tendencias del Mercado (suavizado para no reventar el tope inicial)
             ResultadoEvaluacionTendencia evalTendencia = TendenciasMercado.EvaluarProyectoGlobal(proyecto.idGenero, proyecto.idTematica);
-            if (evalTendencia.bonoHypePorcentaje > 0f && techoFinal > 0L)
+            float bonoTendenciaOrganicoPct = evalTendencia.bonoHypePorcentaje > 0f
+                ? Mathf.Min(8f, evalTendencia.bonoHypePorcentaje * 0.35f)
+                : 0f;
+
+            // Tope orgánico antes de hacer campañas activas (15%–35% aprox., permitiendo hasta ~40% si es Secuela + Exclusiva/Tendencia)
+            float techoOrganicoPct = proyecto.tipoProyecto switch
             {
-                long usuariosPorTendencia = (long)Math.Round(techoFinal * (double)(evalTendencia.bonoHypePorcentaje / 100f));
-                usuariosInteresadosFinal += Math.Max(0L, usuariosPorTendencia);
-            }
+                TipoProyectoHype.Secuela => TechoHypeOrganicoSecuela,
+                TipoProyectoHype.Remake  => TechoHypeOrganicoRemake,
+                _                        => TechoHypeOrganicoNuevaIP
+            };
+            if (bonoExposicionExcl > 0f) techoOrganicoPct += 4f;
+            if (bonoTendenciaOrganicoPct > 0f) techoOrganicoPct += 4f;
 
-            if (usuariosInteresadosFinal < 0L) usuariosInteresadosFinal = 0L;
+            float pctOrganicoBruto = CalcularPorcentajeHype(usuariosOrganicosFinal, techoFinal) + bonoTendenciaOrganicoPct;
+            float pctOrganicoFinal = Mathf.Clamp(pctOrganicoBruto, 0f, techoOrganicoPct);
 
-            float porcentajeHype = CalcularPorcentajeHype(usuariosInteresadosFinal, techoFinal);
+            // 6. Sumar Hype ganado en vivo mediante Marketing Activo, Hitos de Desarrollo, Feria de Junio y World Premiere
+            float deltaMktVivoPct = proyecto.marketingActivo != null ? proyecto.marketingActivo.deltaHypeMarketingPorcentaje : 0f;
+            float pctMktLegacy = CalcularPorcentajeHype(usuariosPorMarketing, techoFinal);
+            float pctMarketingTotal = deltaMktVivoPct + pctMktLegacy;
+
+            float porcentajeHype = Mathf.Clamp(pctOrganicoFinal + pctMarketingTotal, 0f, 100f);
+            long usuariosInteresadosFinal = techoFinal > 0L
+                ? Math.Max(0L, (long)Math.Round(techoFinal * (double)(porcentajeHype / 100f)))
+                : Math.Max(0L, usuariosOrganicosFinal + usuariosPorMarketing);
+
+            long usuariosMarketingTotal = Math.Max(0L, (long)Math.Round(techoFinal * (double)(Mathf.Max(0f, pctMarketingTotal) / 100f)));
 
             return new DesgloseHypeProyecto
             {
@@ -382,7 +408,7 @@ namespace GameStudioDeals.UI.Gameplay
                 fansTotalesEstudio = fansEstudioSeguro,
                 usuariosBaseEstudio = usuariosBaseEstudio,
                 usuariosPorProduccion = usuariosPorProduccion,
-                usuariosPorMarketing = usuariosPorMarketing,
+                usuariosPorMarketing = usuariosMarketingTotal,
                 usuariosPorPlataformasExtra = usuariosPorPlataformasExtra,
                 bonoExposicionExclusividadPorcentaje = bonoExposicionExcl,
                 usuariosPorExposicionExclusividad = usuariosPorExposicionExcl,
@@ -393,6 +419,8 @@ namespace GameStudioDeals.UI.Gameplay
                 nombreConsolaExclusivaTecho = nombreConsolaExclusiva,
                 baseInstaladaActivaEvaluada = baseInstaladaActiva,
                 techoUsuariosInteresados = techoFinal,
+                porcentajeHypeOrganico = pctOrganicoFinal,
+                porcentajeHypeMarketingActivo = pctMarketingTotal,
                 porcentajeHype = porcentajeHype
             };
         }
