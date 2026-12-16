@@ -489,6 +489,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 avisos.Add($"Precio: {evalPrecio.etiquetaImpacto}");
             }
+            // Aviso de Tendencias / Saturación del Mercado (afecta demanda comercial, no la nota crítica)
+            ResultadoEvaluacionTendencia evalTendencia = TendenciasMercado.EvaluarProyectoGlobal(proy.idGenero, proy.idTematica);
+            if (!string.IsNullOrEmpty(evalTendencia.etiquetaAvisoResena))
+            {
+                avisos.Add(evalTendencia.etiquetaAvisoResena);
+            }
             // Nota: Los avisos de consolas en fin de ciclo próximo o retiradas se muestran previamente
             // en el modal de alerta pre-lanzamiento (InterfazAlertaLanzamientoConsolas) para evitar
             // duplicados y cortes en la franja de avisos de reseñas.
@@ -579,7 +585,10 @@ namespace GameStudioDeals.UI.Gameplay
             // Multiplicador de ventas por compatibilidad gráfica vs. potencia de hardware (Verde / Amarillo / Rojo)
             float multHardware = PotenciaGraficaHardware.EvaluarProyectoCompleto(proyecto, anoEval, consolasJuego).multiplicadorVentasPromedioHardware;
 
-            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio * (double)multPrecioEpoca * (double)multHardware));
+            // Multiplicador de ventas por Tendencias y Modas del Mercado (+20% / +45% auge, -18% / -32% saturado)
+            float multTendencia = TendenciasMercado.EvaluarProyectoGlobal(proyecto.idGenero, proyecto.idTematica).multiplicadorVentas;
+
+            return Math.Max(1_000L, (long)Math.Round(interesados * (double)factorNota * (double)multCicloPromedio * (double)multPrecioEpoca * (double)multHardware * (double)multTendencia));
         }
 
         // =====================================================================

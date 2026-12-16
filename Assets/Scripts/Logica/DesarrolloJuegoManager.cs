@@ -493,6 +493,15 @@ namespace GameStudioDeals.UI.Gameplay
                 {
                     OnBurbujaGenerada?.Invoke(TipoBurbuja.Bug, bugsNuevosHoy);
                 }
+                // Si el Modo Crunch está activo en desarrollo normal/DLC, el agotamiento introduce bugs extra en vivo
+                if (!esParcheActivo && empleadosManager != null && empleadosManager.ModoCrunchActivo && progresoPorcentaje < 88f)
+                {
+                    if (UnityEngine.Random.value < 0.14f)
+                    {
+                        bugsActuales++;
+                        OnBurbujaGenerada?.Invoke(TipoBurbuja.Bug, 1);
+                    }
+                }
                 if (bugsCorregidosHoy > 0)
                 {
                     OnBurbujaGenerada?.Invoke(TipoBurbuja.BugCorregido, bugsCorregidosHoy);

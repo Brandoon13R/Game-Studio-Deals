@@ -791,10 +791,18 @@ namespace GameStudioDeals.UI.Gameplay
                 tituloPantallaText.color = palette.headerTitleColor;
             }
 
+            TendenciasMercado tendencias = TendenciasMercado.ObtenerInstanciaGlobal();
+            if (tendencias != null && !tendencias.TieneOlaActiva) tendencias.AsegurarOlaInicial(emitirNoticia: false);
+
             if (subtituloPantallaText != null)
             {
-                subtituloPantallaText.text = "Elige el género adecuado que quieres para tu próximo videojuego";
-                subtituloPantallaText.color = palette.headerSubtitleColor;
+                string resumenTrend = tendencias != null ? tendencias.ConstruirResumenCortoBarraGeneros() : "";
+                subtituloPantallaText.text = !string.IsNullOrEmpty(resumenTrend)
+                    ? resumenTrend
+                    : "Elige el género adecuado que quieres para tu próximo videojuego";
+                subtituloPantallaText.color = !string.IsNullOrEmpty(resumenTrend)
+                    ? palette.topAccentStripColor
+                    : palette.headerSubtitleColor;
             }
 
             int inicio = _paginaActual * MosaicosPorPagina;
@@ -818,6 +826,9 @@ namespace GameStudioDeals.UI.Gameplay
                     DatosGenero datos = catalogoGeneros[globalIndex];
                     bool desbloqueado = datos.desbloqueadoPorDefecto;
                     bool esSeleccionado = (globalIndex == _indiceGeneroSeleccionado) && desbloqueado;
+                    EstadoTendenciaItem estTrend = tendencias != null
+                        ? tendencias.ObtenerEstadoGenero(datos.idGenero)
+                        : EstadoTendenciaItem.Normal;
 
                     if (tile.nombreText != null)
                     {
@@ -835,17 +846,19 @@ namespace GameStudioDeals.UI.Gameplay
                             ? $"${datos.costoBaseDesarrollo / 1_000_000f:0.0}M USD"
                             : $"${datos.costoBaseDesarrollo / 1_000f:0}K USD";
                         string costoStr = $"{montoCorto}  •  {datos.semanasBase} SEM";
-                        int costoPts = datos.costoInvestigacionDesbloqueo > 0 ? datos.costoInvestigacionDesbloqueo : CostoDesbloqueoGeneroPorDefectoPTS;
+                        string tagTrend = estTrend == EstadoTendenciaItem.EnTendencia
+                            ? "  •  EN TENDENCIA (+20%)"
+                            : (estTrend == EstadoTendenciaItem.Saturado ? "  •  SATURADO (-18%)" : "");
 
                         if (!desbloqueado)
                         {
-                            tile.estadoCostoSemanasText.text = $"INVESTIGAR EN I+D  •  {costoStr}";
+                            tile.estadoCostoSemanasText.text = $"INVESTIGAR I+D  •  {costoStr}{tagTrend}";
                         }
                         else
                         {
                             tile.estadoCostoSemanasText.text = esSeleccionado
-                                ? $"SELECCIONADO  •  {costoStr}"
-                                : costoStr;
+                                ? $"SELECCIONADO  •  {costoStr}{tagTrend}"
+                                : $"{costoStr}{tagTrend}";
                         }
                     }
 
@@ -861,6 +874,17 @@ namespace GameStudioDeals.UI.Gameplay
                         tile.estadoCostoSemanasText,
                         isUnlocked: desbloqueado,
                         isSelected: esSeleccionado);
+
+                    if (estTrend == EstadoTendenciaItem.EnTendencia)
+                    {
+                        if (tile.franjaLateralImage != null) tile.franjaLateralImage.color = PotenciaGraficaHardware.ColorVerde;
+                        if (tile.estadoCostoSemanasText != null && !esSeleccionado) tile.estadoCostoSemanasText.color = PotenciaGraficaHardware.ColorVerde;
+                    }
+                    else if (estTrend == EstadoTendenciaItem.Saturado)
+                    {
+                        if (tile.franjaLateralImage != null) tile.franjaLateralImage.color = PotenciaGraficaHardware.ColorRojo;
+                        if (tile.estadoCostoSemanasText != null && !esSeleccionado) tile.estadoCostoSemanasText.color = PotenciaGraficaHardware.ColorRojo;
+                    }
                 }
             }
 

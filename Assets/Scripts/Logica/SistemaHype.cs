@@ -362,6 +362,15 @@ namespace GameStudioDeals.UI.Gameplay
 
             long sumaAntesSinergias = interesAntesExtras + usuariosPorPlataformasExtra + usuariosPorExposicionExcl;
             long usuariosInteresadosFinal = (long)Math.Round(sumaAntesSinergias * (1d + bonoSinergiaMusica + bonoSinergiaMecanicas));
+
+            // 5. Bono de Hype por Tendencias del Mercado (+12% uno en auge, +25% combo Género + Temática)
+            ResultadoEvaluacionTendencia evalTendencia = TendenciasMercado.EvaluarProyectoGlobal(proyecto.idGenero, proyecto.idTematica);
+            if (evalTendencia.bonoHypePorcentaje > 0f && techoFinal > 0L)
+            {
+                long usuariosPorTendencia = (long)Math.Round(techoFinal * (double)(evalTendencia.bonoHypePorcentaje / 100f));
+                usuariosInteresadosFinal += Math.Max(0L, usuariosPorTendencia);
+            }
+
             if (usuariosInteresadosFinal < 0L) usuariosInteresadosFinal = 0L;
 
             float porcentajeHype = CalcularPorcentajeHype(usuariosInteresadosFinal, techoFinal);

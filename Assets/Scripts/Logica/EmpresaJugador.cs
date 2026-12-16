@@ -85,6 +85,7 @@ namespace GameStudioDeals.UI.Gameplay
         public DatosPersistenciaCiberseguridad ciberseguridad = new DatosPersistenciaCiberseguridad();
         public DatosPersistenciaInvestigacion investigacionEstudio = new DatosPersistenciaInvestigacion();
         public DatosPersistenciaContratosSoftware contratosSoftware = new DatosPersistenciaContratosSoftware();
+        public DatosPersistenciaTendenciasMercado tendenciasMercado = new DatosPersistenciaTendenciasMercado();
     }
 
     /// <summary>
@@ -112,6 +113,7 @@ namespace GameStudioDeals.UI.Gameplay
         [SerializeField] private EventosCiberseguridad ciberseguridadManager;
         [SerializeField] private SistemaInvestigacion investigacionManager;
         [SerializeField] private ContratosSoftware contratosSoftwareManager;
+        [SerializeField] private TendenciasMercado tendenciasMercadoManager;
 
         [Header("Estado de la Empresa del Jugador")]
         [SerializeField] private DatosEmpresaJugador datosEmpresa = new DatosEmpresaJugador();
@@ -247,6 +249,12 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 contratosSoftwareManager = GetComponent<ContratosSoftware>()
                     ?? FindAnyObjectByType<ContratosSoftware>(FindObjectsInactive.Include);
+            }
+
+            if (tendenciasMercadoManager == null)
+            {
+                tendenciasMercadoManager = GetComponent<TendenciasMercado>()
+                    ?? FindAnyObjectByType<TendenciasMercado>(FindObjectsInactive.Include);
             }
         }
 
@@ -510,6 +518,17 @@ namespace GameStudioDeals.UI.Gameplay
             return contratosSoftwareManager;
         }
 
+        private TendenciasMercado AsegurarTendenciasMercadoManager()
+        {
+            ResolverReferencias();
+            if (tendenciasMercadoManager == null)
+            {
+                tendenciasMercadoManager = gameObject.GetComponent<TendenciasMercado>()
+                    ?? gameObject.AddComponent<TendenciasMercado>();
+            }
+            return tendenciasMercadoManager;
+        }
+
         private void HandleMotorPropioActualizado(DatosMotorPropio _)
         {
             SincronizarMotorGraficoPropio();
@@ -554,6 +573,7 @@ namespace GameStudioDeals.UI.Gameplay
                 ciberseguridad = new DatosPersistenciaCiberseguridad(),
                 investigacionEstudio = new DatosPersistenciaInvestigacion(),
                 contratosSoftware = new DatosPersistenciaContratosSoftware(),
+                tendenciasMercado = new DatosPersistenciaTendenciasMercado(),
                 historialFinanciero = new List<PuntoHistorialFinanciero>
                 {
                     new PuntoHistorialFinanciero(fundacionValida.mes, fundacionValida.ano, dineroInicialUSD, Math.Max(0L, fansIniciales))
@@ -574,6 +594,8 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorInv != null) gestorInv.ReiniciarParaNuevaPartida();
             ContratosSoftware gestorCtr = AsegurarContratosSoftwareManager();
             if (gestorCtr != null) gestorCtr.ReiniciarParaNuevaPartida();
+            TendenciasMercado gestorTend = AsegurarTendenciasMercadoManager();
+            if (gestorTend != null) gestorTend.ReiniciarParaNuevaPartida();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -711,6 +733,7 @@ namespace GameStudioDeals.UI.Gameplay
             if (ciberseguridadManager != null) datosEmpresa.ciberseguridad = ciberseguridadManager.ExportarDatos();
             if (investigacionManager != null) datosEmpresa.investigacionEstudio = investigacionManager.ExportarDatos();
             if (contratosSoftwareManager != null) datosEmpresa.contratosSoftware = contratosSoftwareManager.ExportarEstado();
+            if (tendenciasMercadoManager != null) datosEmpresa.tendenciasMercado = tendenciasMercadoManager.ExportarDatos();
 
             OnDatosEmpresaActualizados?.Invoke(datosEmpresa);
         }
@@ -965,6 +988,12 @@ namespace GameStudioDeals.UI.Gameplay
             if (gestorCtr != null)
             {
                 gestorCtr.ImportarEstado(datosEmpresa.contratosSoftware);
+            }
+
+            TendenciasMercado gestorTend = AsegurarTendenciasMercadoManager();
+            if (gestorTend != null)
+            {
+                gestorTend.ImportarDatos(datosEmpresa.tendenciasMercado);
             }
 
             SuscribirEventosConectados();

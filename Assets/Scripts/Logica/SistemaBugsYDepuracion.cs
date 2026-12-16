@@ -220,6 +220,12 @@ namespace GameStudioDeals.UI.Gameplay
                 mult *= 0.80f;
             }
 
+            // 6. Modo Crunch activo: acelera las barras pero inyecta +40% más bugs por agotamiento
+            if (empleadosManager != null && empleadosManager.ModoCrunchActivo)
+            {
+                mult *= 1.40f;
+            }
+
             res.multiplicadorFactores = Mathf.Clamp(mult, 0.30f, 2.40f);
             int bruto = res.bugsBaseProyecto + bugsMec;
             res.bugsTotalesEstimados = Mathf.Max(3, Mathf.RoundToInt(bruto * res.multiplicadorFactores));

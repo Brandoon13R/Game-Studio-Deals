@@ -254,6 +254,10 @@ namespace GameStudioDeals.UI.Gameplay
             {
                 gameObject.AddComponent<ContratosSoftware>();
             }
+            if (FindAnyObjectByType<TendenciasMercado>(FindObjectsInactive.Include) == null)
+            {
+                gameObject.AddComponent<TendenciasMercado>();
+            }
             if (interfazMarketingYOfertas == null)
             {
                 interfazMarketingYOfertas = GetComponent<InterfazMarketingYOfertas>() ?? FindAnyObjectByType<InterfazMarketingYOfertas>(FindObjectsInactive.Include);

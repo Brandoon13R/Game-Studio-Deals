@@ -375,8 +375,11 @@ namespace GameStudioDeals.UI.Gameplay
                 multMotor = 1f + Mathf.Clamp(redProd, 0f, 0.30f);
             }
 
-            prodDisenoDia = (ceoDis + empDis) * multMotor;
-            prodTechDia = (ceoTech + empTech) * multMotor;
+            // Modo Crunch: acelera las barras un +35% en la recta final a costa de agotamiento y más bugs
+            float multCrunch = (empleadosManager != null && empleadosManager.ModoCrunchActivo) ? 1.35f : 1.00f;
+
+            prodDisenoDia = (ceoDis + empDis) * multMotor * multCrunch;
+            prodTechDia = (ceoTech + empTech) * multMotor * multCrunch;
 
             // Calidad de ejecución: empleados con alto Diseño/Código producen puntos de mayor peso para las reseñas
             float bonoCalDis = empleadosManager != null ? empleadosManager.ObtenerBonoDisenoDisenadores01() * 0.45f : 0f;
